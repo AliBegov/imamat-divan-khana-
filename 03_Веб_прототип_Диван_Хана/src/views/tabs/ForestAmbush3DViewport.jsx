@@ -103,7 +103,20 @@ export default function ForestAmbush3DViewport({
   const [spatialAudioOn, setSpatialAudioOn] = useState(true);
   const [activePreset, setActivePreset] = useState('defile');
   const [tallCinema, setTallCinema] = useState(false);
+  const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
+  const cameraMenuRef = useRef(null);
   const [projectedBadges, setProjectedBadges] = useState([]);
+
+  useEffect(() => {
+    if (!cameraMenuOpen) return undefined;
+    const handleOutside = (ev) => {
+      if (cameraMenuRef.current && !cameraMenuRef.current.contains(ev.target)) {
+        setCameraMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [cameraMenuOpen]);
 
   const cameraCtrlRef = useRef({
     yaw: -0.24,
@@ -1915,104 +1928,141 @@ export default function ForestAmbush3DViewport({
         );
       })}
 
-      {/* Панель ракурсов Total War и освещения букового леса */}
-      <div className="absolute bottom-2 left-2 right-2 z-20 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
-        <div className="hud-mobile-scroll max-w-full overflow-x-auto flex items-center flex-nowrap lg:flex-wrap gap-1 bg-[#090f0c]/88 border border-emerald-500/40 rounded-lg p-1 pointer-events-auto backdrop-blur-sm">
-          {[
-            { id: 'defile', ru: '🌲 Панорама Речель', en: '🌲 Rechel Panorama' },
-            { id: 'convoy', ru: '🥖 Обоз в западне', en: '🥖 Trapped Convoy' },
-            { id: 'ridge', ru: '🏔️ Гребень мюридов', en: '🏔️ Murid Ridge' },
-            { id: 'eagle', ru: '🦅 Беркуты', en: '🦅 Eagles' },
-            { id: 'top', ru: '🗺️ С высоты', en: '🗺️ Tactical Top' }
-          ].map((pr) => (
-            <button
-              key={pr.id}
-              type="button"
-              onClick={() => applyCameraPreset(pr.id)}
-              className={`shrink-0 px-2 py-0.5 rounded text-[10.5px] font-bold cursor-pointer transition ${
-                activePreset === pr.id
-                  ? 'bg-emerald-500 text-stone-950 shadow'
-                  : 'text-stone-200 hover:bg-stone-800'
-              }`}
-            >
-              {t(pr.ru, pr.en)}
-            </button>
-          ))}
-        </div>
+      {/* Минималистичная нижняя панель букового леса: всплывающее меню «Камера и сцена» + Пауза */}
+      <div className="absolute bottom-2 left-2 right-2 z-20 flex items-end justify-between gap-2 pointer-events-none">
+        <div ref={cameraMenuRef} className="pointer-events-auto relative flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCameraMenuOpen((v) => !v)}
+            className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1.5 ${
+              cameraMenuOpen
+                ? 'bg-emerald-400 text-stone-950 border-emerald-200'
+                : 'bg-[#090f0c]/90 hover:bg-[#101c16]/95 text-emerald-200 border-emerald-500/45'
+            }`}
+            title={t('Ракурсы камеры леса, освещение, погода и 3D-звук', 'Forest camera presets, lighting, weather & 3D audio')}
+          >
+            <span>🌲 {t('Камера и сцена', 'Camera & Scene')}</span>
+            <span className="text-[9.5px] opacity-80">{cameraMenuOpen ? '▾' : '▴'}</span>
+          </button>
 
-        <div className="flex items-center gap-1 bg-[#090f0c]/88 border border-amber-500/35 rounded-lg p-1 pointer-events-auto backdrop-blur-sm">
           {onTogglePause && (
             <button
               type="button"
               onClick={onTogglePause}
-              className={`px-2 py-0.5 rounded text-[10.5px] font-serif font-bold cursor-pointer transition border ${
+              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-serif font-bold cursor-pointer transition border backdrop-blur-md shadow-lg ${
                 tacticalPaused
-                  ? 'bg-amber-400 text-stone-950 border-amber-200 shadow'
-                  : 'bg-stone-900/90 text-amber-200 border-amber-500/40 hover:bg-stone-800'
+                  ? 'bg-amber-400 text-stone-950 border-amber-200'
+                  : 'bg-[#090f0c]/90 text-amber-200 border-amber-500/40 hover:bg-stone-800'
               }`}
               title={t('Тактическая пауза (пробел Space)', 'Tactical Pause (Spacebar)')}
             >
               {tacticalPaused ? t('▶ В бой', '▶ Resume') : t('⏸ Пауза', '⏸ Pause')}
             </button>
           )}
-          {[
-            { id: 'day', label: '☀️' },
-            { id: 'sunset', label: '🌅' },
-            { id: 'night', label: '🌙' }
-          ].map((tm) => (
-            <button
-              key={tm.id}
-              type="button"
-              onClick={() => setForestTimeOfDay(tm.id)}
-              className={`px-1.5 py-0.5 rounded text-[11px] cursor-pointer transition ${
-                forestTimeOfDay === tm.id ? 'bg-amber-400 text-stone-950 font-bold' : 'text-stone-300 hover:bg-stone-800'
-              }`}
-            >
-              {tm.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setForestWeather((prev) => (prev === 'clear' ? 'rain' : prev === 'rain' ? 'snow' : 'clear'))}
-            className={`px-1.5 py-0.5 rounded text-[11px] cursor-pointer transition border ${
-              forestWeather === 'rain'
-                ? 'bg-sky-700 text-sky-100 border-sky-400'
-                : forestWeather === 'snow'
-                ? 'bg-slate-200 text-slate-950 border-white'
-                : 'text-sky-200 border-transparent hover:bg-stone-800'
-            }`}
-            title={t('Погода леса: Ясно / Ливень / Снегопад', 'Forest weather: Clear / Rain / Snow')}
-          >
-            {forestWeather === 'rain' ? '🌧️' : forestWeather === 'snow' ? '❄️' : '🌤️'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSpatialAudioOn((prev) => {
-                const next = !prev;
-                if (next) unlockSpatialBattleAudio(true);
-                else suspendSpatialBattleAudio();
-                return next;
-              });
-            }}
-            className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer transition border ${
-              soundEnabled && spatialAudioOn
-                ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50'
-                : 'text-stone-400 border-transparent hover:bg-stone-800'
-            }`}
-            title={t('Пространственный 3D-звук букового леса и ручья', 'Spatial 3D Beech Forest & Stream Audio')}
-          >
-            {soundEnabled && spatialAudioOn ? '🔊 3D' : '🔇 3D'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTallCinema((v) => !v)}
-            className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
-              tallCinema ? 'bg-sky-400 text-stone-950' : 'text-sky-200 hover:bg-stone-800'
-            }`}
-          >
-            {tallCinema ? t('🗗 Компактно', '🗗 Compact') : t('🖥️ Крупный план', '🖥️ Cinema')}
-          </button>
+
+          {cameraMenuOpen && (
+            <div className="absolute left-0 bottom-full mb-2 w-[min(90vw,360px)] bg-[#090f0c]/96 backdrop-blur-xl border border-emerald-500/55 rounded-xl p-2.5 shadow-2xl space-y-2 text-[10.5px] z-30">
+              <div className="flex items-center justify-between border-b border-stone-800 pb-1">
+                <span className="text-[10px] font-serif uppercase tracking-wider text-emerald-300 font-bold">
+                  🌲 {t('Ракурсы и атмосфера букового леса', 'Beech Forest Camera & Atmosphere')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCameraMenuOpen(false)}
+                  className="text-stone-400 hover:text-white text-[10px] px-1 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                {[
+                  { id: 'defile', ru: '🌲 Панорама Речель', en: '🌲 Rechel Panorama' },
+                  { id: 'convoy', ru: '🥖 Обоз в западне', en: '🥖 Trapped Convoy' },
+                  { id: 'ridge', ru: '🏔️ Гребень мюридов', en: '🏔️ Murid Ridge' },
+                  { id: 'eagle', ru: '🦅 Беркуты', en: '🦅 Eagles' },
+                  { id: 'top', ru: '🗺️ С высоты', en: '🗺️ Tactical Top' }
+                ].map((pr) => (
+                  <button
+                    key={pr.id}
+                    type="button"
+                    onClick={() => {
+                      applyCameraPreset(pr.id);
+                      setCameraMenuOpen(false);
+                    }}
+                    className={`px-2 py-1 rounded font-serif font-bold cursor-pointer transition text-left truncate ${
+                      activePreset === pr.id
+                        ? 'bg-emerald-500 text-stone-950 shadow'
+                        : 'bg-stone-900/90 hover:bg-stone-800 text-emerald-200 border border-emerald-500/25'
+                    }`}
+                  >
+                    {t(pr.ru, pr.en)}
+                  </button>
+                ))}
+              </div>
+              <div className="pt-1.5 border-t border-stone-800 flex flex-wrap items-center gap-1">
+                {[
+                  { id: 'day', icon: '☀️', ru: 'День', en: 'Day' },
+                  { id: 'sunset', icon: '🌅', ru: 'Закат', en: 'Sunset' },
+                  { id: 'night', icon: '🌙', ru: 'Ночь', en: 'Night' }
+                ].map((tm) => (
+                  <button
+                    key={tm.id}
+                    type="button"
+                    onClick={() => setForestTimeOfDay(tm.id)}
+                    className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
+                      forestTimeOfDay === tm.id
+                        ? 'bg-amber-400 text-stone-950 border-amber-200'
+                        : 'bg-stone-900/90 text-stone-300 border-stone-700 hover:bg-stone-800'
+                    }`}
+                  >
+                    {tm.icon} {t(tm.ru, tm.en)}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setForestWeather((prev) => (prev === 'clear' ? 'rain' : prev === 'rain' ? 'snow' : 'clear'))}
+                  className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
+                    forestWeather === 'rain'
+                      ? 'bg-sky-700 text-sky-100 border-sky-400'
+                      : forestWeather === 'snow'
+                      ? 'bg-slate-200 text-slate-950 border-white'
+                      : 'bg-stone-900/90 text-sky-200 border-sky-500/30 hover:bg-stone-800'
+                  }`}
+                >
+                  {forestWeather === 'rain' ? t('🌧️ Ливень', '🌧️ Rain') : forestWeather === 'snow' ? t('❄️ Снег', '❄️ Snow') : t('🌤️ Ясно', '🌤️ Clear')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSpatialAudioOn((prev) => {
+                      const next = !prev;
+                      if (next) unlockSpatialBattleAudio(true);
+                      else suspendSpatialBattleAudio();
+                      return next;
+                    });
+                  }}
+                  className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
+                    soundEnabled && spatialAudioOn
+                      ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50'
+                      : 'bg-stone-900/90 text-stone-400 border-stone-700'
+                  }`}
+                >
+                  {soundEnabled && spatialAudioOn ? '🔊 3D' : '🔇 3D'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTallCinema((v) => !v)}
+                  className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
+                    tallCinema
+                      ? 'bg-sky-400 text-stone-950 border-sky-200'
+                      : 'bg-stone-900/90 text-sky-200 border-sky-500/30 hover:bg-stone-800'
+                  }`}
+                >
+                  {tallCinema ? t('🗗 Компактно', '🗗 Compact') : t('🖥️ Крупный план', '🖥️ Cinema')}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

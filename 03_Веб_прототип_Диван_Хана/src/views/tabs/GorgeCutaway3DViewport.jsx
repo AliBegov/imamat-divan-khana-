@@ -112,7 +112,20 @@ export default function GorgeCutaway3DViewport({
   const [spatialAudioOn, setSpatialAudioOn] = useState(true);
   const [activePreset, setActivePreset] = useState('panorama');
   const [tallCinema, setTallCinema] = useState(false);
+  const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
+  const cameraMenuRef = useRef(null);
   const panOffsetRef = useRef({ x: -0.4, z: 0.0 });
+
+  useEffect(() => {
+    if (!cameraMenuOpen) return undefined;
+    const handleOutside = (ev) => {
+      if (cameraMenuRef.current && !cameraMenuRef.current.contains(ev.target)) {
+        setCameraMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [cameraMenuOpen]);
 
   const latestRef = useRef({
     cam3D,
@@ -2634,110 +2647,143 @@ export default function GorgeCutaway3DViewport({
         </div>
       )}
 
-      {/* Нижняя тактическая плашка быстрых ракурсов Total War, времени суток и широкого экрана */}
-      <div className="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
-        <div className="hud-mobile-scroll pointer-events-auto max-w-full overflow-x-auto flex items-center flex-nowrap lg:flex-wrap gap-1 bg-[#120e0a]/90 border border-amber-500/45 rounded-lg px-2 py-1 text-[10.5px] backdrop-blur-sm">
-          {[
-            ['panorama', t('⚔️ Панорама боя', '⚔️ Battle Panorama')],
-            ['aul', t('🏰 Аул и сакли', '🏰 Terraced Aul')],
-            ['redoubt', t('💣 Редуты РИ', '💣 Siege Redoubts')],
-            ['bridge', t('🌉 Мост и река', '🌉 Bridge & Gorge')],
-            ['eagle', t('🦅 Беркуты', '🦅 Eagles')],
-            ['cutaway', t('⛏️ Срез сапы', '⛏️ Sap Cutaway')]
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => applyTacticalPreset(id)}
-              className={`shrink-0 px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition ${
-                activePreset === id
-                  ? 'bg-amber-500 text-stone-950'
-                  : 'bg-stone-900/90 hover:bg-stone-800 text-amber-200 border border-amber-500/30'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      {/* Минималистичная нижняя панель: единая всплывающая кнопка «Камера и сцена» + Пауза */}
+      <div className="absolute bottom-2 left-2 right-2 z-20 flex items-end justify-between gap-2 pointer-events-none">
+        <div ref={cameraMenuRef} className="pointer-events-auto relative flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCameraMenuOpen((v) => !v)}
+            className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1.5 ${
+              cameraMenuOpen
+                ? 'bg-amber-400 text-stone-950 border-amber-200'
+                : 'bg-[#120e0a]/90 hover:bg-[#1d1711]/95 text-amber-200 border-amber-500/45'
+            }`}
+            title={t('Ракурсы камеры ущелья, освещение, погода и 3D-звук', 'Gorge camera presets, lighting, weather & 3D audio')}
+          >
+            <span>📷 {t('Камера и сцена', 'Camera & Scene')}</span>
+            <span className="text-[9.5px] opacity-80">{cameraMenuOpen ? '▾' : '▴'}</span>
+          </button>
 
-        <div className="pointer-events-auto flex items-center gap-1 bg-[#120e0a]/90 border border-amber-500/45 rounded-lg px-1.5 py-1 text-[10.5px] backdrop-blur-sm">
           {onTogglePause && (
             <button
               type="button"
               onClick={onTogglePause}
-              className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
+              className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg ${
                 tacticalPaused
-                  ? 'bg-amber-400 text-stone-950 border-amber-200 shadow'
-                  : 'bg-stone-900/90 hover:bg-stone-800 text-amber-200 border-amber-500/40'
+                  ? 'bg-amber-400 text-stone-950 border-amber-200'
+                  : 'bg-[#120e0a]/90 hover:bg-[#1d1711]/95 text-amber-200 border-amber-500/45'
               }`}
               title={t('Тактическая пауза (пробел Space)', 'Tactical Pause (Spacebar)')}
             >
               {tacticalPaused ? t('▶ В бой', '▶ Resume') : t('⏸ Пауза', '⏸ Pause')}
             </button>
           )}
-          {[
-            ['day', '☀️', t('День', 'Day')],
-            ['sunset', '🌅', t('Закат', 'Sunset')],
-            ['night', '🌙', t('Ночь', 'Night')]
-          ].map(([todId, icon, label]) => (
-            <button
-              key={todId}
-              type="button"
-              title={label}
-              onClick={() => setBattleTimeOfDay(todId)}
-              className={`px-1.5 py-0.5 rounded font-serif font-bold cursor-pointer transition ${
-                battleTimeOfDay === todId
-                  ? 'bg-amber-400 text-stone-950 shadow'
-                  : 'bg-stone-900/90 hover:bg-stone-800 text-amber-200 border border-amber-500/25'
-              }`}
-            >
-              {icon}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setBattleWeather((prev) => (prev === 'clear' ? 'rain' : prev === 'rain' ? 'snow' : 'clear'))}
-            className={`px-1.5 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
-              battleWeather === 'rain'
-                ? 'bg-sky-700 text-sky-100 border-sky-400'
-                : battleWeather === 'snow'
-                ? 'bg-slate-200 text-slate-950 border-white'
-                : 'bg-stone-900/90 hover:bg-stone-800 text-sky-200 border-sky-500/25'
-            }`}
-            title={t('Погода ущелья: Ясно / Ливень / Снегопад', 'Gorge weather: Clear / Rain / Snow')}
-          >
-            {battleWeather === 'rain' ? '🌧️' : battleWeather === 'snow' ? '❄️' : '🌤️'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSpatialAudioOn((prev) => {
-                const next = !prev;
-                if (next) unlockSpatialBattleAudio(true);
-                else suspendSpatialBattleAudio();
-                return next;
-              });
-            }}
-            className={`px-1.5 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
-              soundEnabled && spatialAudioOn
-                ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
-                : 'bg-stone-900/90 text-stone-400 border-stone-700'
-            }`}
-            title={t('Пространственный 3D-звук теснины и реки Койсу', 'Spatial 3D Gorge & Koisu River Audio')}
-          >
-            {soundEnabled && spatialAudioOn ? '🔊 3D' : '🔇 3D'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTallCinema((prev) => !prev)}
-            className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
-              tallCinema
-                ? 'bg-emerald-500 text-stone-950 border-emerald-300'
-                : 'bg-stone-900 hover:bg-stone-800 text-emerald-200 border-emerald-500/35'
-            }`}
-          >
-            {tallCinema ? t('🗗 Компактно', '🗗 Compact') : t('🖥️ Крупный план', '🖥️ Cinema Size')}
-          </button>
+
+          {cameraMenuOpen && (
+            <div className="absolute left-0 bottom-full mb-2 w-[min(90vw,360px)] bg-[#120e0a]/96 backdrop-blur-xl border border-amber-500/55 rounded-xl p-2.5 shadow-2xl space-y-2 text-[10.5px] z-30">
+              <div className="flex items-center justify-between border-b border-stone-800 pb-1">
+                <span className="text-[10px] font-serif uppercase tracking-wider text-amber-300 font-bold">
+                  📷 {t('Ракурсы и атмосфера 3D-ущелья', '3D Gorge Camera & Atmosphere')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCameraMenuOpen(false)}
+                  className="text-stone-400 hover:text-white text-[10px] px-1 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                {[
+                  ['panorama', t('⚔️ Панорама боя', '⚔️ Battle Panorama')],
+                  ['aul', t('🏰 Аул и сакли', '🏰 Terraced Aul')],
+                  ['redoubt', t('💣 Редуты РИ', '💣 Siege Redoubts')],
+                  ['bridge', t('🌉 Мост и река', '🌉 Bridge & Gorge')],
+                  ['eagle', t('🦅 Беркуты', '🦅 Eagles')],
+                  ['cutaway', t('⛏️ Срез сапы', '⛏️ Sap Cutaway')]
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      applyTacticalPreset(id);
+                      setCameraMenuOpen(false);
+                    }}
+                    className={`px-2 py-1 rounded font-serif font-bold cursor-pointer transition text-left truncate ${
+                      activePreset === id
+                        ? 'bg-amber-500 text-stone-950'
+                        : 'bg-stone-900/90 hover:bg-stone-800 text-amber-200 border border-amber-500/25'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="pt-1.5 border-t border-stone-800 flex flex-wrap items-center gap-1">
+                {[
+                  ['day', '☀️', t('День', 'Day')],
+                  ['sunset', '🌅', t('Закат', 'Sunset')],
+                  ['night', '🌙', t('Ночь', 'Night')]
+                ].map(([todId, icon, label]) => (
+                  <button
+                    key={todId}
+                    type="button"
+                    title={label}
+                    onClick={() => setBattleTimeOfDay(todId)}
+                    className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
+                      battleTimeOfDay === todId
+                        ? 'bg-amber-400 text-stone-950 border-amber-200 shadow'
+                        : 'bg-stone-900/90 hover:bg-stone-800 text-amber-200 border-amber-500/25'
+                    }`}
+                  >
+                    {icon} {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setBattleWeather((prev) => (prev === 'clear' ? 'rain' : prev === 'rain' ? 'snow' : 'clear'))}
+                  className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
+                    battleWeather === 'rain'
+                      ? 'bg-sky-700 text-sky-100 border-sky-400'
+                      : battleWeather === 'snow'
+                      ? 'bg-slate-200 text-slate-950 border-white'
+                      : 'bg-stone-900/90 hover:bg-stone-800 text-sky-200 border-sky-500/25'
+                  }`}
+                >
+                  {battleWeather === 'rain' ? t('🌧️ Ливень', '🌧️ Rain') : battleWeather === 'snow' ? t('❄️ Снег', '❄️ Snow') : t('🌤️ Ясно', '🌤️ Clear')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSpatialAudioOn((prev) => {
+                      const next = !prev;
+                      if (next) unlockSpatialBattleAudio(true);
+                      else suspendSpatialBattleAudio();
+                      return next;
+                    });
+                  }}
+                  className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
+                    soundEnabled && spatialAudioOn
+                      ? 'bg-amber-500/25 text-amber-200 border-amber-400/60'
+                      : 'bg-stone-900/90 text-stone-400 border-stone-700'
+                  }`}
+                >
+                  {soundEnabled && spatialAudioOn ? '🔊 3D' : '🔇 3D'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTallCinema((prev) => !prev)}
+                  className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
+                    tallCinema
+                      ? 'bg-emerald-500 text-stone-950 border-emerald-300'
+                      : 'bg-stone-900 hover:bg-stone-800 text-emerald-200 border-emerald-500/35'
+                  }`}
+                >
+                  {tallCinema ? t('🗗 Компактно', '🗗 Compact') : t('🖥️ Крупный план', '🖥️ Cinema')}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

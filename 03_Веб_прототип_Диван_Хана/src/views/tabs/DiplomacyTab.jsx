@@ -35,7 +35,7 @@ export default function DiplomacyTab({
   turn = 1
 }) {
   const [showOrdersLightbox, setShowOrdersLightbox] = useState(false);
-  const [selectedOrderTier, setSelectedOrderTier] = useState('all');
+  const [selectedOrderTier, setSelectedOrderTier] = useState('1');
   const naibPortrait = findPortrait(selectedNaibate?.naibName, selectedNaibate?.id);
 
   const politicalProfile = useMemo(

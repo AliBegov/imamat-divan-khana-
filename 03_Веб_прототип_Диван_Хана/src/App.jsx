@@ -790,9 +790,9 @@ export default function App() {
           ts: Date.now()
         },
         lastShotReport:
-          lang === 'en'
-            ? 'SUBTERRANEAN CAMOUFLET DETONATED IN 3D CUTAWAY! Hajji Yusuf Safarov’s counter-mine collapsed the Russian sap gallery.'
-            : 'ПОДЗЕМНЫЙ ВЗРЫВ КАМУФЛЕТА В 3D-РАЗРЕЗЕ! Встречный горн Хаджи-Юсуфа Сафарова обрушил свод русской сапёрной галереи.'
+          'ПОДЗЕМНЫЙ ВЗРЫВ КАМУФЛЕТА В 3D-РАЗРЕЗЕ! Встречный горн Хаджи-Юсуфа Сафарова обрушил свод русской сапёрной галереи.',
+        lastShotReportEn:
+          'SUBTERRANEAN CAMOUFLET DETONATED IN 3D CUTAWAY! Hajji Yusuf Safarov’s counter-mine collapsed the Russian sap gallery.'
       }));
       return;
     }
@@ -817,12 +817,11 @@ export default function App() {
           ts: Date.now()
         },
         lastShotReport: blockedByDeadZone
-          ? lang === 'en'
-            ? `Mountain Unicorn cannonball (${angleDeg}°) struck the sheer limestone cliff! Tier II & III saklyas remain inside the DEAD ZONE.`
-            : `Ядро горного единорога (${angleDeg}°) врезалось в отвесный известняковый обрыв! Сакли 2-го и 3-го яруса остались в МЁРТВОЙ ЗОНЕ рельефа.`
-          : lang === 'en'
-          ? `Plunging pood mortar bomb (${angleDeg}°) cleared the cliff crest and detonated atop the timber blindage (${siegeState.blindageLayers} oak layers absorbed the blast).`
-          : `Навесная пудовая бомба (${angleDeg}°) перелетела гребень скалы и разорвалась на бревенчатом накате блиндажа (${siegeState.blindageLayers} слоя брёвен погасили удар).`
+          ? `Ядро горного единорога (${angleDeg}°) врезалось в отвесный известняковый обрыв! Сакли 2-го и 3-го яруса остались в МЁРТВОЙ ЗОНЕ рельефа.`
+          : `Навесная пудовая бомба (${angleDeg}°) перелетела гребень скалы и разорвалась на бревенчатом накате блиндажа (${siegeState.blindageLayers} слоя брёвен погасили удар).`,
+        lastShotReportEn: blockedByDeadZone
+          ? `Mountain Unicorn cannonball (${angleDeg}°) struck the sheer limestone cliff! Tier II & III saklyas remain inside the DEAD ZONE.`
+          : `Plunging pood mortar bomb (${angleDeg}°) cleared the cliff crest and detonated atop the timber blindage (${siegeState.blindageLayers} oak layers absorbed the blast).`
       }));
     }
 
@@ -1582,19 +1581,15 @@ export default function App() {
             setStats3D((prev) => ({
               ...prev,
               deadZoneBlocked: prev.deadZoneBlocked + 1,
-              lastShotReport:
-                lang === 'en'
-                  ? `Mountain Unicorn cannonball (${unicornAngle3D}°) struck the sheer limestone cliff! Tier II & III saklyas remain inside the DEAD ZONE.`
-                  : `Ядро горного единорога (${unicornAngle3D}°) врезалось в отвесный известняковый обрыв! Сакли 2-го и 3-го яруса остались в МЁРТВОЙ ЗОНЕ рельефа.`
+              lastShotReport: `Ядро горного единорога (${unicornAngle3D}°) врезалось в отвесный известняковый обрыв! Сакли 2-го и 3-го яруса остались в МЁРТВОЙ ЗОНЕ рельефа.`,
+              lastShotReportEn: `Mountain Unicorn cannonball (${unicornAngle3D}°) struck the sheer limestone cliff! Tier II & III saklyas remain inside the DEAD ZONE.`
             }));
           } else {
             setStats3D((prev) => ({
               ...prev,
               mortarHits: prev.mortarHits + 1,
-              lastShotReport:
-                lang === 'en'
-                  ? `Plunging pood mortar bomb (${mortarAngle3D}°) cleared the cliff crest and detonated atop the timber blindage (${siegeState.blindageLayers} oak layers absorbed the blast).`
-                  : `Навесная пудовая бомба (${mortarAngle3D}°) перелетела гребень скалы и разорвалась на бревенчатом накате блиндажа (${siegeState.blindageLayers} слоя брёвен погасили удар).`
+              lastShotReport: `Навесная пудовая бомба (${mortarAngle3D}°) перелетела гребень скалы и разорвалась на бревенчатом накате блиндажа (${siegeState.blindageLayers} слоя брёвен погасили удар).`,
+              lastShotReportEn: `Plunging pood mortar bomb (${mortarAngle3D}°) cleared the cliff crest and detonated atop the timber blindage (${siegeState.blindageLayers} oak layers absorbed the blast).`
             }));
           }
 

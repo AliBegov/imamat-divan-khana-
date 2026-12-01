@@ -1,13 +1,11 @@
 // Вкладка «SiegeTab» — вынесено из App.jsx; все значения состояния и обработчики приходят через props
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { resolveMediaAsset } from '../../data/embeddedMediaAssets.js';
 import {
   PowderFlaskIcon,
   SeveredConvoyIcon,
-  ShashkaSabersIcon,
-  UnicornCannonIcon,
-  WatchtowerIcon
+  ShashkaSabersIcon
 } from '../hud/PeriodIcons.jsx';
 import { playHistoricalSound } from '../../game/audio.js';
 import { TACTICAL_STANCES } from '../../game/tacticalBattleEngine.js';
@@ -71,8 +69,21 @@ export default function SiegeTab({
 }) {
   const [localDeployedSector, setLocalDeployedSector] = useState('blindage');
   const [forest3DMode, setForest3DMode] = useState(true);
+  const [battleOptionsOpen, setBattleOptionsOpen] = useState(false);
+  const battleOptionsRef = useRef(null);
   const deployedSector = propDeployedSector || localDeployedSector;
   const setDeployedSector = propSetDeployedSector || setLocalDeployedSector;
+
+  useEffect(() => {
+    if (!battleOptionsOpen) return undefined;
+    const handleOutside = (ev) => {
+      if (battleOptionsRef.current && !battleOptionsRef.current.contains(ev.target)) {
+        setBattleOptionsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [battleOptionsOpen]);
 
   const isEnemySupplyCut = Boolean(
     convoyStruckInBattle ||
@@ -149,215 +160,269 @@ export default function SiegeTab({
       ? '🎯 Ridge Rifle Screens'
       : '🦅 Cavalry & Kindjal Shock';
 
+  const activeArenaModeKey =
+    tacticalMode === 'forest_spline'
+      ? 'forest_spline'
+      : siegeInline3D
+      ? 'milyutin_3d'
+      : 'milyutin_2d';
+
   return (
     <div className="space-y-2.5">
-            {/* Единая компактная панель полевой ставки боя, 18 нагрудных газырей и переключателя режимов */}
+            {/* КОМПАКТНАЯ СТАВКА ПОЛЯ БОЯ: режим боя, всплывающая панель «Тактика и расстановка», единый патронташ газырей */}
             <div className="hud-walnut-bezel bg-gradient-to-r from-[#15120e] via-[#1a1612] to-[#121620] border border-amber-500/45 rounded-xl p-2.5 shadow-2xl space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/50 text-[11px] font-serif text-amber-200 font-bold">
+              <div ref={battleOptionsRef} className="relative z-30 flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/50 text-[11px] font-serif text-amber-200 font-bold">
                     <ShashkaSabersIcon className="w-3.5 h-3.5 text-amber-300" />
-                    <span>{t('Ставка боя:', 'Combat HQ:')}</span>
+                    <span>{t('Бой:', 'Battle:')}</span>
                   </span>
                   <select
+                    aria-label={t('Выбрать осаждённое наибство', 'Select battle naibate')}
                     value={tacticalBattleSession.naibateId}
                     onChange={(e) => {
                       const found = naibates.find((n) => n.id === e.target.value);
                       if (found) handleEnterTacticalDiorama(found);
                     }}
-                    className="bg-[#0e0c0a] border border-amber-500/40 rounded-lg px-2.5 py-1 text-xs font-serif font-bold text-amber-200 cursor-pointer"
+                    className="bg-[#0e0c0a] border border-amber-500/40 rounded-lg px-2 py-1 text-xs font-serif font-bold text-amber-200 cursor-pointer max-w-[260px]"
                   >
                     {naibates.map((n) => (
                       <option key={n.id} value={n.id}>
-                        {t(n.name, n.nameEn || n.name)} — {t(n.naibName, n.naibNameEn || n.naibName)} ({t('Порох', 'Powder')}: {n.gunpowder}{t('п', 'p')} | {t('Натиск', 'Press.')}: {n.imperialPressure}%)
+                        {t(n.name, n.nameEn || n.name)} — {t(n.naibName, n.naibNameEn || n.naibName)} ({n.gunpowder}{t('п', 'p')} | {n.imperialPressure}%)
                       </option>
                     ))}
                   </select>
 
-                  <div className="flex flex-wrap items-center gap-1 text-xs">
-                    <button
-                      onClick={() => {
+                  <select
+                    aria-label={t('Выбрать формат сражения', 'Select battle arena mode')}
+                    value={activeArenaModeKey}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === 'forest_spline') {
+                        setTacticalMode('forest_spline');
+                      } else if (val === 'milyutin_3d') {
+                        setTacticalMode('milyutin_siege');
+                        if (setSiegeInline3D) setSiegeInline3D(true);
+                      } else {
                         setTacticalMode('milyutin_siege');
                         if (setSiegeInline3D) setSiegeInline3D(false);
-                      }}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold cursor-pointer transition ${
-                        tacticalMode === 'milyutin_siege' && !siegeInline3D
-                          ? 'bg-amber-500 text-stone-950 shadow-md'
-                          : 'bg-[#171411] text-stone-300 border border-stone-800 hover:border-amber-500/40'
-                      }`}
-                    >
-                      <WatchtowerIcon className="w-3.5 h-3.5" />
-                      <span>{t('Оборона скального аула', 'Rock Aul Siege')}</span>
-                    </button>
-                    {setSiegeInline3D && (
-                      <button
-                        onClick={() => {
-                          setTacticalMode('milyutin_siege');
-                          setSiegeInline3D((prev) => !prev);
-                        }}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold cursor-pointer transition ${
-                          tacticalMode === 'milyutin_siege' && siegeInline3D
-                            ? 'bg-amber-400 text-stone-950 shadow-md'
-                            : 'bg-[#171411] text-amber-200 border border-amber-500/40 hover:bg-amber-500/15'
-                        }`}
-                      >
-                        <UnicornCannonIcon className="w-3.5 h-3.5" />
-                        <span>{t('3D-Разрез внутри вкладки', 'Inline 3D Cutaway')}</span>
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setTacticalMode('forest_spline')}
-                      className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer transition ${
-                        tacticalMode === 'forest_spline'
-                          ? 'bg-emerald-500 text-stone-950 shadow-md'
-                          : 'bg-[#171411] text-stone-300 border border-stone-800 hover:border-emerald-500/40'
-                      }`}
-                    >
-                      {t('🌲 Лесная засада (Ичкерия)', '🌲 Forest Ambush')}
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('3d_tactical')}
-                      className="px-2.5 py-1 rounded-lg font-bold cursor-pointer transition bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40"
-                    >
-                      {t('🔭 3D-Ущелье и Наводка Орудий', '🔭 3D Gorge & Artillery Aiming')}
-                    </button>
-                  </div>
+                      }
+                    }}
+                    className="bg-[#171411] border border-amber-500/45 rounded-lg px-2 py-1 text-xs font-serif font-bold text-amber-100 cursor-pointer"
+                  >
+                    <option value="milyutin_3d">💣 {t('3D-Разрез ущелья (WebGL)', '3D Gorge Cutaway (WebGL)')}</option>
+                    <option value="milyutin_2d">🏰 {t('Оборона скального аула (План)', 'Rock Aul Siege (Plan)')}</option>
+                    <option value="forest_spline">🌲 {t('Лесная засада (Ичкерия 3D)', 'Forest Ambush (Ichkeria 3D)')}</option>
+                  </select>
+
+                  <button
+                    onClick={() => setActiveTab('3d_tactical')}
+                    className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40"
+                  >
+                    {t('🔭 3D-Ущелье и Наводка Орудий', '🔭 3D Gorge & Artillery Aiming')}
+                  </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {setTacticalPaused && (
-                    <button
-                      type="button"
-                      onClick={() => setTacticalPaused((p) => !p)}
-                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-serif font-bold cursor-pointer transition ${
-                        tacticalPaused
-                          ? 'bg-amber-400 border-amber-200 text-stone-950 shadow-md'
-                          : 'bg-[#171411] hover:bg-stone-800 border-amber-500/45 text-amber-200'
-                      }`}
-                      title={t('Тактическая пауза боя (Space)', 'Tactical Battle Pause (Space)')}
-                    >
-                      {tacticalPaused ? t('▶ В бой (Space)', '▶ Resume (Space)') : t('⏸ Пауза (Space)', '⏸ Pause (Space)')}
-                    </button>
-                  )}
                   <button
-                    onClick={handleReloadGazyrs}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 text-[11px] font-bold cursor-pointer transition"
+                    type="button"
+                    onClick={() => setBattleOptionsOpen((v) => !v)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-serif font-extrabold border cursor-pointer transition inline-flex items-center gap-1.5 ${
+                      battleOptionsOpen
+                        ? 'bg-amber-400 text-stone-950 border-amber-200'
+                        : 'bg-[#1a1612] hover:bg-stone-800 text-amber-200 border-amber-500/50'
+                    }`}
                   >
-                    <PowderFlaskIcon className="w-3.5 h-3.5 text-amber-300" />
-                    <span>{t('Пополнить 18 газырей (-4п)', 'Reload 18 Gazyrs (-4p)')}</span>
+                    <span>☰ {t('Тактика и расстановка', 'Tactics & Stance')}</span>
+                    <span className="text-[9.5px] opacity-80">{battleOptionsOpen ? '▴' : '▾'}</span>
                   </button>
-                  {handleAutoResolveTacticalBattle && autoResolveForecast && (
-                    <button
-                      type="button"
-                      onClick={handleAutoResolveTacticalBattle}
-                      title={t(
-                        `Автобой: ${autoResolveForecast.verdictRu} (${autoResolveForecast.winOdds}%) • Враг -${autoResolveForecast.estimatedEnemyLoss} шт. • Трофеи +${autoResolveForecast.addedPowder}п / +${autoResolveForecast.addedSilver}₽`,
-                        `Auto-Resolve: ${autoResolveForecast.verdictEn} (${autoResolveForecast.winOdds}%) • Enemy -${autoResolveForecast.estimatedEnemyLoss} bay. • Spoils +${autoResolveForecast.addedPowder}p / +${autoResolveForecast.addedSilver}r`
-                      )}
-                      className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-200 font-serif font-bold text-[11px] cursor-pointer transition"
-                    >
-                      ⚡ {t(`Автобой (${autoResolveForecast.winOdds}%)`, `Auto-Resolve (${autoResolveForecast.winOdds}%)`)}
-                    </button>
-                  )}
+
                   <button
                     onClick={() => handleApplyTacticalBattleResult()}
                     className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-[11px] uppercase tracking-wide shadow-md cursor-pointer transition"
                   >
-                    {t('★ Завершить бой и доложить в Диван', '★ Finish Battle & Report to Divan')}
+                    {t('★ Завершить бой', '★ Finish Battle')}
                   </button>
                 </div>
-              </div>
 
-              {/* СПРИНТ 5: РАССТАНОВКА ВОЙСК, ВЫСОТА, СКРЫТНОСТЬ В ЛЕСУ И ПРОГНОЗ АВТОБОЯ */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-center bg-[#0e0c0a]/95 border border-amber-500/30 rounded-lg px-2.5 py-1.5 text-[10.5px]">
-                <div className="lg:col-span-7 flex flex-wrap items-center gap-1.5">
-                  <span className="text-amber-300 font-serif font-bold shrink-0">
-                    {t('Расстановка:', 'Deployment:')}
-                  </span>
-                  {TACTICAL_STANCES.map((st) => {
-                    const active = deploymentStance === st.id;
-                    return (
+                {/* ВСПЛЫВАЮЩАЯ ПАНЕЛЬ ТАКТИКИ: расстановка войск, автобой, пополнение газырей, условия ТВД и ракурсы */}
+                {battleOptionsOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-[min(94vw,600px)] max-h-[75vh] overflow-y-auto bg-[#13100d]/98 backdrop-blur-xl border-2 border-amber-500/60 rounded-2xl p-3.5 shadow-2xl z-50 space-y-3 text-[11px]">
+                    <div className="flex items-center justify-between border-b border-amber-500/25 pb-2">
+                      <span className="font-serif font-extrabold text-amber-200 text-xs uppercase tracking-wider">
+                        ⚔️ {t('Расстановка, боеприпасы и условия сражения', 'Deployment Stance, Ammo & Battle Modifiers')}
+                      </span>
                       <button
-                        key={st.id}
                         type="button"
-                        onClick={() => handleChangeDeploymentStance && handleChangeDeploymentStance(st.id)}
-                        title={t(st.descRu, st.descEn)}
-                        className={`px-2 py-0.5 rounded border cursor-pointer transition font-serif font-bold ${
-                          active
-                            ? 'bg-amber-500/25 border-amber-400 text-amber-100 shadow'
-                            : 'bg-[#161310] border-stone-800 text-stone-300 hover:border-amber-500/45'
-                        }`}
+                        onClick={() => setBattleOptionsOpen(false)}
+                        className="px-2 py-0.5 rounded bg-stone-900 text-stone-300 hover:text-white font-mono text-[10px] cursor-pointer"
                       >
-                        {st.icon} {t(st.shortRu, st.shortEn)}
+                        ✕ {t('Скрыть', 'Close')}
                       </button>
-                    );
-                  })}
-                </div>
-                <div className="lg:col-span-5 flex flex-wrap items-center lg:justify-end gap-1.5 hud-num">
-                  <span className="px-2 py-0.5 rounded bg-sky-950/75 border border-sky-500/40 text-sky-200 font-bold">
-                    ⛰️ {t('Высота:', 'Elev:')} +{Math.round((tacticalModifiers?.totalElevationBonus || 0.2) * 100)}%
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded border font-bold ${
-                      (tacticalModifiers?.effectiveStealthPct ?? forestStealthPct) >= 60
-                        ? 'bg-emerald-950/80 border-emerald-400/60 text-emerald-200'
-                        : 'bg-stone-900 border-stone-700 text-stone-300'
-                    }`}
-                  >
-                    🌿 {t('Скрытность:', 'Stealth:')} {tacticalModifiers?.effectiveStealthPct ?? forestStealthPct}%
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-200 font-bold">
-                    🛡️ {t('Потери', 'Loss')} ×{(tacticalModifiers?.casualtyMultiplier ?? 0.85).toFixed(2)}
-                  </span>
-                  {autoResolveForecast && (
-                    <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/45 text-amber-200 font-serif font-bold">
-                      {t(autoResolveForecast.verdictRu, autoResolveForecast.verdictEn)}
-                    </span>
-                  )}
-                </div>
+                    </div>
+
+                    {/* Расстановка войск (4 тактические стойки) */}
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-serif uppercase tracking-wider text-amber-300 font-bold">
+                        🛡️ {t('Расстановка мюридов и тактическая доктрина:', 'Murid Deployment & Stance:')}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {TACTICAL_STANCES.map((st) => {
+                          const active = deploymentStance === st.id;
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() => {
+                                if (handleChangeDeploymentStance) handleChangeDeploymentStance(st.id);
+                              }}
+                              title={t(st.descRu, st.descEn)}
+                              className={`px-2.5 py-1.5 rounded-lg border cursor-pointer transition font-serif font-bold text-left ${
+                                active
+                                  ? 'bg-amber-500/25 border-amber-400 text-amber-100 shadow'
+                                  : 'bg-[#161310] border-stone-800 text-stone-300 hover:border-amber-500/45'
+                              }`}
+                            >
+                              {st.icon} {t(st.shortRu, st.shortEn)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1 hud-num text-[10.5px]">
+                        <span className="px-2 py-0.5 rounded bg-sky-950/75 border border-sky-500/40 text-sky-200 font-bold">
+                          ⛰️ {t('Высота:', 'Elev:')} +{Math.round((tacticalModifiers?.totalElevationBonus || 0.2) * 100)}%
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-400/60 text-emerald-200 font-bold">
+                          🌿 {t('Скрытность:', 'Stealth:')} {tacticalModifiers?.effectiveStealthPct ?? forestStealthPct}%
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-200 font-bold">
+                          🛡️ {t('Потери', 'Loss')} ×{(tacticalModifiers?.casualtyMultiplier ?? 0.85).toFixed(2)}
+                        </span>
+                        {autoResolveForecast && (
+                          <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/45 text-amber-200 font-serif font-bold">
+                            {t(autoResolveForecast.verdictRu, autoResolveForecast.verdictEn)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Команды поля боя: пополнение газырей, автобой, пауза */}
+                    <div className="space-y-1.5 pt-2 border-t border-stone-800">
+                      <div className="text-[10px] font-serif uppercase tracking-wider text-emerald-300 font-bold">
+                        ⚡ {t('Оперативные команды боя:', 'Battlefield Quick Commands:')}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          onClick={() => {
+                            handleReloadGazyrs();
+                            setBattleOptionsOpen(false);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-bold cursor-pointer transition"
+                        >
+                          <PowderFlaskIcon className="w-3.5 h-3.5 text-amber-300" />
+                          <span>{t('Пополнить 18 газырей (-4п)', 'Reload 18 Gazyrs (-4p)')}</span>
+                        </button>
+                        {handleAutoResolveTacticalBattle && autoResolveForecast && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleAutoResolveTacticalBattle();
+                              setBattleOptionsOpen(false);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-200 font-serif font-bold cursor-pointer transition"
+                          >
+                            ⚡ {t(`Автобой (${autoResolveForecast.winOdds}%)`, `Auto-Resolve (${autoResolveForecast.winOdds}%)`)}
+                          </button>
+                        )}
+                        {setTacticalPaused && (
+                          <button
+                            type="button"
+                            onClick={() => setTacticalPaused((p) => !p)}
+                            className={`px-2.5 py-1.5 rounded-lg border font-serif font-bold cursor-pointer transition ${
+                              tacticalPaused
+                                ? 'bg-amber-400 border-amber-200 text-stone-950'
+                                : 'bg-[#171411] hover:bg-stone-800 border-amber-500/45 text-amber-200'
+                            }`}
+                          >
+                            {tacticalPaused ? t('▶ В бой (Space)', '▶ Resume (Space)') : t('⏸ Пауза (Space)', '⏸ Pause (Space)')}
+                          </button>
+                        )}
+                        {siegeInline3D && setCam3D && (
+                          <>
+                            <button
+                              onClick={() => {
+                                setCam3D((prev) => ({ ...prev, yaw: -0.54, pitch: 0.44, zoom: 1.16, cutawayRatio: 0.78, autoRotate: false }));
+                                setBattleOptionsOpen(false);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#1c1814] hover:bg-stone-800 border border-stone-700 text-stone-200 cursor-pointer"
+                            >
+                              {t('Перспектива 3D', '3D Perspective')}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setCam3D((prev) => ({ ...prev, yaw: 0.0, pitch: 0.18, zoom: 1.18, cutawayRatio: 0.55, autoRotate: false }));
+                                setBattleOptionsOpen(false);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/45 text-amber-200 font-bold cursor-pointer"
+                            >
+                              {t('Профиль Милютина (0°)', 'Milyutin Cutaway (0°)')}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setCam3D((prev) => ({ ...prev, yaw: -1.57, pitch: 0.25, zoom: 1.12, autoRotate: false }));
+                                setBattleOptionsOpen(false);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#1c1814] hover:bg-stone-800 border border-stone-700 text-stone-200 cursor-pointer"
+                            >
+                              {t('От батарей РИ', 'Battery View')}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Условия ТВД */}
+                    <div className="space-y-1.5 pt-2 border-t border-stone-800">
+                      <div className="text-[10px] font-serif uppercase tracking-wider text-sky-300 font-bold">
+                        🗺️ {t('Условия ТВД и резерв:', 'Theater Conditions & Reserve:')}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                        <span className="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-200 hud-num">
+                          🏰 {t('Фортификация:', 'FortLvl:')} {activeTacticalNaibate.fortification || 3}/5
+                        </span>
+                        {activeTacticalEncounter && (
+                          <span className="px-2 py-0.5 rounded bg-sky-950/60 border border-sky-500/35 text-sky-200 hud-num">
+                            ⛰️ {activeTacticalEncounter.elevationMeters}{t('м', 'm')} • {activeTacticalEncounter.slopeDeg}° • {t(activeTacticalEncounter.weatherBadgeRu, activeTacticalEncounter.weatherBadgeEn)}
+                          </span>
+                        )}
+                        {isEnemySupplyCut ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-orange-950/70 border border-orange-400/60 text-orange-200 font-bold">
+                            <SeveredConvoyIcon className="w-3.5 h-3.5 text-orange-300" />
+                            <span>{t('Обоз РИ отрезан (-25% натиска)', 'Supply Cut (-25% Enemy Assault)')}</span>
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-stone-400">
+                            {t('Снабжение РИ сохранено', 'Imperial Supply Intact')}
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/40 text-emerald-200">
+                          🛡️ {t(activeSectorObj.ru, activeSectorObj.en)} ({t(activeSectorObj.bonusRu, activeSectorObj.bonusEn)})
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Сводка стратегических условий боя, перенесённых с 3D-карты Кавказа */}
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0e0c0a]/90 border border-stone-800 rounded-lg px-2.5 py-1.5 text-[11px]">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-amber-300 font-serif font-bold">
-                    {t('Условия ТВД:', 'Theater Modifiers:')}
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-stone-200 hud-num">
-                    🏰 {t('Фортификация:', 'FortLvl:')} {activeTacticalNaibate.fortification || 3}/5
-                  </span>
-                  {activeTacticalEncounter && (
-                    <span className="px-2 py-0.5 rounded bg-sky-950/60 border border-sky-500/35 text-sky-200 hud-num">
-                      ⛰️ {activeTacticalEncounter.elevationMeters}{t('м', 'm')} • {activeTacticalEncounter.slopeDeg}° • {t(activeTacticalEncounter.weatherBadgeRu, activeTacticalEncounter.weatherBadgeEn)}
-                    </span>
-                  )}
-                  {isEnemySupplyCut ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-orange-950/70 border border-orange-400/60 text-orange-200 font-bold">
-                      <SeveredConvoyIcon className="w-3.5 h-3.5 text-orange-300" />
-                      <span>{t('Обоз РИ отрезан (-25% натиска)', 'Supply Cut (-25% Enemy Assault)')}</span>
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-stone-400">
-                      {t('Снабжение РИ со стороны кордона сохранено', 'Imperial Supply Lines Intact')}
-                    </span>
-                  )}
-                </div>
-                <div className="text-emerald-300 font-semibold">
-                  🛡️ {t('Резерв муртазеков:', 'Murtazek Reserve:')}{' '}
-                  <strong className="text-amber-200">{t(activeSectorObj.ru, activeSectorObj.en)}</strong>{' '}
-                  <span className="text-emerald-400 hud-num">({t(activeSectorObj.bonusRu, activeSectorObj.bonusEn)})</span>
-                </div>
-              </div>
-
-              {/* ШКАЛА ХОДА 3D-БИТВЫ, ПАТРОНТАШ 18 ГАЗЫРЕЙ ЧЕРКЕСКИ И ТЕКУЩИЕ ТРОФЕИ */}
+              {/* ЕДИНАЯ КОМПАКТНАЯ ПОЛОСА ХОДА БИТВЫ, 18 ГАЗЫРЕЙ И ТРОФЕЕВ (БЕЗ ДУБЛИРОВАНИЯ!) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-center bg-[#0c0a08] border border-amber-500/30 rounded-lg px-2.5 py-1.5 text-[10.5px]">
-                <div className="lg:col-span-5 space-y-1">
+                <div className="lg:col-span-4 space-y-1">
                   <div className="flex items-center justify-between font-serif font-bold">
                     <span className="text-amber-300">
-                      ⚔️ {t('Ход 3D-сражения (Слом колонны РИ):', '3D Battle Momentum (Break Column):')}
+                      ⚔️ {t('Ход боя (Слом РИ):', 'Battle Momentum:')}
                     </span>
                     <span className={`hud-num font-extrabold ${isBattleVictoryReady ? 'text-emerald-300' : 'text-amber-200'}`}>
-                      {isBattleVictoryReady ? t('★ ПОБЕДА ДОСТИГНУТА (100%)', '★ VICTORY ACHIEVED (100%)') : `${battleProgressPct}%`}
+                      {isBattleVictoryReady ? t('★ ПОБЕДА (100%)', '★ VICTORY (100%)') : `${battleProgressPct}%`}
                     </span>
                   </div>
                   <div className="h-2 rounded-full bg-rose-950/90 border border-amber-500/35 overflow-hidden">
@@ -372,7 +437,7 @@ export default function SiegeTab({
                   </div>
                 </div>
 
-                <div className="lg:col-span-4 flex flex-wrap items-center gap-1.5">
+                <div className="lg:col-span-4 flex items-center gap-2">
                   <span className="text-stone-300 font-serif font-bold shrink-0">
                     {t('Газыри:', 'Gazyrs:')} <strong className="hud-num text-amber-300">{curGazyrs}/{maxGazyrs}</strong>
                   </span>
@@ -388,64 +453,70 @@ export default function SiegeTab({
                       />
                     ))}
                   </div>
+                  <span className={`text-[9.5px] font-mono hidden xl:inline ${tacticalBattleSession.forcedMeleeMode ? 'text-red-400 font-bold' : 'text-emerald-300'}`}>
+                    {tacticalBattleSession.forcedMeleeMode ? t('⚔️ Шашки!', '⚔️ Melee!') : t('Штуцеры', 'Rifles')}
+                  </span>
                 </div>
 
-                <div className="lg:col-span-3 flex flex-wrap items-center lg:justify-end gap-1.5 hud-num">
+                <div className="lg:col-span-4 flex flex-wrap items-center lg:justify-end gap-1.5 hud-num">
                   <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/45 text-amber-200 font-serif font-bold">
                     {t(doctrineLabelRu, doctrineLabelEn)}
                   </span>
+                  <span className="px-2 py-0.5 rounded bg-stone-900 border border-stone-700 text-orange-300 font-bold">
+                    {Math.max(4, activeTacticalNaibate.gunpowder - tacticalBattleSession.expendedPowderPoods + tacticalBattleSession.capturedPowderPoods)}{t('п', 'p')}
+                  </span>
                   <span className="px-2 py-0.5 rounded bg-emerald-950/85 border border-emerald-500/45 text-emerald-200 font-bold">
-                    +{tacticalBattleSession.capturedPowderPoods || 0}{t('п', 'p')} • +{tacticalBattleSession.capturedSilverRubles || 0}{t('₽', ' rub.')}
+                    +{tacticalBattleSession.capturedPowderPoods || 0}{t('п', 'p')} • +{tacticalBattleSession.capturedSilverRubles || 0}{t('₽', ' rub.')} • -{tacticalBattleSession.pressureDropAccum}%
                   </span>
                 </div>
               </div>
 
               {/* ЯРКИЙ ПРИЗЫВ К ЗАВЕРШЕНИЮ 3D-БИТВЫ И ПЕРЕНОСУ ТРОФЕЕВ НА СТРАТЕГИЧЕСКУЮ КАРТУ */}
               {isBattleVictoryReady && (
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-emerald-950/95 via-[#13261c] to-[#241b0e] border-2 border-emerald-400/85 rounded-xl px-3 py-2 text-xs shadow-lg">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-emerald-950/95 via-[#13261c] to-[#241b0e] border-2 border-emerald-400/85 rounded-xl px-3 py-1.5 text-xs shadow-lg">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="px-2 py-0.5 rounded bg-emerald-400 text-stone-950 font-serif font-extrabold uppercase text-[10px]">
                       🏆 {t('Победа в ущелье!', 'Gorge Victory!')}
                     </span>
                     <span className="font-serif font-bold text-emerald-100">
                       {t(
-                        `Натиск неприятеля сломлен! Колонна обратится в бегство, сотня получит ★ ранг и +1💣 трофейный единорог.`,
-                        `Enemy momentum shattered! The Imperial column will rout, granting your squadron +1★ rank and +1💣 captured unicorn.`
+                        `Натиск неприятеля сломлен! Сотня получит ★ ранг и +1💣 трофейный единорог.`,
+                        `Enemy momentum shattered! Your squadron earns +1★ rank and +1💣 captured unicorn.`
                       )}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleApplyTacticalBattleResult()}
-                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 hover:from-amber-200 hover:to-amber-500 text-stone-950 font-serif font-extrabold text-xs cursor-pointer shadow-md"
+                    className="px-3.5 py-1 rounded-lg bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 hover:from-amber-200 hover:to-amber-500 text-stone-950 font-serif font-extrabold text-xs cursor-pointer shadow-md"
                   >
-                    🏆 {t('Принять победу и вернуться на 3D-карту →', 'Claim Victory & Return to 3D Map →')}
+                    🏆 {t('Принять победу →', 'Claim Victory →')}
                   </button>
                 </div>
               )}
 
-              {/* ВОЛНА IV (Шаг 1): ЖИВАЯ ТАКТИЧЕСКАЯ ДУЭЛЬ — НАПРАВЛЕНИЕ ГЛАВНОГО УДАРА РИ И КОНТРУДАР НАИБА */}
+              {/* ЖИВАЯ ТАКТИЧЕСКАЯ ДУЭЛЬ — НАПРАВЛЕНИЕ ГЛАВНОГО УДАРА РИ И КОНТРУДАР НАИБА */}
               {enemyAssaultVector && (
                 <div
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-[11px] border transition ${
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[11px] border transition ${
                     deployedSector === enemyAssaultVector.counterSectorId
                       ? 'bg-emerald-950/75 border-emerald-400/70 text-emerald-100'
                       : 'bg-rose-950/70 border-amber-400/70 text-amber-100'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-rose-900/90 border border-rose-400/60 text-rose-100 font-serif font-extrabold uppercase text-[10px]">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="px-2 py-0.5 rounded bg-rose-900/90 border border-rose-400/60 text-rose-100 font-serif font-extrabold uppercase text-[10px] shrink-0">
                       🎯 {t(`Удар РИ (День ${siegeState.day}):`, `Imperial Strike (Day ${siegeState.day}):`)}{' '}
                       {t(enemyAssaultVector.titleRu, enemyAssaultVector.titleEn)}
                     </span>
-                    <span className="text-stone-200">
+                    <span className="text-stone-200 truncate">
                       {t(enemyAssaultVector.descRu, enemyAssaultVector.descEn)}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {deployedSector === enemyAssaultVector.counterSectorId ? (
-                      <span className="px-2.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-serif font-extrabold">
-                        ✓ {t('КОНТРУДАР ГОТОВ (-50% потерь, +6% натиска)', 'COUNTER-STRIKE READY (-50% loss, +6% drop)')}
+                      <span className="px-2 py-0.5 rounded bg-emerald-500/25 border border-emerald-400 text-emerald-200 font-serif font-extrabold">
+                        ✓ {t('КОНТРУДАР ГОТОВ', 'COUNTER-STRIKE READY')}
                       </span>
                     ) : (
                       <button
@@ -455,89 +526,12 @@ export default function SiegeTab({
                         }}
                         className="px-2.5 py-0.5 rounded bg-amber-400 hover:bg-amber-300 text-stone-950 font-serif font-extrabold cursor-pointer shadow"
                       >
-                        ⚡ {t(`Перебросить резерв: ${enemyAssaultVector.counterLabelRu}`, `Deploy Reserve: ${enemyAssaultVector.counterLabelEn}`)}
+                        ⚡ {t(`Резерв → ${enemyAssaultVector.counterLabelRu}`, `Reserve → ${enemyAssaultVector.counterLabelEn}`)}
                       </button>
                     )}
                   </div>
                 </div>
               )}
-
-              {/* Компактная строка патронташа 18 нагрудных газырей (UGazyrAmmunitionComponent) и сводки трофеев */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-center">
-                <div className="lg:col-span-7 bg-[#0c0e12] border border-stone-800 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-3">
-                  <div className="shrink-0">
-                    <div className="hud-num text-[11px] text-amber-300 font-bold">
-                      {t(
-                        `ГАЗЫРИ: ${tacticalBattleSession.gazyrCharges}/${tacticalBattleSession.maxGazyrCharges || 18}`,
-                        `GAZYRS: ${tacticalBattleSession.gazyrCharges}/${tacticalBattleSession.maxGazyrCharges || 18}`
-                      )}
-                    </div>
-                    <div className={`text-[9.5px] font-mono ${tacticalBattleSession.forcedMeleeMode ? 'text-red-400 font-bold' : 'text-emerald-300'}`}>
-                      {tacticalBattleSession.forcedMeleeMode
-                        ? t('⚔️ В ШАШКИ!', '⚔️ SHASHKA CHARGE!')
-                        : t('Залп штуцеров', 'Rifled Volley')}
-                    </div>
-                  </div>
-                  <div
-                    className="flex-1 grid gap-1"
-                    style={{ gridTemplateColumns: `repeat(${tacticalBattleSession.maxGazyrCharges || 18}, minmax(0, 1fr))` }}
-                  >
-                    {Array.from({ length: tacticalBattleSession.maxGazyrCharges || 18 }).map((_, gIdx) => {
-                      const isLoaded = gIdx < tacticalBattleSession.gazyrCharges;
-                      return (
-                        <div
-                          key={gIdx}
-                          title={t(
-                            `Газырь #${gIdx + 1}: ${isLoaded ? 'Заряжен' : 'Израсходован'}`,
-                            `Gazyr #${gIdx + 1}: ${isLoaded ? 'Loaded' : 'Expended'}`
-                          )}
-                          className={`h-5 rounded-t border flex flex-col items-center justify-between p-0.5 transition-all ${
-                            isLoaded
-                              ? 'bg-gradient-to-b from-amber-300 via-amber-600 to-stone-900 border-amber-400'
-                              : 'bg-stone-900/60 border-stone-800 opacity-35'
-                          }`}
-                        >
-                          <div className={`w-full h-1 rounded-sm ${isLoaded ? 'bg-stone-200' : 'bg-stone-700'}`} />
-                          <span className="text-[7px] hud-num text-stone-100">{gIdx + 1}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="lg:col-span-5 grid grid-cols-4 gap-1.5 text-center hud-num text-[11px]">
-                  <div className="bg-[#0c0e12] border border-stone-800 rounded-lg px-2 py-1">
-                    <span className="text-[9.5px] text-stone-400 block font-sans">{t('Порох округа', 'Sector Powder')}</span>
-                    <span className="font-bold text-orange-300">
-                      {Math.max(
-                        4,
-                        activeTacticalNaibate.gunpowder -
-                          tacticalBattleSession.expendedPowderPoods +
-                          tacticalBattleSession.capturedPowderPoods
-                      )}{' '}
-                      {t('пуд.', 'p')}
-                    </span>
-                  </div>
-                  <div className="bg-[#0c0e12] border border-stone-800 rounded-lg px-2 py-1">
-                    <span className="text-[9.5px] text-stone-400 block font-sans">{t('Трофеи пороха', 'Captured Powder')}</span>
-                    <span className="font-bold text-emerald-300">
-                      +{tacticalBattleSession.capturedPowderPoods} {t('пуд.', 'p')}
-                    </span>
-                  </div>
-                  <div className="bg-[#0c0e12] border border-stone-800 rounded-lg px-2 py-1">
-                    <span className="text-[9.5px] text-stone-400 block font-sans">{t('Трофеи казны', 'Captured Silver')}</span>
-                    <span className="font-bold text-amber-300">
-                      +{tacticalBattleSession.capturedSilverRubles} {t('руб.', 'r')}
-                    </span>
-                  </div>
-                  <div className="bg-[#0c0e12] border border-stone-800 rounded-lg px-2 py-1">
-                    <span className="text-[9.5px] text-stone-400 block font-sans">{t('Спад натиска', 'Pressure Drop')}</span>
-                    <span className="font-bold text-sky-300">
-                      -{tacticalBattleSession.pressureDropAccum}%
-                    </span>
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* РЕЖИМ А: ДВУХЭКРАННЫЙ ЧЕРТЁЖ ОСАДЫ ПО МЕТОДУ Д. А. МИЛЮТИНА ИЛИ ВСТРОЕННЫЙ 3D-РАЗРЕЗ */}
@@ -567,80 +561,34 @@ export default function SiegeTab({
                   </div>
 
                   {siegeInline3D && canvas3DRef && cam3D && setCam3D ? (
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            onClick={() =>
-                              setCam3D((prev) => ({
-                                ...prev,
-                                yaw: -0.54,
-                                pitch: 0.44,
-                                zoom: 1.16,
-                                cutawayRatio: 0.78,
-                                autoRotate: false
-                              }))
-                            }
-                            className="px-2.5 py-1 rounded bg-[#1c1814] hover:bg-stone-800 border border-stone-700 text-stone-200 cursor-pointer"
-                          >
-                            {t('Перспектива 3D', '3D Perspective')}
-                          </button>
-                          <button
-                            onClick={() =>
-                              setCam3D((prev) => ({
-                                ...prev,
-                                yaw: 0.0,
-                                pitch: 0.18,
-                                zoom: 1.18,
-                                cutawayRatio: 0.55,
-                                autoRotate: false
-                              }))
-                            }
-                            className="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/45 text-amber-200 font-bold cursor-pointer"
-                          >
-                            {t('Профиль Милютина (0°)', 'Milyutin Cutaway (0°)')}
-                          </button>
-                          <button
-                            onClick={() =>
-                              setCam3D((prev) => ({
-                                ...prev,
-                                yaw: -1.57,
-                                pitch: 0.25,
-                                zoom: 1.12,
-                                autoRotate: false
-                              }))
-                            }
-                            className="px-2.5 py-1 rounded bg-[#1c1814] hover:bg-stone-800 border border-stone-700 text-stone-200 cursor-pointer"
-                          >
-                            {t('От батарей РИ', 'Battery View')}
-                          </button>
+                    <div className="space-y-2">
+                      {handleLaunch3DProjectile && (
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                          <span className="text-[10.5px] font-serif text-stone-400">
+                            {t('Прямой огонь в 3D-разрезе:', 'Direct 3D Cutaway Fire:')}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              onClick={() => handleLaunch3DProjectile('mortar_3d')}
+                              className="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold cursor-pointer"
+                            >
+                              💣 {t(`Мортира ${mortarAngle3D}°`, `Mortar ${mortarAngle3D}°`)}
+                            </button>
+                            <button
+                              onClick={() => handleLaunch3DProjectile('unicorn_3d')}
+                              className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer"
+                            >
+                              💥 {t(`Единорог ${unicornAngle3D}°`, `Unicorn ${unicornAngle3D}°`)}
+                            </button>
+                            <button
+                              onClick={() => handleLaunch3DProjectile('camouflet_3d')}
+                              className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                            >
+                              🧨 {t('Камуфлет 3D', '3D Camouflet')}
+                            </button>
+                          </div>
                         </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {handleLaunch3DProjectile && (
-                            <>
-                              <button
-                                onClick={() => handleLaunch3DProjectile('mortar_3d')}
-                                className="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold cursor-pointer"
-                              >
-                                💣 {t(`Мортира ${mortarAngle3D}°`, `Mortar ${mortarAngle3D}°`)}
-                              </button>
-                              <button
-                                onClick={() => handleLaunch3DProjectile('unicorn_3d')}
-                                className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer"
-                              >
-                                💥 {t(`Единорог ${unicornAngle3D}°`, `Unicorn ${unicornAngle3D}°`)}
-                              </button>
-                              <button
-                                onClick={() => handleLaunch3DProjectile('camouflet_3d')}
-                                className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
-                              >
-                                🧨 {t('Камуфлет 3D', '3D Camouflet')}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
+                      )}
 
                       <div className="relative rounded-xl overflow-hidden border border-amber-500/45 bg-[#0a1220] shadow-2xl">
                         <span className="hud-brass-corner tl" />
