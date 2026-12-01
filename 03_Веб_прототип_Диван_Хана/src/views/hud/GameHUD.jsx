@@ -363,7 +363,7 @@ export function ResourceChip({ icon, value, unit, label, colorClass, delta, desc
   const hasDelta = typeof delta === 'number' && delta !== 0;
   return (
     <span
-      className={`relative ${hiddenClass || 'flex'} items-center`}
+      className={`relative ${hiddenClass || 'flex'} items-center shrink-0 whitespace-nowrap`}
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={show}
@@ -372,7 +372,7 @@ export function ResourceChip({ icon, value, unit, label, colorClass, delta, desc
       aria-label={`${label}: ${value}${unit ? ` ${unit}` : ''}`}
     >
       <span
-        className={`px-1.5 py-0.5 rounded flex items-center gap-1 font-bold cursor-help transition hover:bg-white/5 ${colorClass} ${
+        className={`px-1.5 py-0.5 rounded flex items-center gap-1 font-bold cursor-help transition hover:bg-white/5 whitespace-nowrap ${colorClass} ${
           warn ? 'hud-warn-pulse' : ''
         }`}
       >
@@ -704,7 +704,7 @@ export function TurnTransitionOverlay({ turn, dateLabel, deltas, suppressed = fa
 export function ToastBanner({ text, onClose, t }) {
   if (!text) return null;
   return (
-    <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[75] max-w-[640px] w-[92vw]" role="status" aria-live="polite">
+    <div className="fixed bottom-4 left-4 z-[75] max-w-[500px] w-[calc(100vw-2rem)]" role="status" aria-live="polite">
       <div key={text} className="hud-toast flex items-start gap-3 px-4 py-2.5">
         <span className="text-lg leading-none mt-0.5">📜</span>
         <span className="flex-1 text-[12px] text-amber-100 leading-snug">{text}</span>

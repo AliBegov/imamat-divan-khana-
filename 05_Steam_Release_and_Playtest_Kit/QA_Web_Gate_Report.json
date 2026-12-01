@@ -1,5 +1,5 @@
 {
-  "sources_sha256": "76293d7d1c3b9f5726bd73e21977a6cfdb9f8358f1d36ffa4e35935802570f77",
+  "sources_sha256": "d8300f4198d5c332234edf9906ac446fcef01f593dcac07491e9d38e7bd7da53",
   "stages": {
     "lint": {
       "passed": true,
@@ -7,7 +7,7 @@
       "errors": 0,
       "warnings": 0,
       "error_list": [],
-      "finished_at": "2026-11-27T22:09:00.383Z"
+      "finished_at": "2026-12-01T19:55:26.917Z"
     },
     "static_routes": {
       "passed": true,
@@ -29,7 +29,7 @@
         }
       },
       "problems": [],
-      "finished_at": "2026-11-27T22:09:00.541Z"
+      "finished_at": "2026-12-01T19:55:27.086Z"
     },
     "runtime_smoke": {
       "passed": true,
@@ -87,7 +87,7 @@
       "tabs_studio": 11,
       "problems": [],
       "screenshot": "QA_Web_Gate_Screenshot.png",
-      "finished_at": "2026-11-27T22:10:33.021Z"
+      "finished_at": "2026-12-01T19:57:01.343Z"
     }
   },
   "source_files": 73,

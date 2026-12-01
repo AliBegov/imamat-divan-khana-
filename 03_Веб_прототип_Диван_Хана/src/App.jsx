@@ -435,7 +435,19 @@ export default function App() {
   // Режим студии: инструменты продюсера (трейлер, релиз-хаб, питч-тур, телеметрия, моддинг, экспорт UE5) скрыты от игрока
   const [studioMode, setStudioMode] = useState(false);
   const [showHeaderArchiveMenu, setShowHeaderArchiveMenu] = useState(false);
+  const headerArchiveMenuRef = useRef(null);
   const [showMoreHeaderTabs, setShowMoreHeaderTabs] = useState(false);
+
+  useEffect(() => {
+    if (!showHeaderArchiveMenu) return undefined;
+    const handleOutsideArchive = (ev) => {
+      if (headerArchiveMenuRef.current && !headerArchiveMenuRef.current.contains(ev.target)) {
+        setShowHeaderArchiveMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideArchive);
+    return () => document.removeEventListener('mousedown', handleOutsideArchive);
+  }, [showHeaderArchiveMenu]);
   // Всплывающие цифры и трассы залпов появляются только в ответ на реальные события боя и сами исчезают
   const [floatingCombatPopups, setFloatingCombatPopups] = useState([]);
   const [liveCannonSmokePlumes, setLiveCannonSmokePlumes] = useState([]);
@@ -12121,7 +12133,7 @@ struct FImamatCampaignSnapshot
           </div>
 
             {/* Центральный блок: 6 ключевых ресурсов Байт аль-маль */}
-          <div className="hud-mobile-scroll max-w-full overflow-x-auto flex items-center gap-0.5 bg-[#181410] border border-amber-700/30 px-1.5 py-0.5 rounded-lg text-[10.5px] sm:text-[11px] font-mono shadow-inner shrink-0 order-3 sm:order-none w-full sm:w-auto justify-between sm:justify-start">
+          <div className="hud-mobile-scroll max-w-full overflow-x-auto flex flex-nowrap items-center gap-0.5 bg-[#181410] border border-amber-700/30 px-1.5 py-0.5 rounded-lg text-[10.5px] sm:text-[11px] font-mono shadow-inner shrink-0 order-3 sm:order-none w-full sm:w-auto justify-start">
             <ResourceChip
               icon={<Flame className="w-3.5 h-3.5 text-orange-400" />}
               value={resources.gunpowder}
@@ -12220,7 +12232,7 @@ struct FImamatCampaignSnapshot
             </span>
 
             {/* Единое меню «Кодекс, Архив и Настройки» (чистый HUD без лишних кнопок) */}
-            <div className="relative shrink-0">
+            <div ref={headerArchiveMenuRef} className="relative shrink-0">
               <button
                 onClick={() => setShowHeaderArchiveMenu((v) => !v)}
                 className={`px-2 xl:px-2.5 py-1 rounded-lg text-[10.5px] font-serif font-bold transition cursor-pointer border flex items-center gap-1 whitespace-nowrap ${

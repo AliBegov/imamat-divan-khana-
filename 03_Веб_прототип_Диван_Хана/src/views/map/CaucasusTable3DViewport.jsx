@@ -3788,7 +3788,7 @@ export default function CaucasusTable3DViewport({
         renderer.render(scene, camera);
       }
 
-      // 9. Умная LOD-проекция тактических шильдиков без визуальной каши (каждые 3 кадра)
+      // 9. Умная LOD-проекция тактических шильдиков с 2D AABB анти-наложением и защитой краёв экрана (каждые 3 кадра)
       if (frameNum % 3 === 0) {
         const allAnchors = [...staticLabels, ...dynamicLabels, ...intentLabels];
         if (allAnchors.length > 0) {
@@ -3803,28 +3803,70 @@ export default function CaucasusTable3DViewport({
             const prio = lb.priority || 2;
             if (prio > maxPriority) continue;
             projVec.set(lb.wx, lb.wy, lb.wz).project(camera);
-            if (projVec.z < 1 && projVec.x > -0.95 && projVec.x < 0.95 && projVec.y > -0.92 && projVec.y < 0.92) {
+            if (projVec.z < 1 && projVec.x > -0.96 && projVec.x < 0.96 && projVec.y > -0.92 && projVec.y < 0.92) {
+              const rawText = p.lang === 'en' ? (lb.textEn || lb.textRu || '') : (lb.textRu || lb.textEn || '');
+              const estW = Math.min(w - 16, Math.max(58, Math.round(rawText.length * 6.5 + 24)));
+              const estH = 22;
+              const halfW = estW * 0.5;
+              const rawSx = (projVec.x * 0.5 + 0.5) * w;
+              const rawSy = (-projVec.y * 0.5 + 0.5) * h;
+              const clampedSx = Math.round(Math.max(halfW + 6, Math.min(w - halfW - 6, rawSx)));
+              const clampedSy = Math.round(Math.max(60, Math.min(h - 10, rawSy)));
               candidates.push({
                 ...lb,
                 prio,
                 depth: projVec.z,
-                sx: Math.round((projVec.x * 0.5 + 0.5) * w),
-                sy: Math.round((-projVec.y * 0.5 + 0.5) * h)
+                sx: clampedSx,
+                sy: clampedSy,
+                halfW,
+                boxH: estH
               });
             }
           }
 
           candidates.sort((a, b) => a.prio - b.prio || a.depth - b.depth);
           const nextLabels = [];
+          const overlapsAny = (cx, cy, halfW, boxH) =>
+            nextLabels.some((pl) => {
+              const dx = Math.abs(pl.sx - cx);
+              const overlapX = dx < pl.halfW + halfW + 6;
+              if (!overlapX) return false;
+              const topA = cy - boxH;
+              const botA = cy;
+              const topB = pl.sy - pl.boxH;
+              const botB = pl.sy;
+              return topA < botB + 4 && botA + 4 > topB;
+            });
+
+          const yOffsets = [0, -26, 26, -52, 52, -78, 78];
           for (let i = 0; i < candidates.length; i++) {
             const cand = candidates[i];
-            if (!showAll && cand.prio > 1) {
-              const collides = nextLabels.some(
-                (placed) => Math.abs(placed.sx - cand.sx) < 64 && Math.abs(placed.sy - cand.sy) < 21
-              );
-              if (collides) continue;
+            let placedY = null;
+            for (let oi = 0; oi < yOffsets.length; oi++) {
+              const tryY = cand.sy + yOffsets[oi];
+              if (tryY < 60 || tryY > h - 10) continue;
+              if (!overlapsAny(cand.sx, tryY, cand.halfW, cand.boxH)) {
+                placedY = tryY;
+                break;
+              }
             }
-            nextLabels.push(cand);
+            if (placedY !== null) {
+              cand.sy = placedY;
+              nextLabels.push(cand);
+            } else if (showAll) {
+              // В режиме «Все ярлыки» пробуем сдвиг по X, чтобы не пропадал ни один ярлык
+              const tryLeft = Math.round(Math.max(cand.halfW + 6, cand.sx - cand.halfW - 40));
+              const tryRight = Math.round(Math.min(w - cand.halfW - 6, cand.sx + cand.halfW + 40));
+              if (!overlapsAny(tryLeft, cand.sy, cand.halfW, cand.boxH)) {
+                cand.sx = tryLeft;
+                nextLabels.push(cand);
+              } else if (!overlapsAny(tryRight, cand.sy, cand.halfW, cand.boxH)) {
+                cand.sx = tryRight;
+                nextLabels.push(cand);
+              } else {
+                nextLabels.push(cand);
+              }
+            }
           }
           setHudLabels(nextLabels);
         }

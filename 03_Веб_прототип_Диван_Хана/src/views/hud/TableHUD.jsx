@@ -224,7 +224,7 @@ function UnitCard({ u, idx = 0, selected, onPick, t }) {
   const tipPos = idx === 0 ? 'left-0' : idx >= 4 ? 'right-0' : 'left-1/2 -translate-x-1/2';
 
   return (
-    <div className="relative flex-[1.18_1_0%] min-w-0" onMouseEnter={hover.show} onMouseLeave={hover.hide}>
+    <div className="relative sm:flex-1 sm:min-w-[126px]" onMouseEnter={hover.show} onMouseLeave={hover.hide}>
       <button
         onClick={() => onPick(u)}
         onFocus={hover.show}
@@ -234,23 +234,20 @@ function UnitCard({ u, idx = 0, selected, onPick, t }) {
         className={`hud-unit-card w-full ${selected ? 'hud-unit-card-selected' : ''}`}
         style={{ '--unit-color': u.color }}
       >
-        <PortraitMedallion src={portrait} name={u.commanderRu} color={u.color} size={30} selected={selected} />
+        <PortraitMedallion src={portrait} name={u.commanderRu} color={u.color} size={26} selected={selected} />
         <span className="min-w-0 flex-1 text-left">
-          <span className="flex items-center justify-between gap-1">
-            <span className="font-serif text-[9px] font-extrabold tracking-tight truncate" style={{ color: u.color }}>
-              {starsText && <span className="text-amber-300 mr-0.5">{starsText}</span>}
-              {t(u.badgeRu, u.badgeEn)}
-            </span>
-            <span className="hud-num text-[8.5px] text-amber-200/90 font-bold shrink-0">
-              {curMp}/{maxMp}
-            </span>
+          <span className="block font-serif text-[9.5px] font-extrabold tracking-tight truncate leading-tight" style={{ color: u.color }}>
+            {starsText && <span className="text-amber-300 mr-0.5">{starsText}</span>}
+            {t(u.badgeRu, u.badgeEn)}
           </span>
-          <span className="flex items-center justify-between gap-1">
-            <span className={`hud-num text-[8.5px] font-semibold truncate ${st.cls}`}>{t(st.ru, st.en)}</span>
-            <span className="hud-num text-[8px] text-stone-300 shrink-0">
-              {curSabers}⚔{capturedGuns > 0 ? ` • ${capturedGuns}💣` : ''}
-              {gearIcons ? ` • ${gearIcons}` : ''}
+          <span className="flex items-center justify-between gap-1 mt-0.5">
+            <span className={`hud-num text-[8px] font-semibold whitespace-nowrap ${st.cls}`}>
+              {curSabers}⚔{capturedGuns > 0 ? ` ${capturedGuns}💣` : ''}
+              {gearIcons ? ` ${gearIcons}` : ''}
               {medalsCount > 0 ? '🥈' : ''}
+            </span>
+            <span className="hud-num text-[8px] text-amber-200/90 font-bold shrink-0">
+              {curMp}/{maxMp}
             </span>
           </span>
           <span className="block h-[3px] mt-0.5 rounded bg-stone-800 overflow-hidden" title={t('Запас хода на текущий месяц', 'Movement points remaining this turn')}>
@@ -347,7 +344,7 @@ function EnemyCard({ c, onPick, t }) {
     : c.badgeEn.replace(/\s+COLUMN$|\s+FORCE$/i, '');
 
   return (
-    <div className="relative flex-[0.95_1_0%] min-w-0" onMouseEnter={hover.show} onMouseLeave={hover.hide}>
+    <div className="relative sm:flex-1 sm:min-w-[104px]" onMouseEnter={hover.show} onMouseLeave={hover.hide}>
       <button
         onClick={() => onPick(c)}
         onFocus={hover.show}
@@ -356,7 +353,7 @@ function EnemyCard({ c, onPick, t }) {
         className={`hud-enemy-card w-full ${c.supplyCut ? 'ring-1 ring-amber-400/70' : ''}`}
       >
         <span
-          className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${
+          className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
             c.supplyCut
               ? 'bg-amber-950/90 border-amber-400 text-amber-300'
               : isFogged
@@ -365,17 +362,17 @@ function EnemyCard({ c, onPick, t }) {
           }`}
           aria-hidden="true"
         >
-          {c.supplyCut ? <SeveredConvoyIcon className="w-3.5 h-3.5" /> : <ImperialEagleIcon className="w-3.5 h-3.5" />}
+          {c.supplyCut ? <SeveredConvoyIcon className="w-3 h-3" /> : <ImperialEagleIcon className="w-3 h-3" />}
         </span>
         <span className="min-w-0 flex-1 text-left">
-          <span className="block font-serif text-[9px] font-extrabold text-rose-200 truncate">
+          <span className="block font-serif text-[9.5px] font-extrabold text-rose-200 truncate leading-tight">
             {t(shortRu, shortEn)}
           </span>
-          <span className="block hud-num text-[8.5px] text-stone-300 truncate">
+          <span className="block hud-num text-[8px] text-stone-300 truncate mt-0.5">
             {isFogged
-              ? t('В тумане (~2–4 тыс.)', 'In fog (~2–4k)')
+              ? t('В тумане', 'In fog')
               : c.supplyCut
-              ? `${c.bayonets} ${t('шт. • ОБОЗ ✂', 'bay. • CUT ✂')}`
+              ? `${c.bayonets} ${t('шт. ✂', 'bay. ✂')}`
               : `${c.bayonets} ${t('шт.', 'bay.')}`}
           </span>
           <span className="block h-[3px] mt-0.5 rounded bg-stone-800 overflow-hidden">
@@ -424,11 +421,11 @@ function EnemyCard({ c, onPick, t }) {
 export function UnitCardBar({ units, enemies, selectedUnitId, onPickUnit, onPickEnemy, t }) {
   return (
     <div
-      className="hud-unit-bar relative z-20 grid grid-cols-2 sm:flex sm:items-stretch gap-1.5 px-2.5 py-1.5"
+      className="hud-unit-bar hud-mobile-scroll relative z-20 grid grid-cols-2 sm:flex sm:items-stretch sm:overflow-x-auto gap-1.5 px-2 py-1.5"
       role="toolbar"
       aria-label={t('Отряды на столе', 'Units on the table')}
     >
-      <span className="hidden xl:flex flex-col justify-center pr-1 text-[8.5px] font-serif font-bold text-amber-300/90 uppercase leading-tight shrink-0">
+      <span className="hidden 2xl:flex flex-col justify-center pr-1 text-[8.5px] font-serif font-bold text-amber-300/90 uppercase leading-tight shrink-0">
         <span className="flex items-center gap-1">
           <ShashkaSabersIcon className="w-3 h-3 text-amber-400" />
           <span>{t('Сотни', 'Forces')}</span>
@@ -441,7 +438,7 @@ export function UnitCardBar({ units, enemies, selectedUnitId, onPickUnit, onPick
       {enemies.length > 0 && (
         <>
           <span className="hidden sm:block w-px self-stretch bg-amber-700/40 mx-0.5 shrink-0" />
-          <span className="hidden xl:flex flex-col justify-center pr-1 text-[8.5px] font-serif font-bold text-rose-300/90 uppercase leading-tight shrink-0">
+          <span className="hidden 2xl:flex flex-col justify-center pr-1 text-[8.5px] font-serif font-bold text-rose-300/90 uppercase leading-tight shrink-0">
             <span className="flex items-center gap-1">
               <ImperialEagleIcon className="w-3 h-3 text-rose-400" />
               <span>{t('Корпус', 'Corps')}</span>

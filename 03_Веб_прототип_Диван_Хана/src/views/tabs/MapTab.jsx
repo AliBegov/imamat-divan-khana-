@@ -1749,9 +1749,12 @@ function MapTab({
                     <span>{t('3D-Стол Кавказа', '3D Caucasus Table')}</span>
                   </h2>
                   {activeEpisodeObj && (
-                    <span className="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-200/90 text-[10px] font-serif truncate max-w-[340px]">
-                      <span>📜 {t(activeEpisodeObj.titleRu, activeEpisodeObj.titleEn)}</span>
-                      <span className="text-amber-400 font-mono font-bold">
+                    <span
+                      className="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-200/90 text-[10px] font-serif max-w-[310px] xl:max-w-[380px] overflow-hidden"
+                      title={t(activeEpisodeObj.titleRu, activeEpisodeObj.titleEn)}
+                    >
+                      <span className="truncate min-w-0">📜 {t(activeEpisodeObj.titleRu, activeEpisodeObj.titleEn)}</span>
+                      <span className="text-amber-400 font-mono font-bold shrink-0">
                         ({activeEpProgress.completed ? '4/4' : `${(activeEpProgress.phaseIdx || 0) + 1}/4`})
                       </span>
                     </span>
@@ -8430,15 +8433,12 @@ function MapTab({
                           alt={selectedNaibate.naibName}
                           className="w-full h-full object-cover object-top"
                         />
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-1 py-0.5 text-[8.5px] font-mono text-amber-300 font-bold text-center truncate">
-                          {t(selectedNaibate.name, selectedNaibate.nameEn || selectedNaibate.name)}
-                        </div>
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-1.5">
                           <div className="min-w-0">
                             <span className="text-[9.5px] font-mono uppercase text-amber-400 block truncate">
-                              {t(selectedNaibate.region, selectedNaibate.regionEn || selectedNaibate.region)}
+                              {t(selectedNaibate.name, selectedNaibate.nameEn || selectedNaibate.name)}
                             </span>
                             <h2 className="text-sm sm:text-base font-bold font-serif text-stone-100 leading-tight truncate">
                               {t(selectedNaibate.naibName, selectedNaibate.naibNameEn || selectedNaibate.naibName)}
