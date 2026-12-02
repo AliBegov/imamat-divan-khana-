@@ -75,6 +75,7 @@ import {
   createWickerGabionTexture,
   createWovenGabionGeometry
 } from '../shared/caucasusFoliageAndUnits3D.js';
+import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 import {
   applyBattleTerrainPBRShader,
   buildHighResBattleHeightfield,
@@ -258,7 +259,7 @@ export default function GorgeCutaway3DViewport({
       }
     });
     scene.environment = pbrPack.envMap;
-    scene.environmentIntensity = 0.62;
+    scene.environmentIntensity = 0.72;
 
     // Пост-обработка: контактные тени GTAO + HDR Bloom + SMAA + ACES Output + CinematicGrade
     let composer = null;
@@ -384,11 +385,11 @@ export default function GorgeCutaway3DViewport({
     brassTrimMesh.position.y = -0.05;
     scene.add(brassTrimMesh);
 
-    // Освещение поля боя
-    const hemi = new THREE.HemisphereLight('#dceeff', '#3a2818', 0.92);
+    // Трёхточечное кинематографическое освещение поля боя (солнце + горный рефлекс + небесный контровой свет)
+    const hemi = new THREE.HemisphereLight('#e4f1ff', '#4b3b28', 1.08);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight('#fff2d2', 2.35);
+    const sun = new THREE.DirectionalLight('#fff3d4', 2.45);
     sun.position.set(19, 32, 15);
     sun.castShadow = true;
     sun.shadow.mapSize.set(devProfile.shadowMapSize, devProfile.shadowMapSize);
@@ -399,6 +400,14 @@ export default function GorgeCutaway3DViewport({
     sun.shadow.camera.top = 22;
     sun.shadow.camera.bottom = -22;
     scene.add(sun);
+
+    const bounceFill = new THREE.DirectionalLight('#ffdca8', 0.48);
+    bounceFill.position.set(-16, 12, 18);
+    scene.add(bounceFill);
+
+    const skyRim = new THREE.DirectionalLight('#a5d4ff', 0.44);
+    skyRim.position.set(-14, 18, -18);
+    scene.add(skyRim);
 
     const aulWarmGlow = new THREE.PointLight('#fb923c', 0.9, 14, 1.5);
     const redoubtBrazierLight = new THREE.PointLight('#f97316', 1.1, 14, 1.5);
@@ -559,8 +568,8 @@ export default function GorgeCutaway3DViewport({
     rocksInst.receiveShadow = true;
 
     const dummy = new THREE.Object3D();
-    const foliagePalette = ['#4b7a38', '#568540', '#3f6d31', '#618f43', '#4e7c3e'];
-    const pinePalette = ['#356647', '#407452', '#2d583d', '#487a58'];
+    const foliagePalette = ['#5c9241', '#6ca049', '#4e8338', '#78a94e', '#629544'];
+    const pinePalette = ['#477d4d', '#548c57', '#3d7045', '#5e965b'];
     const tmpCol = new THREE.Color();
     beechPts.forEach((tp, idx) => {
       dummy.position.set(tp.tx, tp.ty - 0.04, tp.tz);
@@ -616,6 +625,33 @@ export default function GorgeCutaway3DViewport({
       rocksInst.setMatrixAt(idx, dummy.matrix);
     });
     scene.add(beechTrunks, beechCrowns, pineTrunksInst, pinesInst, bushInst, rocksInst);
+
+    // 3.1. ЖИВОЙ АЛЬПИЙСКИЙ ЛУГ: плотный ковёр травинок с ветром, сухие и сочные куртины, полевые цветы
+    const gorgeMeadow = scatterGrassMeadow({
+      sampleHeightAt,
+      halfW: 16.6,
+      halfD: 16.6,
+      count: isForestDefile ? 20000 : 26000,
+      minY: 1.32,
+      maxY: heightScale * (isForestDefile ? 0.92 : 0.84),
+      maxGradient: 1.04,
+      scaleMin: 0.21,
+      scaleMax: 0.42,
+      dryness: isForestDefile ? 0.20 : 0.34,
+      flowerRatio: 0.065,
+      seed: 3,
+      clippingPlanes: [clipPlane],
+      isMobile: devProfile.isMobileGPU,
+      exclude: (x, z) => {
+        const riverAxis = 0.45 + Math.sin(z * 0.22) * 1.05;
+        if (!isForestDefile && Math.abs(x - riverAxis) < 1.7) return true;
+        if (Math.hypot((x + 5.6) * 0.6, (z + 0.4) * 0.55) < 1.45) return true;
+        if (Math.hypot((x - 7.8) * 0.65, z * 0.55) < 1.55) return true;
+        if (Math.abs(z) < 0.85 && x > 1.6 && x < 7.2) return true;
+        return false;
+      }
+    });
+    scene.add(gorgeMeadow.group);
 
     // 140 фоновых деревьев на внешних хребтах Кавказа (скрываются в режиме Среза сапы)
     const outerTreesGroup = new THREE.Group();
@@ -1093,38 +1129,38 @@ export default function GorgeCutaway3DViewport({
 
     const rusCoatMat = trackMat(
       applyAnimatedTroopShader(
-        new THREE.MeshStandardMaterial({ color: '#14532d', vertexColors: true, roughness: 0.78, clippingPlanes: [clipPlane] }),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.74, clippingPlanes: [clipPlane] }),
         { keyTag: 'gorge_imp_coat', sharedUniforms: impAnimUniforms, clipped: true }
       )
     );
     const rusEquipMat = trackMat(
       applyAnimatedTroopShader(
-        new THREE.MeshStandardMaterial({ color: '#f1ede6', vertexColors: true, roughness: 0.72, clippingPlanes: [clipPlane] }),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.68, clippingPlanes: [clipPlane] }),
         { keyTag: 'gorge_imp_equip', sharedUniforms: impAnimUniforms, clipped: true }
       )
     );
     const steelMat = trackMat(
       applyAnimatedTroopShader(
-        new THREE.MeshStandardMaterial({ color: '#e2e8f0', vertexColors: true, metalness: 0.78, roughness: 0.28, clippingPlanes: [clipPlane] }),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, metalness: 0.78, roughness: 0.24, clippingPlanes: [clipPlane] }),
         { keyTag: 'gorge_imp_steel', sharedUniforms: impAnimUniforms, clipped: true }
       )
     );
 
     const muridCoatMat = trackMat(
       applyAnimatedTroopShader(
-        new THREE.MeshStandardMaterial({ color: '#2b2420', vertexColors: true, roughness: 0.84, clippingPlanes: [clipPlane] }),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.76, clippingPlanes: [clipPlane] }),
         { keyTag: 'gorge_murid_coat', sharedUniforms: muridAnimUniforms, clipped: true }
       )
     );
     const papakhaMat = trackMat(
       applyAnimatedTroopShader(
-        new THREE.MeshStandardMaterial({ color: '#3b2416', vertexColors: true, roughness: 0.9, clippingPlanes: [clipPlane] }),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.82, clippingPlanes: [clipPlane] }),
         { keyTag: 'gorge_murid_hat', sharedUniforms: muridAnimUniforms, clipped: true }
       )
     );
     const muridSteelMat = trackMat(
       applyAnimatedTroopShader(
-        new THREE.MeshStandardMaterial({ color: '#d6d3d1', vertexColors: true, metalness: 0.68, roughness: 0.34, clippingPlanes: [clipPlane] }),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, metalness: 0.72, roughness: 0.26, clippingPlanes: [clipPlane] }),
         { keyTag: 'gorge_murid_steel', sharedUniforms: muridAnimUniforms, clipped: true }
       )
     );
@@ -2064,6 +2100,7 @@ export default function GorgeCutaway3DViewport({
       if (pineMat.userData.foliageUniforms) pineMat.userData.foliageUniforms.uFoliageTime.value = tSec;
       if (bushMat.userData.foliageUniforms) bushMat.userData.foliageUniforms.uFoliageTime.value = tSec;
       if (outerCrownMat.userData.foliageUniforms) outerCrownMat.userData.foliageUniforms.uFoliageTime.value = tSec;
+      updateGrassMeadow(gorgeMeadow, tSec, curWeather !== 'clear' ? 1.65 : 1.0);
 
       impAnimUniforms.uTroopTime.value = tSec;
       muridAnimUniforms.uTroopTime.value = tSec;
@@ -2602,6 +2639,7 @@ export default function GorgeCutaway3DViewport({
       wickerGabionTex.dispose();
       rockGeo.dispose();
       rockMat.dispose();
+      gorgeMeadow.dispose();
       geo.dispose();
       strataGeo.dispose();
       mortarCurveMesh.geometry.dispose();

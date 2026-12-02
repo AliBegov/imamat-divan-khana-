@@ -502,11 +502,11 @@ const CinematicGradeShader = {
     uTime: { value: 0.0 },
     uSunScreen: { value: new THREE.Vector2(0.5, 0.25) },
     uSunWeight: { value: 0.0 },
-    uSunTint: { value: new THREE.Color('#ffd9a0') },
+    uSunTint: { value: new THREE.Color('#ffdfa6') },
     uWeatherDim: { value: 0.0 },
-    uSharpen: { value: 0.13 },
-    uVignette: { value: 0.15 },
-    uGrain: { value: 0.009 }
+    uSharpen: { value: 0.17 },
+    uVignette: { value: 0.13 },
+    uGrain: { value: 0.007 }
   },
   vertexShader: `
     varying vec2 vUv;
@@ -554,12 +554,16 @@ const CinematicGradeShader = {
         col = min(vec3(1.0), col + uSunTint * scatter * 0.085);
       }
 
-      // 3. Кинематографическая цветокоррекция (холодные горные тени + тёплые света)
+      // 3. Кинематографическая цветокоррекция (глубокие тени Кавказа + тёплое солнце + живая сочность зелени)
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
       vec3 shadowShift = vec3(0.97, 0.99, 1.03);
-      vec3 highShift = vec3(1.02, 1.00, 0.96);
-      vec3 splitTint = mix(shadowShift, highShift, smoothstep(0.18, 0.78, lum));
-      col = clamp(col * mix(vec3(1.0), splitTint, 0.55 - uWeatherDim * 0.25), 0.0, 1.0);
+      vec3 highShift = vec3(1.03, 1.01, 0.96);
+      vec3 splitTint = mix(shadowShift, highShift, smoothstep(0.16, 0.78, lum));
+      col = clamp(col * mix(vec3(1.0), splitTint, 0.58 - uWeatherDim * 0.25), 0.0, 1.0);
+
+      // Лёгкий естественный подъём сочности красок в ясную погоду (луга, листва, мундиры, кони)
+      float vibLum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = clamp(mix(vec3(vibLum), col, 1.09 - uWeatherDim * 0.22), 0.0, 1.0);
 
       // При дожде или метели слегка приглушаем насыщенность и поднимаем дымку
       if (uWeatherDim > 0.01) {

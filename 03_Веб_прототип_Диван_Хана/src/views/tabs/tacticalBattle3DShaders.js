@@ -306,27 +306,31 @@ export function applyBattleTerrainPBRShader(
         float macroN = bFbm(wp.xz * 0.18);
         float detailN = bFbm(wp.xz * 1.15);
         float fineN = bNoise(wp.xz * 4.8);
+        float microN = bNoise(wp.xz * 14.5 + vec2(3.7, -2.1));
         float rockPattern = triplanarRock(wp, wn);
 
-        vec3 lushGrass = mix(vec3(0.16, 0.25, 0.11), vec3(0.26, 0.34, 0.15), macroN);
-        vec3 cliffCol = mix(vec3(0.24, 0.22, 0.20), vec3(0.50, 0.45, 0.37), smoothstep(0.22, 0.78, rockPattern));
-        vec3 mudEarth = mix(vec3(0.24, 0.18, 0.12), vec3(0.35, 0.28, 0.20), detailN);
+        vec3 lushGrass = mix(vec3(0.17, 0.28, 0.11), vec3(0.30, 0.39, 0.16), macroN);
+        vec3 cliffCol = mix(vec3(0.24, 0.22, 0.19), vec3(0.54, 0.48, 0.39), smoothstep(0.20, 0.80, rockPattern));
+        vec3 mudEarth = mix(vec3(0.24, 0.18, 0.12), vec3(0.37, 0.29, 0.21), detailN);
         float rockAO = 1.0;
 
         if (uHasPbrMaps > 0.5) {
-          vec3 scanGrass = sampleDualScaleColor(uGrassDiff, wp.xz * 0.22);
-          vec3 scanMud = sampleDualScaleColor(uMudDiff, wp.xz * 0.26);
-          vec3 scanRock = sampleTriplanarColor(uRockDiff, wp, wn, 0.24);
-          vec3 rockArmVal = sampleTriplanarColor(uRockArm, wp, wn, 0.24);
-          rockAO = mix(0.66, 1.08, rockArmVal.r);
+          vec3 scanGrass = sampleDualScaleColor(uGrassDiff, wp.xz * 0.24);
+          vec3 scanMud = sampleDualScaleColor(uMudDiff, wp.xz * 0.28);
+          vec3 scanRock = sampleTriplanarColor(uRockDiff, wp, wn, 0.28);
+          vec3 rockArmVal = sampleTriplanarColor(uRockArm, wp, wn, 0.28);
+          rockAO = mix(0.60, 1.10, rockArmVal.r);
 
-          // Подгоняем оттенок фотосканов под Кавказ: оливково-альпийский дёрн и тёплый дагестанский известняк
-          lushGrass = mix(scanGrass, scanGrass * vec3(0.86, 0.96, 0.76), macroN * 0.65);
+          // Подгоняем оттенок фотосканов под Кавказ: живой альпийский дёрн, микрозерно и слоистый дагестанский известняк
+          lushGrass = mix(scanGrass * vec3(0.92, 1.04, 0.78), scanGrass * vec3(1.06, 1.02, 0.74), macroN * 0.65);
+          lushGrass *= (0.88 + 0.24 * microN);
           if (uIsForest > 0.5) {
-            lushGrass = mix(scanGrass * vec3(0.76, 0.88, 0.66), scanMud * vec3(0.92, 0.96, 0.84), macroN * 0.35);
+            lushGrass = mix(scanGrass * vec3(0.80, 0.96, 0.68), scanMud * vec3(0.90, 0.94, 0.78), macroN * 0.38);
+            lushGrass *= (0.86 + 0.26 * microN);
           }
-          cliffCol = mix(scanRock * vec3(0.98, 0.92, 0.84), scanRock * vec3(1.16, 1.08, 0.96), macroN);
-          mudEarth = scanMud * vec3(0.96, 0.90, 0.82);
+          cliffCol = mix(scanRock * vec3(0.94, 0.88, 0.80), scanRock * vec3(1.20, 1.11, 0.97), macroN);
+          cliffCol *= (0.86 + 0.28 * smoothstep(0.18, 0.82, fineN * 0.6 + microN * 0.4));
+          mudEarth = scanMud * vec3(0.96, 0.89, 0.80) * (0.88 + 0.24 * microN);
         }
 
         float distRedoubt = length((wp.xz - vec2(7.8, 0.0)) * vec2(0.65, 0.55));

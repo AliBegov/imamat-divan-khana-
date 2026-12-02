@@ -76,6 +76,7 @@ import {
   disposePhotorealNatureInstance,
   updatePhotorealSignalBeacons
 } from '../shared/caucasusPhotorealNature3D.js';
+import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 import {
   CAUCASUS_RIVER_DEFS,
   buildPhotorealRiverRibbonGeometry,
@@ -1194,8 +1195,8 @@ export default function CaucasusTable3DViewport({
     // Реалистичная природная палитра кавказской листвы, хвои и подлеска под все 4 сезона (Весна/Лето/Осень/Зима)
     const applySeasonalFoliagePalette = (phase) => {
       const col = new THREE.Color();
-      const springPalette = ['#5ea83a', '#74bf4a', '#86cc5a', '#4f9934', '#9ed468'];
-      const summerPalette = ['#4b7a38', '#568540', '#3f6d31', '#618f43', '#4e7c3e'];
+      const springPalette = ['#63b03e', '#7ac74e', '#8cd25e', '#53a038', '#a2da6c'];
+      const summerPalette = ['#5c9241', '#6ca049', '#4e8338', '#78a94e', '#629544'];
       const autumnPalette = ['#d66b1d', '#e58e26', '#b83f18', '#798c2b', '#e2ad2c'];
       const winterPalette = ['#93a4b5', '#b0becb', '#738494', '#8697a6', '#c5d1dc'];
       const pal =
@@ -1213,8 +1214,8 @@ export default function CaucasusTable3DViewport({
       });
       if (beechCrownInstanced.instanceColor) beechCrownInstanced.instanceColor.needsUpdate = true;
 
-      const pineSpring = ['#3e7a4f', '#4b8a5b', '#356d46', '#569463'];
-      const pineSummer = ['#356647', '#407452', '#2d583d', '#487a58'];
+      const pineSpring = ['#488758', '#569764', '#3f7a4f', '#60a06c'];
+      const pineSummer = ['#457d4c', '#538c56', '#3c7044', '#5e965b'];
       const pineWinter = ['#6c888c', '#829da1', '#5c787c', '#92abb0'];
       const pPal = phase === 'winter' ? pineWinter : phase === 'spring' ? pineSpring : pineSummer;
       pinePositions.forEach((pp, idx) => {
@@ -1258,6 +1259,35 @@ export default function CaucasusTable3DViewport({
       riverBoulderInstanced,
       riverFoamWakeInstanced
     );
+
+    // 3.4. Альпийские луга и полевые цветы на долинах и плато 3D-стола Кавказа
+    const tableSettlementW = settlementClearings.map(([mx, my]) => mapToWorld(mx, my));
+    const tableMeadow = scatterGrassMeadow({
+      sampleHeightAt: (wx, wz) => mapToWorld(wx * 10 + 350, wz * 10 + 230).wy,
+      halfW: 32.5,
+      halfD: 20.5,
+      count: 11000,
+      minY: 1.05,
+      maxY: 2.65,
+      maxGradient: 0.42,
+      scaleMin: 0.24,
+      scaleMax: 0.44,
+      dryness: 0.28,
+      flowerRatio: 0.05,
+      seed: 19,
+      windStrength: 0.75,
+      isMobile: devProfile.isMobileGPU,
+      exclude: (wx, wz) => {
+        if (wz < -11.5) return true;
+        for (let i = 0; i < tableSettlementW.length; i++) {
+          const sw = tableSettlementW[i];
+          if (Math.hypot(wx - sw.wx, wz - sw.wz) < 2.2) return true;
+        }
+        return false;
+      }
+    });
+    tableMeadow.group.visible = initialPhase !== 'winter';
+    scene.add(tableMeadow.group);
 
     // 3.5. Двухъярусная слоистая дымка в глубоких речных теснинах Койсу, Аргуна и Ичкерии (строго ниже порога Bloom)
     const mistTex = createLayeredValleyMistTexture();
@@ -2644,6 +2674,10 @@ export default function CaucasusTable3DViewport({
       if (undergrowthMat.userData.foliageUniforms) {
         undergrowthMat.userData.foliageUniforms.uFoliageTime.value = elapsed;
       }
+      tableMeadow.group.visible = (p.seasonPhase || 'summer') !== 'winter';
+      if (tableMeadow.group.visible) {
+        updateGrassMeadow(tableMeadow, elapsed, p.weatherMode3D === 'rain' || p.weatherMode3D === 'snow' ? 1.45 : 0.85);
+      }
       valleyMistGroup.children.forEach((mp) => {
         const ud = mp.userData;
         mp.position.x = ud.baseX + Math.sin(elapsed * 0.24 + ud.phase) * 0.95;
@@ -3958,6 +3992,7 @@ export default function CaucasusTable3DViewport({
       boulderInstanced.dispose();
       riverBoulderInstanced.dispose();
       riverFoamWakeInstanced.dispose();
+      tableMeadow.dispose();
       trunkGeo.dispose();
       pineTrunkGeo.dispose();
       barkMats.dispose();

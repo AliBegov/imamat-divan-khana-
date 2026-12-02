@@ -288,33 +288,36 @@ function paintMeshVertexColors(meshName, posArr, aoArr, variantKey) {
         g = lerp(g, 0.33, eyeW * 0.72);
         b = lerp(b, 0.34, eyeW * 0.72);
       } else if (isBay) {
-        r = 0.44;
-        g = 0.18;
-        b = 0.095;
-        const warmFlank = clamp01(1.0 - Math.abs(y - 1.04) / 0.32) * 0.14;
+        // Богатый гнедой кабардинский жеребец с тёплым медным отливом мышц на солнце
+        r = 0.56;
+        g = 0.255;
+        b = 0.135;
+        const warmFlank = clamp01(1.0 - Math.abs(y - 1.04) / 0.34) * 0.18;
         r += warmFlank;
-        g += warmFlank * 0.55;
+        g += warmFlank * 0.62;
+        b += warmFlank * 0.22;
         const dorsal = clamp01(1.0 - Math.abs(x) / 0.075) * clamp01((y - 1.24) / 0.16);
-        r = lerp(r, 0.14, dorsal * 0.70);
-        g = lerp(g, 0.07, dorsal * 0.70);
-        b = lerp(b, 0.04, dorsal * 0.70);
+        r = lerp(r, 0.19, dorsal * 0.66);
+        g = lerp(g, 0.10, dorsal * 0.66);
+        b = lerp(b, 0.06, dorsal * 0.66);
         const sockW = 1.0 - clamp01((y - 0.46) / 0.18);
-        r = lerp(r, 0.085, sockW * 0.92);
-        g = lerp(g, 0.068, sockW * 0.92);
-        b = lerp(b, 0.058, sockW * 0.92);
+        r = lerp(r, 0.11, sockW * 0.88);
+        g = lerp(g, 0.085, sockW * 0.88);
+        b = lerp(b, 0.072, sockW * 0.88);
         const muzzleDist = Math.hypot(x * 1.4, (y - 1.51) * 1.25, (z - 1.04) * 1.1);
         const muzzleW = 1.0 - clamp01((muzzleDist - 0.035) / 0.12);
-        r = lerp(r, 0.12, muzzleW * 0.85);
-        g = lerp(g, 0.085, muzzleW * 0.85);
-        b = lerp(b, 0.070, muzzleW * 0.85);
+        r = lerp(r, 0.16, muzzleW * 0.80);
+        g = lerp(g, 0.11, muzzleW * 0.80);
+        b = lerp(b, 0.09, muzzleW * 0.80);
       } else {
-        r = 0.56;
-        g = 0.27;
-        b = 0.125;
+        // Золотисто-рыжий карачаевский скакун с белой проточиной на лбу
+        r = 0.66;
+        g = 0.34;
+        b = 0.16;
         const sockW = 1.0 - clamp01((y - 0.42) / 0.18);
-        r = lerp(r, 0.12, sockW * 0.86);
-        g = lerp(g, 0.085, sockW * 0.86);
-        b = lerp(b, 0.068, sockW * 0.86);
+        r = lerp(r, 0.15, sockW * 0.82);
+        g = lerp(g, 0.105, sockW * 0.82);
+        b = lerp(b, 0.082, sockW * 0.82);
         if (Math.abs(x) < 0.024 && z > 0.84 && z < 1.01 && y > 1.56 && y < 1.84) {
           const blW = (1.0 - Math.abs(x) / 0.024) * 0.88;
           r = lerp(r, 0.94, blW);
@@ -377,63 +380,63 @@ function paintMeshVertexColors(meshName, posArr, aoArr, variantKey) {
       }
     } else if (meshName === 'RiderCherkesska') {
       if (isHadji) {
-        r = 0.23;
-        g = 0.155;
-        b = 0.125;
+        r = 0.34;
+        g = 0.24;
+        b = 0.18;
       } else if (isBay) {
-        r = 0.135;
-        g = 0.135;
-        b = 0.128;
+        r = 0.22;
+        g = 0.24;
+        b = 0.21;
       } else {
-        r = 0.15;
-        g = 0.19;
-        b = 0.23;
+        r = 0.22;
+        g = 0.28;
+        b = 0.34;
       }
       if (y < 1.105) {
-        r = lerp(r, 0.78, 0.62);
-        g = lerp(g, 0.66, 0.62);
-        b = lerp(b, 0.34, 0.62);
+        r = lerp(r, 0.86, 0.66);
+        g = lerp(g, 0.72, 0.66);
+        b = lerp(b, 0.34, 0.66);
       }
     } else if (meshName === 'RiderBeshmet') {
       if (isHadji) {
-        r = 0.76;
-        g = 0.12;
-        b = 0.12;
+        r = 0.84;
+        g = 0.16;
+        b = 0.15;
       } else if (isBay) {
-        r = 0.12;
-        g = 0.50;
-        b = 0.28;
+        r = 0.16;
+        g = 0.58;
+        b = 0.34;
       } else {
-        r = 0.82;
-        g = 0.52;
-        b = 0.14;
+        r = 0.88;
+        g = 0.58;
+        b = 0.18;
       }
     } else if (meshName === 'HorseHair') {
       if (isHadji) {
-        r = 0.86;
-        g = 0.85;
-        b = 0.82;
+        r = 0.90;
+        g = 0.88;
+        b = 0.85;
       } else {
-        r = 0.11;
-        g = 0.09;
-        b = 0.08;
+        r = 0.15;
+        g = 0.12;
+        b = 0.10;
       }
     } else if (meshName === 'RiderBeard') {
-      r = isHadji ? 0.16 : 0.10;
-      g = isHadji ? 0.11 : 0.08;
-      b = isHadji ? 0.085 : 0.07;
+      r = isHadji ? 0.20 : 0.14;
+      g = isHadji ? 0.14 : 0.11;
+      b = isHadji ? 0.11 : 0.095;
     } else if (meshName.startsWith('Papakha')) {
-      r = isHadji ? 0.20 : isBay ? 0.10 : 0.22;
-      g = isHadji ? 0.15 : isBay ? 0.095 : 0.21;
-      b = isHadji ? 0.12 : isBay ? 0.095 : 0.21;
+      r = isHadji ? 0.26 : isBay ? 0.17 : 0.28;
+      g = isHadji ? 0.20 : isBay ? 0.16 : 0.26;
+      b = isHadji ? 0.16 : isBay ? 0.155 : 0.25;
     } else if (meshName === 'HadjiTurban') {
-      r = 0.96;
-      g = 0.94;
-      b = 0.89;
+      r = 0.97;
+      g = 0.95;
+      b = 0.90;
     } else if (meshName === 'RiderBurka') {
-      r = isHadji ? 0.16 : 0.09;
-      g = isHadji ? 0.15 : 0.085;
-      b = isHadji ? 0.14 : 0.085;
+      r = isHadji ? 0.22 : 0.15;
+      g = isHadji ? 0.20 : 0.145;
+      b = isHadji ? 0.19 : 0.14;
     } else if (
       meshName === 'RiderBoots' ||
       meshName === 'TackLeather' ||
@@ -553,21 +556,25 @@ function getRigResources() {
       color: '#ffffff',
       vertexColors: true,
       normalMap: textures.coatNormal,
-      normalScale: new THREE.Vector2(0.32, 0.32),
-      roughness: 0.64,
-      metalness: 0.0,
-      sheen: 0.45,
-      sheenRoughness: 0.56,
-      sheenColor: new THREE.Color('#f7efe4')
+      normalScale: new THREE.Vector2(0.38, 0.38),
+      roughness: 0.42,
+      metalness: 0.02,
+      clearcoat: 0.38,
+      clearcoatRoughness: 0.34,
+      sheen: 0.82,
+      sheenRoughness: 0.38,
+      sheenColor: new THREE.Color('#ffeed4')
     }),
-    horseHair: new THREE.MeshStandardMaterial({
+    horseHair: new THREE.MeshPhysicalMaterial({
       color: '#ffffff',
       vertexColors: true,
       map: textures.hairMaps.diffTex,
       alphaMap: textures.hairMaps.alphaTex,
       alphaTest: 0.24,
-      roughness: 0.72,
+      roughness: 0.56,
       metalness: 0.0,
+      sheen: 0.55,
+      sheenRoughness: 0.48,
       side: THREE.DoubleSide
     }),
     riderSkin: new THREE.MeshStandardMaterial({

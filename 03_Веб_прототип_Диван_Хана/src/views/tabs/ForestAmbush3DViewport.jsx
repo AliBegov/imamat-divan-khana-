@@ -63,6 +63,7 @@ import {
   createRealisticTrunkGeometry,
   createUndergrowthBushGeometry
 } from '../shared/caucasusFoliageAndUnits3D.js';
+import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 import {
   applyBattleTerrainPBRShader,
   buildHighResBattleHeightfield,
@@ -328,11 +329,11 @@ export default function ForestAmbush3DViewport({
       return tx;
     };
 
-    // Освещение букового ущелья Ичкерии
-    const hemiLight = new THREE.HemisphereLight(0xb7dec8, 0x22301c, 0.92);
+    // Освещение букового ущелья Ичкерии (3 точки + IBL неба)
+    const hemiLight = new THREE.HemisphereLight(0xd2ecd8, 0x354028, 1.08);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff0cc, 2.25);
+    const sunLight = new THREE.DirectionalLight(0xfff2d2, 2.38);
     sunLight.position.set(16, 26, 14);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = devProfile.shadowMapSize;
@@ -347,9 +348,13 @@ export default function ForestAmbush3DViewport({
     sunLight.shadow.normalBias = 0.025;
     scene.add(sunLight);
 
-    const canopyRimLight = new THREE.DirectionalLight(0x6ee7b7, 0.52);
+    const canopyRimLight = new THREE.DirectionalLight(0x86efac, 0.56);
     canopyRimLight.position.set(-18, 14, -14);
     scene.add(canopyRimLight);
+
+    const forestBounceLight = new THREE.DirectionalLight(0xffdfb2, 0.46);
+    forestBounceLight.position.set(-12, 11, 16);
+    scene.add(forestBounceLight);
 
     const ambushFireLight = new THREE.PointLight(0xff8c28, 1.3, 18);
     ambushFireLight.position.set(0, 4.2, 0);
@@ -719,6 +724,30 @@ export default function ForestAmbush3DViewport({
       scene.add(bushInst);
     }
 
+    // Лесная трава и полевые цветы на опушках Ичкерии (тропа и русло ручья остаются чистыми)
+    const forestMeadow = scatterGrassMeadow({
+      sampleHeightAt: sampleForestY,
+      halfW: worldW * 0.5 - 0.3,
+      halfD: worldD * 0.5 - 0.3,
+      count: 22000,
+      minY: 0.8,
+      maxGradient: 1.05,
+      scaleMin: 0.22,
+      scaleMax: 0.44,
+      dryness: 0.18,
+      flowerRatio: 0.055,
+      seed: 7,
+      isMobile: devProfile.isMobileGPU,
+      lushPalette: ['#578b3a', '#659942', '#4d7c32', '#70a248', '#46742e'],
+      exclude: (x, z) => {
+        const rZ = sampleRoadZ(x);
+        if (Math.abs(z - rZ) < 1.25) return true;
+        const sCenter = Math.min(worldD * 0.5 - 2.2, rZ + 5.6);
+        return Math.abs(z - sCenter) < 0.9;
+      }
+    });
+    scene.add(forestMeadow.group);
+
     // Продолжение буково-хвойного леса на внешние склоны Ичкерии (бесшовный горизонт)
     const outerPos = outerForestMesh.geometry.attributes.position;
     const outerCandidates = [];
@@ -808,23 +837,23 @@ export default function ForestAmbush3DViewport({
     const forestMuridUniforms = createTroopAnimUniforms({ marchAmount: 0.14 });
     const cherkeskaMat = trackMat(
       applyAnimatedTroopShader(
-        new THREE.MeshStandardMaterial({ color: 0x26201c, vertexColors: true, roughness: 0.88 }),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.78 }),
         { keyTag: 'forest_murid_coat', sharedUniforms: forestMuridUniforms }
       )
     );
     const papakhaMat = trackMat(
       applyAnimatedTroopShader(
-        new THREE.MeshStandardMaterial({ color: 0xdfd7ce, vertexColors: true, roughness: 0.92 }),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82 }),
         { keyTag: 'forest_murid_hat', sharedUniforms: forestMuridUniforms }
       )
     );
     const muridWeaponMat = trackMat(
       applyAnimatedTroopShader(
         new THREE.MeshStandardMaterial({
-          color: 0x7b6046,
+          color: 0xffffff,
           vertexColors: true,
-          metalness: 0.35,
-          roughness: 0.56
+          metalness: 0.68,
+          roughness: 0.28
         }),
         { keyTag: 'forest_murid_weap', sharedUniforms: forestMuridUniforms }
       )
@@ -955,13 +984,13 @@ export default function ForestAmbush3DViewport({
     const forestImpUniforms = createTroopAnimUniforms({ marchAmount: 0.34 });
     const rusCoatMat = trackMat(
       applyAnimatedTroopShader(
-        new THREE.MeshStandardMaterial({ color: 0x193829, vertexColors: true, roughness: 0.84 }),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.76 }),
         { keyTag: 'forest_imp_coat', sharedUniforms: forestImpUniforms }
       )
     );
     const rusShakoMat = trackMat(
       applyAnimatedTroopShader(
-        new THREE.MeshStandardMaterial({ color: 0xf4efe6, vertexColors: true, roughness: 0.72 }),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.70 }),
         { keyTag: 'forest_imp_hat', sharedUniforms: forestImpUniforms }
       )
     );
@@ -970,8 +999,8 @@ export default function ForestAmbush3DViewport({
         new THREE.MeshStandardMaterial({
           color: 0xffffff,
           vertexColors: true,
-          metalness: 0.62,
-          roughness: 0.34
+          metalness: 0.78,
+          roughness: 0.24
         }),
         { keyTag: 'forest_imp_steel', sharedUniforms: forestImpUniforms }
       )
@@ -1695,6 +1724,7 @@ export default function ForestAmbush3DViewport({
           m.userData.foliageUniforms.uFoliageTime.value = elapsed;
         }
       });
+      updateGrassMeadow(forestMeadow, elapsed, latestPropsRef.current.forestWeather !== 'clear' ? 1.6 : 0.85);
       const fAttr = flagGeo.attributes.position;
       for (let i = 0; i < fAttr.count; i++) {
         const bx = baseFlagPos[i * 3];
@@ -1831,6 +1861,7 @@ export default function ForestAmbush3DViewport({
       if (postFx) postFx.dispose();
       if (composer) composer.dispose();
       pbrPack.dispose();
+      forestMeadow.dispose();
       scene.traverse((sub) => {
         if (sub.isInstancedMesh) sub.dispose();
         disposePhotorealCavalryInstance(sub);

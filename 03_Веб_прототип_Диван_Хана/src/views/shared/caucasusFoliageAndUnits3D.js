@@ -105,13 +105,21 @@ function tagAnimPart(geo, partId) {
   return geo;
 }
 
+function srgbToLinear(c) {
+  const v = Math.max(0, Math.min(1, c));
+  return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+}
+
 function setGeoColor(geo, r, g, b) {
   const count = geo.attributes.position.count;
   const cols = new Float32Array(count * 3);
+  const lr = srgbToLinear(r);
+  const lg = srgbToLinear(g);
+  const lb = srgbToLinear(b);
   for (let i = 0; i < count; i++) {
-    cols[i * 3] = r;
-    cols[i * 3 + 1] = g;
-    cols[i * 3 + 2] = b;
+    cols[i * 3] = lr;
+    cols[i * 3 + 1] = lg;
+    cols[i * 3 + 2] = lb;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   return geo;
@@ -152,20 +160,22 @@ export function createBeechFoliageAtlasTexture() {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, 512, 512);
-    // Ветвистый каркас веточек кавказского бука (Fagus orientalis)
+    // Ветвистый каркас веточек кавказского восточного бука (Fagus orientalis)
     const twigs = [
-      [256, 488, 256, 265, 9],
-      [256, 360, 148, 225, 6],
-      [256, 330, 368, 210, 6],
-      [256, 275, 196, 130, 4.5],
-      [256, 275, 318, 125, 4.5],
-      [195, 280, 112, 165, 3.5],
-      [315, 265, 404, 168, 3.5],
-      [256, 220, 256, 86, 3.5]
+      [256, 496, 256, 240, 10],
+      [256, 390, 134, 245, 6.5],
+      [256, 360, 382, 225, 6.5],
+      [256, 295, 182, 136, 4.8],
+      [256, 290, 330, 132, 4.8],
+      [182, 296, 96, 178, 3.8],
+      [330, 282, 420, 174, 3.8],
+      [256, 232, 256, 74, 3.6],
+      [212, 200, 138, 108, 2.8],
+      [300, 198, 374, 106, 2.8]
     ];
     ctx.lineCap = 'round';
     twigs.forEach(([x0, y0, x1, y1, lw]) => {
-      ctx.strokeStyle = 'rgba(135, 116, 98, 0.94)';
+      ctx.strokeStyle = 'rgba(118, 96, 76, 0.96)';
       ctx.lineWidth = lw;
       ctx.beginPath();
       ctx.moveTo(x0, y0);
@@ -173,49 +183,51 @@ export function createBeechFoliageAtlasTexture() {
       ctx.stroke();
     });
 
-    // ~115 плотных перекрывающихся зубчатых листьев с прожилками и градиентом глубины
-    for (let i = 0; i < 118; i++) {
-      const a = hash01(i * 1.3 + 2.1) * Math.PI * 2;
-      const rad = Math.pow(hash01(i * 2.7 + 4.3), 0.62) * 192;
+    // ~215 плотных многослойных зубчатых листьев с прожилками и солнечным градиентом
+    const leafCount = 215;
+    for (let i = 0; i < leafCount; i++) {
+      const a = hash01(i * 1.37 + 2.1) * Math.PI * 2;
+      const rad = Math.pow(hash01(i * 2.71 + 4.3), 0.58) * 204;
       const cx = 256 + Math.cos(a) * rad * 1.04;
-      const cy = 248 + Math.sin(a) * rad * 0.96 - 14;
-      const len = 30 + hash01(i * 3.1) * 28;
-      const wid = len * (0.48 + hash01(i * 4.7) * 0.16);
-      const rot = a + (hash01(i * 5.9) - 0.5) * 1.2;
-      const depthLayer = i / 118; // дальние темнее, ближние ярче под солнцем
-      const lum = Math.round(145 + depthLayer * 98);
-      const gTint = Math.min(255, lum + 10);
-      const bTint = Math.max(120, lum - 16);
+      const cy = 248 + Math.sin(a) * rad * 0.95 - 12;
+      const len = 26 + hash01(i * 3.13) * 27;
+      const wid = len * (0.48 + hash01(i * 4.71) * 0.16);
+      const rot = a + (hash01(i * 5.93) - 0.5) * 1.15;
+      const depthLayer = i / leafCount; // глубокие листья темнее, верхние — солнечные
+      const lum = Math.round(132 + depthLayer * 116);
+      const rTint = Math.min(255, Math.round(lum * (0.94 + depthLayer * 0.10)));
+      const gTint = Math.min(255, Math.round(lum * 1.07 + 8));
+      const bTint = Math.max(96, Math.round(lum * 0.84 - 10));
 
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(rot);
       const grad = ctx.createLinearGradient(-len * 0.5, 0, len * 0.5, 0);
-      grad.addColorStop(0.0, `rgba(${lum - 18}, ${gTint - 15}, ${bTint - 14}, 0.99)`);
-      grad.addColorStop(0.6, `rgba(${lum}, ${gTint}, ${bTint}, 0.99)`);
-      grad.addColorStop(1.0, `rgba(${Math.min(255, lum + 18)}, ${Math.min(255, gTint + 14)}, ${Math.min(245, bTint + 8)}, 0.99)`);
+      grad.addColorStop(0.0, `rgba(${Math.max(82, rTint - 24)}, ${Math.max(92, gTint - 20)}, ${Math.max(72, bTint - 18)}, 0.99)`);
+      grad.addColorStop(0.55, `rgba(${rTint}, ${gTint}, ${bTint}, 0.99)`);
+      grad.addColorStop(1.0, `rgba(${Math.min(255, rTint + 24)}, ${Math.min(255, gTint + 20)}, ${Math.min(242, bTint + 10)}, 0.99)`);
 
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(-len * 0.48, 0);
-      ctx.quadraticCurveTo(-len * 0.12, -wid * 0.58, len * 0.5, 0);
-      ctx.quadraticCurveTo(-len * 0.12, wid * 0.58, -len * 0.48, 0);
+      ctx.quadraticCurveTo(-len * 0.12, -wid * 0.60, len * 0.52, 0);
+      ctx.quadraticCurveTo(-len * 0.12, wid * 0.60, -len * 0.48, 0);
       ctx.closePath();
       ctx.fill();
 
-      // Центральная жилка листа
-      ctx.strokeStyle = `rgba(${Math.max(95, lum - 42)}, ${Math.max(100, gTint - 38)}, ${Math.max(85, bTint - 42)}, 0.65)`;
-      ctx.lineWidth = 1.4;
+      // Центральная жилка и боковые прожилки листа бука
+      ctx.strokeStyle = `rgba(${Math.max(78, rTint - 48)}, ${Math.max(88, gTint - 42)}, ${Math.max(66, bTint - 44)}, 0.62)`;
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.moveTo(-len * 0.44, 0);
-      ctx.lineTo(len * 0.42, 0);
+      ctx.lineTo(len * 0.44, 0);
       ctx.stroke();
       ctx.restore();
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -226,49 +238,67 @@ export function createConiferBoughAtlasTexture() {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, 512, 512);
-    // Главный побег хвойной лапы и боковые ветки
+    // Тонкая разветвлённая хвойная лапа пихты Нордмана / кавказской сосны
     const shoots = [
-      [256, 488, 256, 70, 9],
-      [256, 390, 108, 255, 6],
-      [256, 380, 404, 255, 6],
-      [256, 305, 118, 170, 5],
-      [256, 300, 396, 175, 5],
-      [256, 215, 148, 100, 4],
-      [256, 210, 364, 102, 4]
+      [256, 496, 256, 56, 8.5],
+      [256, 424, 96, 290, 5.5],
+      [256, 418, 416, 286, 5.5],
+      [256, 344, 88, 206, 5.0],
+      [256, 338, 424, 204, 5.0],
+      [256, 260, 118, 134, 4.2],
+      [256, 254, 394, 132, 4.2],
+      [256, 178, 166, 78, 3.4],
+      [256, 174, 346, 80, 3.4],
+      [168, 282, 112, 232, 3.0],
+      [344, 276, 400, 228, 3.0]
     ];
     ctx.lineCap = 'round';
-    shoots.forEach(([x0, y0, x1, y1, lw]) => {
-      ctx.strokeStyle = 'rgba(130, 98, 78, 0.96)';
+    shoots.forEach(([x0, y0, x1, y1, lw], shIdx) => {
+      ctx.strokeStyle = 'rgba(116, 84, 62, 0.96)';
       ctx.lineWidth = lw;
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(x1, y1);
       ctx.stroke();
 
-      // Пучки хвоинок вдоль каждой ветки
-      const steps = 16;
+      // Пышные перистые пучки тонких хвоинок с яркими молодыми кончиками побегов
+      const steps = 22;
+      const bAng = Math.atan2(y1 - y0, x1 - x0);
       for (let s = 1; s <= steps; s++) {
         const u = s / steps;
         const px = x0 + (x1 - x0) * u;
         const py = y0 + (y1 - y0) * u;
-        const bAng = Math.atan2(y1 - y0, x1 - x0);
-        for (let k = -4; k <= 4; k++) {
-          const nAng = bAng + k * 0.28 + (hash01(s * 17 + k) - 0.5) * 0.16;
-          const nLen = (30 + hash01(s * 9 + k * 3) * 26) * (1.12 - u * 0.32);
-          const lum = Math.round(150 + u * 85 - Math.abs(k) * 6);
-          ctx.strokeStyle = `rgba(${lum - 8}, ${Math.min(255, lum + 10)}, ${lum - 4}, 0.96)`;
-          ctx.lineWidth = 4.2;
+        for (let k = -5; k <= 5; k++) {
+          if (k === 0 && s < steps - 1) continue;
+          const sideSign = k >= 0 ? 1 : -1;
+          const spread = 0.24 + Math.abs(k) * 0.14 + (hash01(shIdx * 41 + s * 17 + k) - 0.5) * 0.14;
+          const nAng = bAng + sideSign * spread;
+          const nLen = (24 + hash01(shIdx * 19 + s * 9 + k * 3) * 24) * (1.10 - u * 0.34);
+          const tipLift = Math.pow(u, 0.85) * 95;
+          const lum = Math.min(250, Math.round(136 + tipLift - Math.abs(k) * 5));
+          ctx.strokeStyle = `rgba(${Math.max(96, lum - 10)}, ${Math.min(255, lum + 16)}, ${Math.max(88, lum - 14)}, 0.96)`;
+          ctx.lineWidth = 2.3;
           ctx.beginPath();
           ctx.moveTo(px, py);
           ctx.lineTo(px + Math.cos(nAng) * nLen, py + Math.sin(nAng) * nLen);
           ctx.stroke();
         }
       }
+
+      // Небольшие горные шишки у основания средних побегов
+      if (shIdx >= 1 && shIdx <= 4) {
+        const cx = x0 + (x1 - x0) * 0.42;
+        const cy = y0 + (y1 - y0) * 0.42;
+        ctx.fillStyle = 'rgba(136, 92, 58, 0.94)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 5, 7, 11, bAng * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     });
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -474,23 +504,25 @@ function buildLeafCard(w, h, centerPos, rotEuler, domeCenter, aoBrightness) {
 }
 
 /**
- * 26 скрещённых лиственных карточек в 4 асимметричных подкуполах раскидистого восточного бука (52 треуг. / крона).
+ * 44 скрещённые лиственные карточки в 6 асимметричных подкуполах раскидистого восточного бука (88 треуг. / крона).
  */
 export function createRealisticBeechCanopyGeometry() {
   const parts = [];
   const subDomes = [
-    { cx: 0.0, cy: 1.24, cz: 0.0, r: 0.60, count: 9 },
-    { cx: -0.36, cy: 0.98, cz: 0.18, r: 0.48, count: 6 },
-    { cx: 0.38, cy: 1.00, cz: -0.16, r: 0.48, count: 6 },
-    { cx: 0.04, cy: 0.96, cz: 0.34, r: 0.42, count: 5 }
+    { cx: 0.0, cy: 1.32, cz: 0.0, r: 0.64, count: 11 },
+    { cx: -0.40, cy: 1.04, cz: 0.20, r: 0.52, count: 8 },
+    { cx: 0.42, cy: 1.06, cz: -0.18, r: 0.52, count: 8 },
+    { cx: 0.04, cy: 1.00, cz: 0.38, r: 0.46, count: 6 },
+    { cx: -0.10, cy: 1.02, cz: -0.36, r: 0.45, count: 6 },
+    { cx: 0.14, cy: 1.48, cz: 0.08, r: 0.38, count: 5 }
   ];
   let seed = 1;
   subDomes.forEach((d) => {
     const dCenter = new THREE.Vector3(d.cx, d.cy, d.cz);
     for (let k = 0; k < d.count; k++) {
       const phi = (k / d.count) * Math.PI * 2 + seed * 0.43;
-      const elev = (hash01(seed * 2.3) - 0.25) * 0.9;
-      const offR = d.r * (0.22 + hash01(seed * 3.7) * 0.46);
+      const elev = (hash01(seed * 2.3) - 0.22) * 0.92;
+      const offR = d.r * (0.20 + hash01(seed * 3.7) * 0.48);
       const pos = new THREE.Vector3(
         d.cx + Math.cos(phi) * offR,
         d.cy + Math.sin(elev) * d.r * 0.48,
@@ -501,8 +533,8 @@ export function createRealisticBeechCanopyGeometry() {
         phi + hash01(seed * 5.3) * 1.4,
         (hash01(seed * 6.7) - 0.5) * 0.95
       );
-      const cardSize = d.r * (1.30 + hash01(seed * 7.9) * 0.36);
-      const ao = 0.76 + hash01(seed * 8.3) * 0.24;
+      const cardSize = d.r * (1.26 + hash01(seed * 7.9) * 0.38);
+      const ao = 0.78 + hash01(seed * 8.3) * 0.24;
       parts.push(buildLeafCard(cardSize, cardSize * 0.92, pos, euler, dCenter, ao));
       seed++;
     }
@@ -511,32 +543,44 @@ export function createRealisticBeechCanopyGeometry() {
 }
 
 /**
- * Многоярусная кавказская сосна / пихта Нордмана: 6 веерных мутовок хвои + шпиль макушки (~44 треуг. / дерево).
+ * Пышная 8-ярусная кавказская пихта Нордмана / сосна: 42 асимметричные веерные лапы хвои + шпиль.
  */
 export function createRealisticConiferGeometry() {
   const parts = [];
   const tiers = [
-    { y: 0.46, rad: 0.56, w: 1.06, h: 0.74, blades: 4 },
-    { y: 0.72, rad: 0.49, w: 0.94, h: 0.70, blades: 4 },
-    { y: 0.98, rad: 0.40, w: 0.80, h: 0.64, blades: 3 },
-    { y: 1.22, rad: 0.32, w: 0.66, h: 0.56, blades: 3 },
-    { y: 1.44, rad: 0.22, w: 0.48, h: 0.48, blades: 3 },
-    { y: 1.63, rad: 0.13, w: 0.34, h: 0.40, blades: 3 }
+    { y: 0.38, rad: 0.62, w: 1.12, h: 0.78, blades: 6, pitch: 0.62 },
+    { y: 0.58, rad: 0.56, w: 1.02, h: 0.74, blades: 6, pitch: 0.58 },
+    { y: 0.78, rad: 0.48, w: 0.90, h: 0.68, blades: 6, pitch: 0.54 },
+    { y: 0.98, rad: 0.41, w: 0.80, h: 0.62, blades: 5, pitch: 0.50 },
+    { y: 1.18, rad: 0.33, w: 0.68, h: 0.56, blades: 5, pitch: 0.46 },
+    { y: 1.38, rad: 0.25, w: 0.54, h: 0.48, blades: 5, pitch: 0.42 },
+    { y: 1.56, rad: 0.17, w: 0.42, h: 0.42, blades: 4, pitch: 0.36 },
+    { y: 1.72, rad: 0.10, w: 0.30, h: 0.36, blades: 3, pitch: 0.28 }
   ];
-  const centerCore = new THREE.Vector3(0, 1.02, 0);
+  const centerCore = new THREE.Vector3(0, 1.04, 0);
   tiers.forEach((tier, tIdx) => {
     for (let b = 0; b < tier.blades; b++) {
-      const ang = (b / tier.blades) * Math.PI * 2 + tIdx * 0.92;
-      const pos = new THREE.Vector3(Math.cos(ang) * tier.rad * 0.46, tier.y, Math.sin(ang) * tier.rad * 0.46);
-      // Наклон вниз-наружу как у настоящих хвойных лап горной ели и сосны
-      const euler = new THREE.Euler(0.50, -ang + Math.PI * 0.5, 0.05 * (b - 1), 'YXZ');
-      const ao = 0.70 + (tIdx / tiers.length) * 0.30;
+      const jitter = (hash01(tIdx * 17 + b * 7) - 0.5) * 0.32;
+      const ang = (b / tier.blades) * Math.PI * 2 + tIdx * 0.78 + jitter;
+      const radJit = tier.rad * (0.42 + hash01(tIdx * 13 + b * 5) * 0.18);
+      const pos = new THREE.Vector3(
+        Math.cos(ang) * radJit,
+        tier.y + (hash01(tIdx * 23 + b * 11) - 0.5) * 0.06,
+        Math.sin(ang) * radJit
+      );
+      const euler = new THREE.Euler(
+        tier.pitch + (hash01(tIdx * 31 + b) - 0.5) * 0.14,
+        -ang + Math.PI * 0.5,
+        (hash01(tIdx * 7 + b * 19) - 0.5) * 0.16,
+        'YXZ'
+      );
+      const ao = 0.74 + (tIdx / tiers.length) * 0.28;
       parts.push(buildLeafCard(tier.w, tier.h, pos, euler, centerCore, ao));
     }
   });
   // Шпиль-верхушка (два перекрещённых вертикальных побега)
-  parts.push(buildLeafCard(0.32, 0.50, new THREE.Vector3(0, 1.80, 0), new THREE.Euler(0, 0.3, 0), centerCore, 1.0));
-  parts.push(buildLeafCard(0.32, 0.50, new THREE.Vector3(0, 1.80, 0), new THREE.Euler(0, 1.85, 0), centerCore, 0.96));
+  parts.push(buildLeafCard(0.30, 0.48, new THREE.Vector3(0, 1.88, 0), new THREE.Euler(0, 0.3, 0), centerCore, 1.0));
+  parts.push(buildLeafCard(0.30, 0.48, new THREE.Vector3(0, 1.88, 0), new THREE.Euler(0, 1.85, 0), centerCore, 0.97));
   return mergeBufferGeometries(parts);
 }
 
@@ -556,7 +600,7 @@ export function createUndergrowthBushGeometry() {
 }
 
 /**
- * PBR-материал для растительных карточек с alphaTest: 0.42, мягким ветровым колыханием и подсвечиванием на просвет.
+ * PBR-материал для растительных карточек с alphaTest: 0.38, мягким ветровым колыханием и тёплым просвечиванием листвы (SSS).
  */
 export function createFoliageCardMaterial({ map, clippingPlanes = null, windStrength = 0.032, isPine = false } = {}) {
   const uniforms = {
@@ -566,9 +610,9 @@ export function createFoliageCardMaterial({ map, clippingPlanes = null, windStre
     color: '#ffffff',
     map,
     vertexColors: true,
-    alphaTest: 0.42,
+    alphaTest: 0.38,
     side: THREE.DoubleSide,
-    roughness: isPine ? 0.84 : 0.76,
+    roughness: isPine ? 0.78 : 0.70,
     metalness: 0.0,
     clippingPlanes: clippingPlanes || undefined
   });
@@ -579,12 +623,14 @@ export function createFoliageCardMaterial({ map, clippingPlanes = null, windStre
       .replace(
         '#include <common>',
         `#include <common>
-        uniform float uFoliageTime;`
+        uniform float uFoliageTime;
+        varying float vCanopyHeight;`
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         float swayWeight = smoothstep(0.2, 1.35, position.y);
+        vCanopyHeight = clamp((position.y - 0.3) / 1.45, 0.0, 1.0);
         float instSeed = 0.0;
         #ifdef USE_INSTANCING
           instSeed = instanceMatrix[3][0] * 0.7 + instanceMatrix[3][2] * 1.1;
@@ -592,48 +638,79 @@ export function createFoliageCardMaterial({ map, clippingPlanes = null, windStre
         transformed.x += sin(uFoliageTime * 1.65 + instSeed + position.y * 1.8) * ${windStrength.toFixed(4)} * swayWeight;
         transformed.z += cos(uFoliageTime * 1.35 + instSeed * 1.3) * ${(windStrength * 0.7).toFixed(4)} * swayWeight;`
       );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying float vCanopyHeight;`
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        // Тёплый просвет листвы и хвои на солнце (subsurface translucency) + мягкий подъём теней кроны
+        vec3 sssTint = ${isPine ? 'vec3(0.11, 0.18, 0.09)' : 'vec3(0.16, 0.21, 0.06)'};
+        totalEmissiveRadiance += diffuseColor.rgb * sssTint * (0.35 + 0.65 * vCanopyHeight);`
+      );
   };
-  mat.customProgramCacheKey = () => `imamat_foliage_card_${isPine ? 'pine' : 'leaf'}_${clippingPlanes ? 'clip' : 'full'}_v1`;
+  mat.customProgramCacheKey = () => `imamat_foliage_card_${isPine ? 'pine' : 'leaf'}_${clippingPlanes ? 'clip' : 'full'}_v2`;
   return mat;
 }
 
 // =============================================================================
-// 3. АНАТОМИЧЕСКИЕ ФИГУРКИ СОЛДАТ, МЮРИДОВ И ФОРТИФИКАЦИИ (ДЛЯ INSTANCED MESH)
+// 3. СКУЛЬПТУРНЫЕ АНАТОМИЧЕСКИЕ ФИГУРКИ СОЛДАТ, МЮРИДОВ И ФОРТИФИКАЦИИ (INSTANCED MESH)
 // =============================================================================
 /**
- * Возвращает { coatGeo, equipGeo, metalGeo } для пехоты Отдельного Кавказского корпуса (~88 треуг.).
- * Ноги на y = 0.0, верх кивера y = 0.50, штык до y = 0.58.
+ * Возвращает { coatGeo, equipGeo, metalGeo } для пехоты Отдельного Кавказского корпуса (~220 треуг.).
+ * Ноги на y = 0.0, верх кивера y = 0.52, штык до y = 0.62.
  */
 export function createImperialSoldierGeometrySet() {
   const coatParts = [
-    // Сапоги и голени (1.0 = левая нога, 2.0 = правая нога)
-    tagAnimPart(makePartCyl(0.026, 0.028, 0.14, 5, -0.026, 0.07, 0, 0, 0, 0, [0.45, 0.45, 0.45]), 1.0),
-    tagAnimPart(makePartCyl(0.026, 0.028, 0.14, 5, 0.026, 0.07, 0, 0, 0, 0, [0.45, 0.45, 0.45]), 2.0),
-    // Расклешённые полы шинели и туловище в темно-зелёном мундире (3.0 = корпус)
-    tagAnimPart(makePartCyl(0.056, 0.078, 0.13, 7, 0, 0.17, 0, 0, 0, 0, [0.85, 0.85, 0.85]), 3.0),
-    tagAnimPart(makePartBox(0.115, 0.15, 0.075, 0, 0.28, 0, 0, 0, 0, [1.0, 1.0, 1.0]), 3.0),
-    // Руки, удерживающие ружьё в прицеле или у плеча (5.0 = руки и оружие)
-    tagAnimPart(makePartBox(0.036, 0.13, 0.038, -0.068, 0.27, 0.03, -0.55, 0, 0.18, [0.92, 0.92, 0.92]), 5.0),
-    tagAnimPart(makePartBox(0.036, 0.13, 0.038, 0.068, 0.27, 0.04, -0.65, 0, -0.22, [0.92, 0.92, 0.92]), 5.0)
+    // Сапоги с раструбом и белые летние/походные шаровары (1.0 = левая нога, 2.0 = правая нога)
+    tagAnimPart(makePartCyl(0.024, 0.027, 0.11, 8, -0.028, 0.055, 0.005, 0.05, 0, 0, [0.16, 0.15, 0.14]), 1.0),
+    tagAnimPart(makePartCyl(0.029, 0.025, 0.09, 8, -0.028, 0.135, 0.002, -0.06, 0, 0, [0.84, 0.83, 0.80]), 1.0),
+    tagAnimPart(makePartCyl(0.024, 0.027, 0.11, 8, 0.028, 0.055, -0.005, -0.05, 0, 0, [0.16, 0.15, 0.14]), 2.0),
+    tagAnimPart(makePartCyl(0.029, 0.025, 0.09, 8, 0.028, 0.135, -0.002, 0.06, 0, 0, [0.84, 0.83, 0.80]), 2.0),
+    // Расклешённые фалды мундира и анатомический торс с покатыми плечами (глубокий изумрудно-зелёный суконный мундир)
+    tagAnimPart(makePartCyl(0.056, 0.082, 0.125, 10, 0, 0.185, 0, 0, 0, 0, [0.16, 0.36, 0.22]), 3.0),
+    tagAnimPart(makePartCyl(0.068, 0.054, 0.155, 10, 0, 0.295, 0, 0, 0, 0, [0.18, 0.40, 0.25]), 3.0),
+    tagAnimPart(makePartSphere(0.042, 8, 6, -0.058, 0.345, 0, 0.95, 0.85, 0.92, [0.18, 0.40, 0.25]), 3.0),
+    tagAnimPart(makePartSphere(0.042, 8, 6, 0.058, 0.345, 0, 0.95, 0.85, 0.92, [0.18, 0.40, 0.25]), 3.0),
+    // Алый воротник-стойка, погоны и обшлага (исторический кавказский гренадерский мундир 1845 г.)
+    tagAnimPart(makePartCyl(0.036, 0.040, 0.028, 9, 0, 0.378, 0, 0, 0, 0, [0.76, 0.16, 0.14]), 3.0),
+    tagAnimPart(makePartBox(0.038, 0.012, 0.024, -0.064, 0.372, 0, 0, 0, 0.22, [0.78, 0.18, 0.15]), 3.0),
+    tagAnimPart(makePartBox(0.038, 0.012, 0.024, 0.064, 0.372, 0, 0, 0, -0.22, [0.78, 0.18, 0.15]), 3.0),
+    // Согнутые руки (плечо + предплечье + кисть), удерживающие ружьё (5.0 = руки и оружие)
+    tagAnimPart(makePartCyl(0.021, 0.019, 0.095, 7, -0.072, 0.31, 0.018, -0.45, 0, 0.22, [0.18, 0.40, 0.25]), 5.0),
+    tagAnimPart(makePartCyl(0.018, 0.017, 0.092, 7, -0.032, 0.278, 0.068, -1.18, 0.42, 0.35, [0.18, 0.40, 0.25]), 5.0),
+    tagAnimPart(makePartSphere(0.017, 6, 5, 0.018, 0.285, 0.102, 1, 0.9, 1, [0.92, 0.74, 0.60]), 5.0),
+    tagAnimPart(makePartCyl(0.021, 0.019, 0.095, 7, 0.072, 0.31, 0.024, -0.55, 0, -0.18, [0.18, 0.40, 0.25]), 5.0),
+    tagAnimPart(makePartCyl(0.018, 0.017, 0.088, 7, 0.062, 0.272, 0.066, -1.05, -0.25, -0.20, [0.18, 0.40, 0.25]), 5.0),
+    tagAnimPart(makePartSphere(0.017, 6, 5, 0.052, 0.268, 0.092, 1, 0.9, 1, [0.92, 0.74, 0.60]), 5.0)
   ];
 
   const equipParts = [
-    // Белые скрещённые портупеи, ранец и свёрнутая скатка серой шинели на спине (3.0 = корпус)
-    tagAnimPart(makePartBox(0.12, 0.025, 0.082, 0, 0.28, 0, 0, 0, 0.58, [1.0, 1.0, 1.0]), 3.0),
-    tagAnimPart(makePartBox(0.12, 0.025, 0.082, 0, 0.28, 0, 0, 0, -0.58, [1.0, 1.0, 1.0]), 3.0),
-    tagAnimPart(makePartBox(0.092, 0.105, 0.048, 0, 0.285, -0.056, 0, 0, 0, [0.42, 0.34, 0.26]), 3.0),
-    tagAnimPart(makePartCyl(0.026, 0.026, 0.125, 6, 0, 0.345, -0.055, 0, 0, Math.PI * 0.5, [0.68, 0.7, 0.72]), 3.0),
-    // Голова и высокий кавказский кивер (1845 г.) с султаном (4.0 = голова)
-    tagAnimPart(makePartSphere(0.038, 6, 5, 0, 0.388, 0.006, 0.95, 1.08, 1.0, [0.94, 0.78, 0.64]), 4.0),
-    tagAnimPart(makePartCyl(0.052, 0.042, 0.10, 7, 0, 0.452, 0, -0.05, 0, 0, [0.16, 0.16, 0.18]), 4.0),
-    tagAnimPart(makePartSphere(0.018, 5, 4, 0, 0.51, 0.01, 1, 1.3, 1, [0.95, 0.95, 0.95]), 4.0)
+    // Контрастные белые скрещённые кожаные перевязи, поясной ремень, ранец и скатка серой шинели (3.0)
+    tagAnimPart(makePartBox(0.145, 0.022, 0.098, 0, 0.295, 0.004, 0, 0, 0.62, [0.96, 0.95, 0.92]), 3.0),
+    tagAnimPart(makePartBox(0.145, 0.022, 0.098, 0, 0.295, 0.004, 0, 0, -0.62, [0.96, 0.95, 0.92]), 3.0),
+    tagAnimPart(makePartCyl(0.062, 0.064, 0.020, 10, 0, 0.228, 0, 0, 0, 0, [0.95, 0.94, 0.90]), 3.0),
+    tagAnimPart(makePartBox(0.096, 0.112, 0.050, 0, 0.295, -0.066, 0, 0, 0, [0.34, 0.25, 0.18]), 3.0),
+    tagAnimPart(makePartCyl(0.024, 0.024, 0.132, 8, 0, 0.362, -0.064, 0, 0, Math.PI * 0.5, [0.68, 0.70, 0.72]), 3.0),
+    // Скульптурная голова с шеей, усами и высокий кавказский кивер 1845 г. с козырьком и помпоном (4.0)
+    tagAnimPart(makePartCyl(0.020, 0.022, 0.032, 7, 0, 0.388, 0.002, 0, 0, 0, [0.90, 0.72, 0.58]), 4.0),
+    tagAnimPart(makePartSphere(0.040, 10, 8, 0, 0.422, 0.008, 0.94, 1.08, 1.0, [0.95, 0.78, 0.64]), 4.0),
+    tagAnimPart(makePartBox(0.038, 0.011, 0.016, 0, 0.408, 0.044, 0, 0, 0, [0.24, 0.18, 0.14]), 4.0),
+    tagAnimPart(makePartCyl(0.054, 0.044, 0.104, 10, 0, 0.486, 0, -0.05, 0, 0, [0.15, 0.15, 0.17]), 4.0),
+    tagAnimPart(makePartCyl(0.046, 0.052, 0.010, 9, 0, 0.436, 0.026, 0.28, 0, 0, [0.12, 0.12, 0.13]), 4.0),
+    tagAnimPart(makePartSphere(0.018, 7, 6, 0, 0.546, 0.010, 1.0, 1.25, 1.0, [0.96, 0.94, 0.88]), 4.0)
   ];
 
   const metalParts = [
-    // Ложа и ствол ударного ружья + длинный трёхгранный штык (5.0 = оружие), кокарда кивера (4.0 = голова)
-    tagAnimPart(makePartBox(0.024, 0.18, 0.032, 0.052, 0.29, 0.078, -0.34, 0, 0, [0.55, 0.36, 0.22]), 5.0),
-    tagAnimPart(makePartCyl(0.008, 0.011, 0.32, 4, 0.052, 0.41, 0.12, -0.34, 0, 0, [0.95, 0.97, 1.0]), 5.0),
-    tagAnimPart(makePartBox(0.034, 0.03, 0.012, 0, 0.45, 0.048, 0, 0, 0, [0.95, 0.78, 0.28]), 4.0)
+    // Приклад и деревянная ложа ударного ружья, ствол, длинный трёхгранный штык (5.0) + латунный орёл на кивере и бляха (4.0/3.0)
+    tagAnimPart(makePartBox(0.022, 0.20, 0.030, 0.050, 0.295, 0.082, -0.34, 0, 0, [0.56, 0.36, 0.20]), 5.0),
+    tagAnimPart(makePartCyl(0.008, 0.011, 0.34, 6, 0.050, 0.43, 0.128, -0.34, 0, 0, [0.92, 0.95, 0.99]), 5.0),
+    tagAnimPart(makePartCyl(0.003, 0.006, 0.14, 4, 0.050, 0.59, 0.182, -0.34, 0, 0, [0.96, 0.98, 1.0]), 5.0),
+    tagAnimPart(makePartBox(0.036, 0.032, 0.012, 0, 0.482, 0.052, 0, 0, 0, [0.96, 0.78, 0.28]), 4.0),
+    tagAnimPart(makePartBox(0.028, 0.026, 0.014, 0, 0.230, 0.062, 0, 0, 0, [0.95, 0.78, 0.28]), 3.0)
   ];
 
   return {
@@ -644,35 +721,61 @@ export function createImperialSoldierGeometrySet() {
 }
 
 /**
- * Возвращает { cherkeskaGeo, papakhaAccGeo, weaponGeo } для горских стрелков-мюридов (~84 треуг.).
+ * Возвращает { cherkeskaGeo, papakhaAccGeo, weaponGeo } для горских стрелков-мюридов (~235 треуг.).
+ * Анатомические пропорции: черкеска, башлык, газыри, кинжал, шашка, бородатое лицо, кудлатая папаха и длинный штуцер.
  */
 export function createMuridWarriorGeometrySet() {
   const cherkeskaParts = [
-    // Горские сапоги и мягкие ноговицы (1.0 / 2.0 = левая / правая нога)
-    tagAnimPart(makePartCyl(0.025, 0.026, 0.13, 5, -0.026, 0.065, 0, 0, 0, 0, [0.65, 0.65, 0.65]), 1.0),
-    tagAnimPart(makePartCyl(0.025, 0.026, 0.13, 5, 0.026, 0.065, 0, 0, 0, 0, [0.65, 0.65, 0.65]), 2.0),
-    // Расклешённый подол черкески, перетянутый в талии + башлык за плечами (3.0 = корпус)
-    tagAnimPart(makePartCyl(0.05, 0.082, 0.15, 7, 0, 0.175, 0, 0, 0, 0, [0.92, 0.9, 0.88]), 3.0),
-    tagAnimPart(makePartBox(0.115, 0.14, 0.072, 0, 0.285, 0, 0, 0, 0, [1.0, 1.0, 1.0]), 3.0),
-    tagAnimPart(makePartBox(0.11, 0.10, 0.042, 0, 0.305, -0.048, 0.25, 0, 0, [0.76, 0.66, 0.54]), 3.0),
-    // Прицеливающиеся руки (5.0 = руки и штуцер)
-    tagAnimPart(makePartBox(0.035, 0.125, 0.036, -0.065, 0.285, 0.036, -0.78, 0, 0.18, [0.94, 0.94, 0.94]), 5.0),
-    tagAnimPart(makePartBox(0.035, 0.125, 0.036, 0.065, 0.285, 0.046, -0.88, 0, -0.22, [0.94, 0.94, 0.94]), 5.0)
+    // Мягкие горские сапоги-ичиги и узкие ноговицы в шаге/стойке (1.0 / 2.0)
+    tagAnimPart(makePartCyl(0.023, 0.025, 0.115, 8, -0.028, 0.058, 0.008, 0.08, 0, 0, [0.24, 0.18, 0.14]), 1.0),
+    tagAnimPart(makePartCyl(0.028, 0.024, 0.088, 8, -0.028, 0.135, 0.002, -0.06, 0, 0, [0.34, 0.30, 0.26]), 1.0),
+    tagAnimPart(makePartCyl(0.023, 0.025, 0.115, 8, 0.028, 0.058, -0.008, -0.08, 0, 0, [0.24, 0.18, 0.14]), 2.0),
+    tagAnimPart(makePartCyl(0.028, 0.024, 0.088, 8, 0.028, 0.135, -0.002, 0.06, 0, 0, [0.34, 0.30, 0.26]), 2.0),
+    // Приталенная расклешённая черкеска тёплого орехово-бурого горского сукна + тёмно-бордовый бешмет на груди (3.0)
+    tagAnimPart(makePartCyl(0.050, 0.088, 0.155, 10, 0, 0.188, 0, 0, 0, 0, [0.30, 0.22, 0.16]), 3.0),
+    tagAnimPart(makePartCyl(0.068, 0.048, 0.148, 10, 0, 0.302, 0, 0, 0, 0, [0.34, 0.25, 0.18]), 3.0),
+    tagAnimPart(makePartBox(0.040, 0.115, 0.020, 0, 0.312, 0.048, 0, 0, 0, [0.68, 0.14, 0.12]), 3.0),
+    tagAnimPart(makePartSphere(0.042, 8, 6, -0.058, 0.352, 0, 0.96, 0.84, 0.92, [0.34, 0.25, 0.18]), 3.0),
+    tagAnimPart(makePartSphere(0.042, 8, 6, 0.058, 0.352, 0, 0.96, 0.84, 0.92, [0.34, 0.25, 0.18]), 3.0),
+    // Верблюжий суконный башлык с острым капюшоном за плечами (тёплая охра — мгновенно читается силуэт горца!)
+    tagAnimPart(makePartCyl(0.058, 0.072, 0.036, 9, 0, 0.365, -0.012, 0.12, 0, 0, [0.70, 0.52, 0.30]), 3.0),
+    tagAnimPart(makePartCyl(0.022, 0.062, 0.125, 8, 0, 0.302, -0.064, 0.32, 0, 0, [0.66, 0.48, 0.28]), 3.0),
+    // Прицеливающиеся руки в широких рукавах черкески (5.0 = руки и штуцер)
+    tagAnimPart(makePartCyl(0.022, 0.020, 0.098, 7, -0.068, 0.315, 0.028, -0.68, 0, 0.22, [0.33, 0.24, 0.18]), 5.0),
+    tagAnimPart(makePartCyl(0.019, 0.017, 0.095, 7, -0.024, 0.295, 0.092, -1.28, 0.42, 0.30, [0.33, 0.24, 0.18]), 5.0),
+    tagAnimPart(makePartSphere(0.017, 6, 5, 0.018, 0.305, 0.132, 1, 0.9, 1, [0.88, 0.68, 0.54]), 5.0),
+    tagAnimPart(makePartCyl(0.022, 0.020, 0.098, 7, 0.068, 0.315, 0.034, -0.78, 0, -0.20, [0.33, 0.24, 0.18]), 5.0),
+    tagAnimPart(makePartCyl(0.019, 0.017, 0.090, 7, 0.052, 0.292, 0.078, -1.18, -0.28, -0.22, [0.33, 0.24, 0.18]), 5.0),
+    tagAnimPart(makePartSphere(0.017, 6, 5, 0.038, 0.296, 0.105, 1, 0.9, 1, [0.88, 0.68, 0.54]), 5.0)
   ];
 
   const papakhaParts = [
-    // Овчинная кудлатая папаха с суконным донцем + лицо (4.0 = голова) + пояс (3.0 = корпус)
-    tagAnimPart(makePartSphere(0.037, 6, 5, 0, 0.386, 0.008, 0.95, 1.06, 1.0, [0.95, 0.78, 0.62]), 4.0),
-    tagAnimPart(makePartCyl(0.058, 0.052, 0.095, 7, 0, 0.448, 0, -0.06, 0, 0, [0.88, 0.84, 0.8]), 4.0),
-    tagAnimPart(makePartBox(0.118, 0.022, 0.078, 0, 0.228, 0, 0, 0, 0, [0.65, 0.52, 0.38]), 3.0)
+    // Шея, выразительное тёплое лицо с густой кавказской бородой (4.0)
+    tagAnimPart(makePartCyl(0.020, 0.022, 0.032, 7, 0, 0.386, 0.004, 0, 0, 0, [0.86, 0.66, 0.52]), 4.0),
+    tagAnimPart(makePartSphere(0.040, 10, 8, 0, 0.418, 0.008, 0.95, 1.06, 1.0, [0.90, 0.70, 0.55]), 4.0),
+    tagAnimPart(makePartSphere(0.034, 8, 6, 0, 0.394, 0.028, 0.92, 1.15, 0.85, [0.14, 0.11, 0.09]), 4.0),
+    // Объёмная кудлатая каракулевая папаха (2 яруса тёмного курчавого меха + алое суконное донце) (4.0)
+    tagAnimPart(makePartCyl(0.062, 0.054, 0.068, 10, 0, 0.468, 0, -0.06, 0, 0, [0.24, 0.20, 0.17]), 4.0),
+    tagAnimPart(makePartCyl(0.056, 0.062, 0.044, 10, 0, 0.512, -0.003, -0.06, 0, 0, [0.19, 0.16, 0.14]), 4.0),
+    tagAnimPart(makePartCyl(0.038, 0.044, 0.016, 9, 0, 0.536, -0.004, -0.06, 0, 0, [0.76, 0.15, 0.14]), 4.0),
+    // Кавказский наборный кожаный пояс (3.0)
+    tagAnimPart(makePartCyl(0.054, 0.056, 0.024, 10, 0, 0.236, 0, 0, 0, 0, [0.22, 0.16, 0.11]), 3.0)
   ];
 
   const weaponParts = [
-    // Два нагрудных ряда серебряных газырей + кинжал-кама на поясе (3.0) + длинный кавказский штуцер (5.0)
-    tagAnimPart(makePartBox(0.042, 0.048, 0.015, -0.032, 0.295, 0.042, 0, 0, 0, [0.94, 0.96, 1.0]), 3.0),
-    tagAnimPart(makePartBox(0.042, 0.048, 0.015, 0.032, 0.295, 0.042, 0, 0, 0, [0.94, 0.96, 1.0]), 3.0),
-    tagAnimPart(makePartBox(0.018, 0.11, 0.012, 0.01, 0.20, 0.048, 0, 0, 0.28, [0.9, 0.85, 0.75]), 3.0),
-    tagAnimPart(makePartCyl(0.008, 0.012, 0.36, 5, 0.032, 0.33, 0.16, -1.28, 0, 0, [0.82, 0.78, 0.7]), 5.0)
+    // Два чётких ряда серебряных кубачинских газырей (по 4 трубочки на каждой стороне груди!) (3.0)
+    ...[-0.044, -0.034, -0.024, -0.014, 0.014, 0.024, 0.034, 0.044].map((gx) =>
+      tagAnimPart(makePartCyl(0.0048, 0.0048, 0.048, 5, gx, 0.312, 0.056, 0.06, 0, 0, [0.95, 0.96, 0.99]), 3.0)
+    ),
+    // Кинжал-кама с серебряной рукоятью на поясе + изогнутая шашка в ножнах у левого бедра (3.0)
+    tagAnimPart(makePartBox(0.016, 0.125, 0.012, 0.012, 0.208, 0.062, 0, 0, 0.28, [0.90, 0.88, 0.82]), 3.0),
+    tagAnimPart(makePartCyl(0.008, 0.010, 0.24, 6, -0.072, 0.165, -0.024, 0.42, 0, 0.18, [0.22, 0.18, 0.16]), 3.0),
+    tagAnimPart(makePartSphere(0.013, 6, 5, -0.060, 0.258, 0.032, 0.8, 1.3, 0.8, [0.94, 0.94, 0.96]), 3.0),
+    // Длинный кавказский кремнёвый штуцер: ореховая ложа + 3 серебряных кольца + стальной ствол (5.0)
+    tagAnimPart(makePartBox(0.018, 0.18, 0.024, 0.028, 0.302, 0.102, -1.26, 0, 0, [0.54, 0.34, 0.18]), 5.0),
+    tagAnimPart(makePartCyl(0.0075, 0.010, 0.40, 6, 0.028, 0.336, 0.205, -1.26, 0, 0, [0.88, 0.91, 0.95]), 5.0),
+    tagAnimPart(makePartCyl(0.011, 0.011, 0.016, 6, 0.028, 0.326, 0.175, -1.26, 0, 0, [0.96, 0.97, 1.0]), 5.0),
+    tagAnimPart(makePartCyl(0.011, 0.011, 0.016, 6, 0.028, 0.346, 0.245, -1.26, 0, 0, [0.96, 0.97, 1.0]), 5.0)
   ];
 
   return {
