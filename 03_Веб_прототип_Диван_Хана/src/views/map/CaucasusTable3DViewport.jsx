@@ -1898,6 +1898,7 @@ export default function CaucasusTable3DViewport({
         !isFamineNow && p.resources && Number(p.resources.provisions) < 420
       );
       const ottomanFrictionNow = Number(p.ottomanLogistics?.politicalFrictionStress || 0);
+      const postCrimeanLegacyNow = p.ottomanLogistics?.postCrimeanAftermath?.legacyId || '';
       const sig = [
         capId,
         p.capitalLabelRu || '',
@@ -1906,6 +1907,7 @@ export default function CaucasusTable3DViewport({
         isFamineNow ? 1 : lowFoodWarning ? 2 : 0,
         ottomanFrictionNow,
         p.crimeanDirective || '',
+        postCrimeanLegacyNow,
         (p.naibates || [])
           .map(
             (n) =>
@@ -1996,7 +1998,15 @@ export default function CaucasusTable3DViewport({
 
         const isShali = n.id === 'shali' && !isImpHeld;
         const shaliGranaryCrisis = isShali && (isFamineNow || lowFoodWarning || n.underSiege);
-        const shaliRearBoost = isShali && !n.underSiege && p.crimeanDirective === 'shali_fortress_rear';
+        const shaliPostCrimeanCache =
+          isShali &&
+          !n.underSiege &&
+          postCrimeanLegacyNow === 'shali_fortress_rear';
+        const shaliRearBoost =
+          isShali &&
+          !n.underSiege &&
+          ((p.ottomanLogistics?.isCrimeanWindow && p.crimeanDirective === 'shali_fortress_rear') ||
+            shaliPostCrimeanCache);
         const isDissentNaib =
           !isImpHeld &&
           (Boolean(n.estranged) ||
@@ -2070,6 +2080,8 @@ export default function CaucasusTable3DViewport({
             ? ' • 🌾 ГОЛОД'
             : n.underSiege
             ? ' • 🌾 Житница!'
+            : shaliPostCrimeanCache
+            ? ' • 🌾 +60'
             : shaliRearBoost
             ? ' • 🌾 +85'
             : ''
@@ -2083,6 +2095,8 @@ export default function CaucasusTable3DViewport({
             ? ' • 🌾 FAMINE'
             : n.underSiege
             ? ' • 🌾 Granary!'
+            : shaliPostCrimeanCache
+            ? ' • 🌾 +60'
             : shaliRearBoost
             ? ' • 🌾 +85'
             : ''
@@ -4525,6 +4539,26 @@ export default function CaucasusTable3DViewport({
                 : t('Крым 1853!', 'Crimea 1853!')}
             </button>
           )}
+          {!ottomanLogistics?.isCrimeanWindow &&
+            ottomanLogistics?.postCrimeanAftermath?.isPostCrimeanEra &&
+            ottomanLogistics.postCrimeanAftermath.legacy && (
+              <button
+                type="button"
+                onClick={() => setActiveTab && setActiveTab('diplomacy')}
+                className="px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg bg-amber-950/88 hover:bg-amber-900 text-amber-200 border-amber-400/55"
+                title={t(
+                  `Наследие 1856–1859 гг.: ${ottomanLogistics.postCrimeanAftermath.legacy.titleRu}`,
+                  `1856–1859 Legacy: ${ottomanLogistics.postCrimeanAftermath.legacy.titleEn}`
+                )}
+              >
+                {ottomanLogistics.postCrimeanAftermath.legacy.icon}{' '}
+                1856:{' '}
+                {t(
+                  ottomanLogistics.postCrimeanAftermath.legacy.shortRu,
+                  ottomanLogistics.postCrimeanAftermath.legacy.shortEn
+                )}
+              </button>
+            )}
           {reconIntel && (
             <button
               type="button"

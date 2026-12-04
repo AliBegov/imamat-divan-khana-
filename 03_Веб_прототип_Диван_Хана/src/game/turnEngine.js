@@ -78,6 +78,8 @@ export const CRIMEAN_WINDOW_DIRECTIVES = [
     prosEn: '+14% munitions delivery, +10% gold',
     consRu: '+3 стресса трений с наибами',
     consEn: '+3 Naib political friction stress',
+    aftermathPreviewRu: '1856–1859: +5 пуд. пороха/ход и −4% натиска Барятинского, но +4 трений наибов и жёстче морская блокада (−6%)',
+    aftermathPreviewEn: '1856–1859: +5 powder/turn & −4% Baryatinsky strike, but +4 Naib friction & tighter post-Paris blockade (−6%)',
     munitionsPctDelta: 14,
     goldPctDelta: 10,
     secondFrontDelta: 0,
@@ -103,6 +105,8 @@ export const CRIMEAN_WINDOW_DIRECTIVES = [
     prosEn: '−12% Imperial pressure (up to −42%), +90r booty/turn',
     consRu: '−18 пуд. пороха, −45 мер провианта, +3 стресса',
     consEn: '−18 poods powder, −45 provisions, +3 stress',
+    aftermathPreviewRu: '1856–1859: Тифлис держит заслоны (−9% натиска Барятинского, +40₽ до 1857 г.), но −36 провианта и +5 стресса усталости',
+    aftermathPreviewEn: '1856–1859: Tiflis holds screening garrisons (−9% Baryatinsky strike, +40r through 1857), but −36 grain & +5 fatigue stress',
     munitionsPctDelta: 0,
     goldPctDelta: 0,
     secondFrontDelta: 12,
@@ -128,6 +132,8 @@ export const CRIMEAN_WINDOW_DIRECTIVES = [
     prosEn: '+85 grain (Shali held) / +35, −5 stress, −2 Naib friction',
     consRu: '−8% отвлечения 2-го фронта, −10% морских боеприпасов',
     consEn: '−8% 2nd-front relief, −10% maritime munitions',
+    aftermathPreviewRu: '1856–1859: подземные ямы Шали (+60/+30 хлеба, −20% урона просек, −6 стресса), но Барятинский бьёт нераздельной армией (+4% натиск, −2 пороха)',
+    aftermathPreviewEn: '1856–1859: Shali subterranean caches (+60/+30 grain, −20% clearing drain, −6 stress), but undivided Baryatinsky strike (+4% pressure, −2 powder)',
     munitionsPctDelta: -10,
     goldPctDelta: 0,
     secondFrontDelta: -8,
@@ -139,6 +145,201 @@ export const CRIMEAN_WINDOW_DIRECTIVES = [
     frictionDelta: -2
   }
 ];
+
+// Долгосрочное историческое наследие «Крымского окна» после Парижского мира (Ходы 9–20, 1856–1859 гг., эпоха кн. Барятинского)
+export const POST_CRIMEAN_LEGACIES = {
+  black_sea_corridor: {
+    id: 'black_sea_corridor',
+    icon: '⛵',
+    titleRu: 'Наследие трабзонских арсеналов и спор старейшин',
+    titleEn: 'Legacy of Trabzon Rifle Arsenals & Elder Backlash',
+    shortRu: 'Арсеналы Трабзона',
+    shortEn: 'Trabzon Arsenals',
+    descRu:
+      'Накопленные в 1854–1855 гг. штуцеры, капсюли и свинцовые формы смягчают огневой перевес новых 6-линейных винтовок Барятинского. Но после Парижского мира царские крейсеры наглухо закрыли бухты, а наибы-традиционалисты ропщут на надежды, возлагавшиеся на Порту.',
+    descEn:
+      'English rifled muskets, percussion caps & lead moulds stockpiled in 1854–1855 blunt Baryatinsky’s new 6-line rifle edge. Yet after the Treaty of Paris Imperial cruisers seal the coves tightly, and traditionalist Naibs resent prior reliance on Istanbul.',
+    prosRu: '+5 пуд. пороха/ход (запас капсюлей), −4% натиска Барятинского',
+    prosEn: '+5 poods powder/turn (cap reserves), −4% Baryatinsky strike',
+    consRu: '+4 стресса трений наибов, −6% морской доставки в блокаде',
+    consEn: '+4 Naib political friction stress, −6% blockade munitions delivery',
+    powderDelta: 5,
+    provisionsHeldDelta: 0,
+    provisionsSiegedDelta: 0,
+    silverDeltaEarly: 0,
+    stressDelta: 0,
+    frictionDelta: 4,
+    strikePressurePctDelta: -4,
+    clearingPenaltyMult: 1.0,
+    munitionsPctDelta: -6,
+    triumphEpilogueRu:
+      'Завезённые в Крымское окно штуцеры и капсюли лишили армию кн. Барятинского огневого монополизма в ущельях Чечни и Аварии.',
+    triumphEpilogueEn:
+      'Rifled muskets and percussion caps secured during the Crimean Window denied Prince Baryatinsky firepower supremacy across the gorges of Chechnya and Avaria.',
+    lastStandEpilogueRu:
+      'Даже на скале Гуниба последние сотни отстреливались штуцерами из трабзонских обозов 1855 года, но раскол среди старейшин ускорил сжатие блокады.',
+    lastStandEpilogueEn:
+      'Even on Gunib plateau the last squadrons held off assaults with Trabzon rifles from 1855, yet elder divisions hastened the tightening blockade.'
+  },
+  kakheti_tiflis_thrust: {
+    id: 'kakheti_tiflis_thrust',
+    icon: '⚔️',
+    titleRu: 'Алазанский шок Тифлиса и перенапряжение тыла',
+    titleEn: 'Alazani Shock in Tiflis & Strained Highland Rear',
+    shortRu: 'Алазанский заслон',
+    shortEn: 'Alazani Deterrent',
+    descRu:
+      'Дерзкий удар 1855 года за Главный хребет вынудил кн. Барятинского держать крупные заслоны у Тифлиса и Военно-Грузинской дороги, ослабив напор на Чечню. Однако поход истощил конский состав, поля и силы самого Имамата.',
+    descEn:
+      'The daring 1855 thrust across the Main Ridge forced Prince Baryatinsky to keep heavy screening corps guarding Tiflis and the Georgian Military Road, blunting his push into Chechnya — at the cost of exhausted mounts, fields, and rising campaign strain.',
+    prosRu: '−9% натиска и эскалации Барятинского, +40₽ трофеев (ходы 9–12)',
+    prosEn: '−9% Baryatinsky strike & escalation, +40r trophy yield (turns 9–12)',
+    consRu: '−36 мер провианта/ход, +5 стресса усталости кампании',
+    consEn: '−36 provisions/turn, +5 campaign fatigue stress',
+    powderDelta: 0,
+    provisionsHeldDelta: -36,
+    provisionsSiegedDelta: -36,
+    silverDeltaEarly: 40,
+    stressDelta: 5,
+    frictionDelta: 0,
+    strikePressurePctDelta: -9,
+    clearingPenaltyMult: 1.0,
+    munitionsPctDelta: 0,
+    triumphEpilogueRu:
+      'Угроза Тифлису после Алазанского похода 1855 года расковала южный фланг и вынудила Петербург искать почётный договор.',
+    triumphEpilogueEn:
+      'The lingering threat to Tiflis after the 1855 Alazani campaign pinned Imperial reserves and forced St. Petersburg toward an honorable settlement.',
+    lastStandEpilogueRu:
+      'Алазанский прорыв 1855 года на годы задержал наступление Барятинского, но истощённый тыл и нехватка хлеба привели остатки войска на Верхний Гуниб.',
+    lastStandEpilogueEn:
+      'The 1855 Alazani offensive delayed Baryatinsky’s advance for years, yet exhausted grain stores and fatigue finally compressed the survivors onto Upper Gunib.'
+  },
+  shali_fortress_rear: {
+    id: 'shali_fortress_rear',
+    icon: '🌾',
+    titleRu: 'Подземные житницы Шали и сплочённый Диван',
+    titleEn: 'Subterranean Shali Granaries & United Divan',
+    shortRu: 'Житницы Шали',
+    shortEn: 'Shali Granaries',
+    descRu:
+      'Подземные зерновые ямы в Большой Чечне и передышка 1855 года спасают горы от голода и удерживают единство наибов под просеками Евдокимова. Но нетронутый южный фронт позволил Барятинскому обрушить всю армию прямо на Чечню и Ведено.',
+    descEn:
+      'Subterranean grain pits in Greater Chechnya and the 1855 respite shield the highlands from famine and preserve Naib unity beneath Evdokimov’s clearings. Yet an unthreatened southern front lets Baryatinsky hurl his full undivided army directly at Chechnya and Vedeno.',
+    prosRu: '+60/+30 хлеба/ход, −20% урона просек, −6 стресса Имама',
+    prosEn: '+60/+30 grain/turn, −20% clearing drain, −6 leader stress',
+    consRu: '+4% к удару Барятинского (нераздельная армия), −2 пуд. пороха/ход',
+    consEn: '+4% Baryatinsky strike (undivided army), −2 poods powder/turn',
+    powderDelta: -2,
+    provisionsHeldDelta: 60,
+    provisionsSiegedDelta: 30,
+    silverDeltaEarly: 0,
+    stressDelta: -6,
+    frictionDelta: 0,
+    strikePressurePctDelta: 4,
+    clearingPenaltyMult: 0.8,
+    munitionsPctDelta: 0,
+    triumphEpilogueRu:
+      'Созданные в 1855 году подземные житницы Шали и согласие наибов сорвали расчёт Барятинского на голодную блокаду гор.',
+    triumphEpilogueEn:
+      'Subterranean granaries dug in 1855 and steadfast Naib unity defeated Baryatinsky’s strategy of starving the highlands into submission.',
+    lastStandEpilogueRu:
+      'Запасы Шали позволили аулам выдержать годы просек без голодного бунта, но вся мощь нераздельной 200-тысячной армии всё же дошла до скалы Гуниб.',
+    lastStandEpilogueEn:
+      'Shali’s hidden stores spared the auls from famine mutiny through years of clearings, yet the undivided weight of the 200,000-man army still reached Gunib.'
+  },
+  historical_missed: {
+    id: 'historical_missed',
+    icon: '📜',
+    titleRu: 'Исторический путь: упущенное Крымское окно (1856)',
+    titleEn: 'Historical Path: Unseized Crimean Window (1856)',
+    shortRu: 'После Парижа',
+    shortEn: 'Post-Paris 1856',
+    descRu:
+      'Как и в подлинной истории, Парижский трактат 30 марта 1856 г. обошёл Кавказ молчанием. Имамат вступает в противостояние с армией кн. Барятинского без морского моста и без заблаговременных запасов — полагаясь лишь на волю и Низам.',
+    descEn:
+      'As in real history, the March 30, 1856 Treaty of Paris passed over the Caucasus in silence. The Imamate faces Prince Baryatinsky’s fresh corps with neither maritime stockpiles nor fortified subterranean reserves — relying on willpower and the Nizam.',
+    prosRu: 'Нет скрытых штрафов по пороху, хлебу или перекосу фронта',
+    prosEn: 'No extra powder drain, grain penalty, or front distortion',
+    consRu: '+2 стресса разочарования в Порте (ходы 9–11), нет бонусов 1855 г.',
+    consEn: '+2 post-Paris disillusionment stress (turns 9–11), no 1855 strategic dividend',
+    powderDelta: 0,
+    provisionsHeldDelta: 0,
+    provisionsSiegedDelta: 0,
+    silverDeltaEarly: 0,
+    stressDelta: 2,
+    frictionDelta: 0,
+    strikePressurePctDelta: 0,
+    clearingPenaltyMult: 1.0,
+    munitionsPctDelta: 0,
+    triumphEpilogueRu:
+      'Вопреки молчанию Парижского конгресса 1856 года, Имамат выстоял собственными силами благодаря Кодексу Низамов и пороховым мельницам.',
+    triumphEpilogueEn:
+      'Despite the silence of the 1856 Congress of Paris, the Imamate prevailed through its own Nizam Code and highland powder mills.',
+    lastStandEpilogueRu:
+      'Неиспользованный шанс Восточной войны повторил исторический ход событий: после 1856 года перевес 200-тысячной армии стал необратимым.',
+    lastStandEpilogueEn:
+      'The unseized Eastern War window mirrored history: after 1856 the weight of the 200,000-strong army became overwhelming.'
+  }
+};
+
+export function computePostCrimeanAftermath({
+  turn = 1,
+  activeScenarioId = 'camp_1845',
+  activeEpisodeId = 'ep_1845_dargo',
+  crimeanDirective = null,
+  shaliHeld = true
+} = {}) {
+  const tNum = Number(turn) || 1;
+  const isPostCrimeanEra =
+    (activeScenarioId === 'camp_1845' && tNum >= 9) ||
+    activeScenarioId === 'camp_1857' ||
+    activeScenarioId === 'camp_1859' ||
+    activeEpisodeId === 'ep_1857_gunib';
+
+  if (!isPostCrimeanEra) {
+    return {
+      isPostCrimeanEra: false,
+      legacyId: null,
+      legacy: null,
+      powderDelta: 0,
+      provisionsDelta: 0,
+      silverDelta: 0,
+      stressDelta: 0,
+      frictionDelta: 0,
+      strikePressurePctDelta: 0,
+      clearingPenaltyMult: 1.0,
+      munitionsPctDelta: 0
+    };
+  }
+
+  const legacy =
+    (crimeanDirective && POST_CRIMEAN_LEGACIES[crimeanDirective]) ||
+    POST_CRIMEAN_LEGACIES.historical_missed;
+  const stressDelta =
+    legacy.id === 'historical_missed'
+      ? tNum <= 11
+        ? legacy.stressDelta
+        : 0
+      : legacy.stressDelta;
+  const silverDelta = tNum <= 12 ? legacy.silverDeltaEarly || 0 : 0;
+  const provisionsDelta = shaliHeld
+    ? legacy.provisionsHeldDelta || 0
+    : legacy.provisionsSiegedDelta || 0;
+
+  return {
+    isPostCrimeanEra: true,
+    legacyId: legacy.id,
+    legacy,
+    powderDelta: legacy.powderDelta || 0,
+    provisionsDelta,
+    silverDelta,
+    stressDelta,
+    frictionDelta: legacy.frictionDelta || 0,
+    strikePressurePctDelta: legacy.strikePressurePctDelta || 0,
+    clearingPenaltyMult: legacy.clearingPenaltyMult ?? 1.0,
+    munitionsPctDelta: legacy.munitionsPctDelta || 0
+  };
+}
 
 export function computeOttomanLogisticsBreakdown({
   ottomanSupport = 0,
@@ -160,6 +361,13 @@ export function computeOttomanLogisticsBreakdown({
       : null;
   const shaliNaibate = (naibates || []).find((n) => n && n.id === 'shali');
   const shaliHeld = Boolean(shaliNaibate && !shaliNaibate.underSiege);
+  const postCrimeanAftermath = computePostCrimeanAftermath({
+    turn,
+    activeScenarioId,
+    activeEpisodeId,
+    crimeanDirective,
+    shaliHeld
+  });
 
   const goldDeliveryPct = Math.max(
     40,
@@ -179,7 +387,8 @@ export function computeOttomanLogisticsBreakdown({
       26 +
         (support >= 65 ? 9 : Math.round(support * 0.1)) +
         (isCrimeanWindow ? 28 : 0) +
-        (activeDirective?.munitionsPctDelta || 0) -
+        (activeDirective?.munitionsPctDelta || 0) +
+        (postCrimeanAftermath.munitionsPctDelta || 0) -
         (isWinterClimate ? 10 : 0)
     )
   );
@@ -210,7 +419,12 @@ export function computeOttomanLogisticsBreakdown({
   );
 
   const baseFriction = support >= 85 ? 4 : support >= 68 ? 2 : 0;
-  const politicalFrictionStress = Math.max(0, baseFriction + (activeDirective?.frictionDelta || 0));
+  const politicalFrictionStress = Math.max(
+    0,
+    baseFriction +
+      (activeDirective?.frictionDelta || 0) +
+      (postCrimeanAftermath.frictionDelta || 0)
+  );
   const directivePowderDelta = activeDirective?.powderDelta || 0;
   const directiveProvisionsDelta = activeDirective
     ? shaliHeld
@@ -225,6 +439,7 @@ export function computeOttomanLogisticsBreakdown({
     isCrimeanWindow,
     activeDirectiveId: activeDirective ? activeDirective.id : null,
     activeDirective,
+    postCrimeanAftermath,
     isWinterClimate: Boolean(isWinterClimate),
     shaliHeld,
     goldDeliveryPct,
@@ -253,7 +468,9 @@ export function computeLeaderStress({
   zulmatClearedCount = 0,
   provisions = null,
   crimeanStressDelta = 0,
-  crimeanFrictionDelta = 0
+  crimeanFrictionDelta = 0,
+  postCrimeanStressDelta = 0,
+  postCrimeanFrictionDelta = 0
 }) {
   const count = Math.max(1, naibates.length);
   const avgPressure =
@@ -267,7 +484,9 @@ export function computeLeaderStress({
   const famineStressPenalty = isFamine ? 12 : 0;
   const ottomanFriction = Math.max(
     0,
-    (ottomanSupport >= 85 ? 4 : ottomanSupport >= 68 ? 2 : 0) + (crimeanFrictionDelta || 0)
+    (ottomanSupport >= 85 ? 4 : ottomanSupport >= 68 ? 2 : 0) +
+      (crimeanFrictionDelta || 0) +
+      (postCrimeanFrictionDelta || 0)
   );
 
   const rawStress =
@@ -277,7 +496,8 @@ export function computeLeaderStress({
     estrangedCount * 5 +
     famineStressPenalty +
     ottomanFriction +
-    (crimeanStressDelta || 0) -
+    (crimeanStressDelta || 0) +
+    (postCrimeanStressDelta || 0) -
     ottomanSupport * 0.22 -
     stressReduction -
     zulmatClearedCount * 9;
@@ -466,25 +686,36 @@ export function computeBaseTurnEconomy({
   // Реальное потребление продовольствия полевыми частями и осадными гарнизонами (~20 тыс. бойцов)
   const armyProvisionsConsumption = Math.round(totalArmyPool * 0.0078);
 
+  const postAftermath = ottomanLogistics.postCrimeanAftermath || {
+    isPostCrimeanEra: false,
+    powderDelta: 0,
+    provisionsDelta: 0,
+    silverDelta: 0,
+    clearingPenaltyMult: 1.0
+  };
+
   let powderDelta =
     8 +
     (mods.powderPerTurnBonus || 0) +
     (climate.powderMod || 0) +
     ottomanLogistics.deliveredPowder +
-    ottomanLogistics.directivePowderDelta;
+    ottomanLogistics.directivePowderDelta +
+    (postAftermath.powderDelta || 0);
   let provisionsDelta =
     110 +
     (mods.provisionsPerTurnBonus || 0) +
     (climate.provisionsMod || 0) +
     (doctrineModifiers.provisionsModPerTurn || 0) +
     ottomanLogistics.deliveredGrain +
-    ottomanLogistics.directiveProvisionsDelta -
+    ottomanLogistics.directiveProvisionsDelta +
+    (postAftermath.provisionsDelta || 0) -
     armyProvisionsConsumption;
   let silverDelta =
     52 +
     (mods.silverPerTurnBonus || 0) +
     ottomanLogistics.deliveredSilver +
-    ottomanLogistics.directiveSilverBonus;
+    ottomanLogistics.directiveSilverBonus +
+    (postAftermath.silverDelta || 0);
 
   const lateWarTurnOffset = Math.max(0, nextTurnNum - 6);
   let lateWarSilverUpkeep = 0;
@@ -499,9 +730,10 @@ export function computeBaseTurnEconomy({
     lateWarPowderUpkeep = Math.min(18, 3 + Math.floor(lateWarTurnOffset * 1.4));
     // Удержание житницы Большой Чечни (Шали без осады) снижает потери зерна от вырубки на 45%
     const rawClearingPenalty = nextTurnNum >= 8 ? Math.min(95, 28 + (nextTurnNum - 7) * 7) : 0;
-    clearingGrainPenalty = ottomanLogistics.shaliHeld
+    const baseClearing = ottomanLogistics.shaliHeld
       ? Math.round(rawClearingPenalty * 0.55)
       : rawClearingPenalty;
+    clearingGrainPenalty = Math.round(baseClearing * (postAftermath.clearingPenaltyMult ?? 1.0));
     powderDelta -= lateWarPowderUpkeep;
     provisionsDelta -= clearingGrainPenalty;
     silverDelta -= lateWarSilverUpkeep;
@@ -517,7 +749,8 @@ export function computeBaseTurnEconomy({
     clearingGrainPenalty,
     armyProvisionsConsumption,
     shaliBreadbasketHeld: ottomanLogistics.shaliHeld,
-    ottomanLogistics
+    ottomanLogistics,
+    postCrimeanAftermath: postAftermath
   };
 }
 
@@ -686,19 +919,24 @@ export function computeNextNaibatesState({
   nextTurnNum = 2,
   isFamine = false,
   secondFrontReliefPct = 0,
+  postCrimeanStrikePctDelta = 0,
   rng = Math.random
 }) {
   let emergencyPowderSupport = 0;
   let authorityDelta = 0;
   const logs = [];
   const reliefFactor = Math.max(0, Math.min(0.4, (secondFrontReliefPct || 0) / 100));
+  const postCrimeanStrikeMult = Math.max(0.75, Math.min(1.2, 1 + (postCrimeanStrikePctDelta || 0) / 100));
   // Поздняя эскалация Кавказской армии на ходах 9–20 (рост группировки со 100 тыс. к 250 тыс. штыков)
-  const lateEscalationDrift = nextTurnNum >= 9 ? Math.min(2.2, (nextTurnNum - 8) * 0.24) : 0;
+  const lateEscalationDrift =
+    nextTurnNum >= 9 ? Math.min(2.4, (nextTurnNum - 8) * 0.24 * postCrimeanStrikeMult) : 0;
 
   const nextNaibates = naibates.map((n) => {
     const mod = updatedNaibatesMap[n.id] || {};
     const aiStrikeBonus =
-      n.id === aiStrikeTargetId ? Math.round(scaledStrikePressure * (1 - reliefFactor)) : 0;
+      n.id === aiStrikeTargetId
+        ? Math.round(scaledStrikePressure * (1 - reliefFactor) * postCrimeanStrikeMult)
+        : 0;
     const regionalAiPowderDrain = n.id === aiStrikeTargetId ? aiPowderDrain : 0;
     const isResolvedHere = resolvedRegionsThisTurn.has(n.id);
     const passiveDrift =
@@ -815,20 +1053,32 @@ export function evaluateCampaignClimax({
   nextAuthTotal,
   victoryScore,
   climaxDismissed = false,
-  suppressed = false
+  suppressed = false,
+  crimeanDirective = null
 }) {
   if (nextTurnNum < 5 || climaxDismissed || suppressed) return null;
+  const legacy =
+    nextTurnNum >= 9 || crimeanDirective
+      ? (crimeanDirective && POST_CRIMEAN_LEGACIES[crimeanDirective]) ||
+        (nextTurnNum >= 9 ? POST_CRIMEAN_LEGACIES.historical_missed : null)
+      : null;
+
   if (nextSiegesCount >= 8 || nextAuthTotal <= 20) {
     return {
       outcome: 'last_stand',
       turn: nextTurnNum,
       victoryScore,
+      postCrimeanLegacyId: legacy?.id || null,
+      postCrimeanLegacyTitleRu: legacy?.titleRu || null,
+      postCrimeanLegacyTitleEn: legacy?.titleEn || null,
       titleRu: 'Последний рубеж на скале Верхний Гуниб',
       titleEn: 'The Final Stand on Upper Gunib Plateau',
       summaryRu:
-        'Кольцо двухсоттысячной Кавказской армии сомкнулось вокруг горных аулов. Подобно 25 августа 1859 года, перед Имамом встаёт выбор между безнадёжным боем последних сотен и почётным миром ради спасения семей горцев.',
+        'Кольцо двухсоттысячной Кавказской армии сомкнулось вокруг горных аулов. Подобно 25 августа 1859 года, перед Имамом встаёт выбор между безнадёжным боем последних сотен и почётным миром ради спасения семей горцев.' +
+        (legacy ? ` ${legacy.lastStandEpilogueRu}` : ''),
       summaryEn:
-        'The ring of the 200,000-strong Caucasus Army has closed around the highland auls. As on August 25, 1859, the Imam faces the fateful choice between a final stand and an honorable peace to spare the mountaineer families.'
+        'The ring of the 200,000-strong Caucasus Army has closed around the highland auls. As on August 25, 1859, the Imam faces the fateful choice between a final stand and an honorable peace to spare the mountaineer families.' +
+        (legacy ? ` ${legacy.lastStandEpilogueEn}` : '')
     };
   }
   if (nextSiegesCount <= 1 && nextAuthTotal >= 85 && victoryScore >= 82) {
@@ -836,12 +1086,17 @@ export function evaluateCampaignClimax({
       outcome: 'triumph',
       turn: nextTurnNum,
       victoryScore,
+      postCrimeanLegacyId: legacy?.id || null,
+      postCrimeanLegacyTitleRu: legacy?.titleRu || null,
+      postCrimeanLegacyTitleEn: legacy?.titleEn || null,
       titleRu: 'Исторический Триумф Северо-Кавказского Имамата!',
       titleEn: 'Historical Triumph of the Caucasian Imamate!',
       summaryRu:
-        'Экспедиционные колонны отброшены за Терек и Сулак с перерезанными обозами, арсеналы Ведено и Гуниба полны пороха, а единство наибов по Кодексу Низамов вынудило Петербург признать неприступность горной державы.',
+        'Экспедиционные колонны отброшены за Терек и Сулак с перерезанными обозами, арсеналы Ведено и Гуниба полны пороха, а единство наибов по Кодексу Низамов вынудило Петербург признать неприступность горной державы.' +
+        (legacy ? ` ${legacy.triumphEpilogueRu}` : ''),
       summaryEn:
-        'Expeditionary columns have been driven back across the Terek and Sulak with severed supply lines, Vedeno’s arsenals stand full, and the unity of the Naibs under the Nizam Code has secured the survival of the highland state.'
+        'Expeditionary columns have been driven back across the Terek and Sulak with severed supply lines, Vedeno’s arsenals stand full, and the unity of the Naibs under the Nizam Code has secured the survival of the highland state.' +
+        (legacy ? ` ${legacy.triumphEpilogueEn}` : '')
     };
   }
   return null;

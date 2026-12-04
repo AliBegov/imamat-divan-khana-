@@ -84,6 +84,89 @@ DOCTRINE_SPECS = {
     },
 }
 
+CRIMEAN_DIRECTIVES_SPEC = {
+    "black_sea_corridor": {
+        "munitions_pct": 14,
+        "gold_pct": 10,
+        "second_front": 0,
+        "powder": 0,
+        "prov_held": 0,
+        "prov_sieged": 0,
+        "silver": 0,
+        "stress": 0,
+        "friction": 3,
+    },
+    "kakheti_tiflis_thrust": {
+        "munitions_pct": 0,
+        "gold_pct": 0,
+        "second_front": 12,
+        "powder": -18,
+        "prov_held": -45,
+        "prov_sieged": -45,
+        "silver": 90,
+        "stress": 3,
+        "friction": 0,
+    },
+    "shali_fortress_rear": {
+        "munitions_pct": -10,
+        "gold_pct": 0,
+        "second_front": -8,
+        "powder": 0,
+        "prov_held": 85,
+        "prov_sieged": 35,
+        "silver": 0,
+        "stress": -5,
+        "friction": -2,
+    },
+}
+
+POST_CRIMEAN_LEGACIES_SPEC = {
+    "black_sea_corridor": {
+        "powder": 5,
+        "prov_held": 0,
+        "prov_sieged": 0,
+        "silver_early": 0,
+        "stress": 0,
+        "friction": 4,
+        "strike_pct": -4,
+        "clearing_mult": 1.0,
+        "munitions_pct": -6,
+    },
+    "kakheti_tiflis_thrust": {
+        "powder": 0,
+        "prov_held": -36,
+        "prov_sieged": -36,
+        "silver_early": 40,
+        "stress": 5,
+        "friction": 0,
+        "strike_pct": -9,
+        "clearing_mult": 1.0,
+        "munitions_pct": 0,
+    },
+    "shali_fortress_rear": {
+        "powder": -2,
+        "prov_held": 60,
+        "prov_sieged": 30,
+        "silver_early": 0,
+        "stress": -6,
+        "friction": 0,
+        "strike_pct": 4,
+        "clearing_mult": 0.8,
+        "munitions_pct": 0,
+    },
+    "historical_missed": {
+        "powder": 0,
+        "prov_held": 0,
+        "prov_sieged": 0,
+        "silver_early": 0,
+        "stress": 2,
+        "friction": 0,
+        "strike_pct": 0,
+        "clearing_mult": 1.0,
+        "munitions_pct": 0,
+    },
+}
+
 
 def clamp(val: float, low: float, high: float) -> float:
     return max(low, min(high, val))
@@ -104,9 +187,17 @@ class EnvoyPacket:
 class HeadlessStrategicSubsystem:
     """Точное зеркало C++ класса UImamatStrategicSubsystem."""
 
-    def __init__(self, naibates_raw: list, nizams_raw: list, seed: int, locked_doctrine: int = None):
+    def __init__(
+        self,
+        naibates_raw: list,
+        nizams_raw: list,
+        seed: int,
+        locked_doctrine: int = None,
+        crimean_directive: str = None,
+    ):
         self.rng = random.Random(seed)
         self.current_turn = 1
+        self.crimean_directive = crimean_directive
         self.central_gunpowder = 195
         self.central_provisions = 1420
         self.bait_al_mal_silver = 680
@@ -164,24 +255,66 @@ class HeadlessStrategicSubsystem:
 
         return stress_red, iman_bon, greed_red, pride_red, pow_bon, prov_bon, silv_bon
 
-    def compute_ottoman_logistics(self, is_winter: bool = False, is_crimean_window: bool = False) -> dict:
+    def compute_post_crimean_aftermath(self, shali_held: bool) -> dict:
+        if self.current_turn < 9:
+            return {
+                "isPostCrimeanEra": False,
+                "powderDelta": 0,
+                "provisionsDelta": 0,
+                "silverDelta": 0,
+                "stressDelta": 0,
+                "frictionDelta": 0,
+                "strikePressurePctDelta": 0,
+                "clearingPenaltyMult": 1.0,
+                "munitionsPctDelta": 0,
+            }
+        leg_id = self.crimean_directive if self.crimean_directive in POST_CRIMEAN_LEGACIES_SPEC else "historical_missed"
+        spec = POST_CRIMEAN_LEGACIES_SPEC[leg_id]
+        stress_d = spec["stress"] if (leg_id != "historical_missed" or self.current_turn <= 11) else 0
+        silv_d = spec["silver_early"] if self.current_turn <= 12 else 0
+        prov_d = spec["prov_held"] if shali_held else spec["prov_sieged"]
+        return {
+            "isPostCrimeanEra": True,
+            "powderDelta": spec["powder"],
+            "provisionsDelta": prov_d,
+            "silverDelta": silv_d,
+            "stressDelta": stress_d,
+            "frictionDelta": spec["friction"],
+            "strikePressurePctDelta": spec["strike_pct"],
+            "clearingPenaltyMult": spec["clearing_mult"],
+            "munitionsPctDelta": spec["munitions_pct"],
+        }
+
+    def compute_ottoman_logistics(self, is_winter: bool = False, is_crimean_window: bool = None) -> dict:
         """1-в-1 с computeOttomanLogisticsBreakdown из src/game/turnEngine.js."""
         support = clamp(float(self.ottoman_support), 0.0, 100.0)
+        if is_crimean_window is None:
+            is_crimean_window = 7 <= self.current_turn <= 8
         shali = self.naibates.get("shali")
         shali_held = bool(shali and not shali.get("bUnderSiege"))
+        active_dir = (
+            CRIMEAN_DIRECTIVES_SPEC.get(self.crimean_directive) if is_crimean_window else None
+        )
+        post = self.compute_post_crimean_aftermath(shali_held)
 
         gold_pct = clamp(
-            58 + (12 if support >= 60 else 0) + (15 if is_crimean_window else 0) - (12 if is_winter else 0),
+            58
+            + (12 if support >= 60 else 0)
+            + (15 if is_crimean_window else 0)
+            + (active_dir["gold_pct"] if active_dir else 0)
+            - (12 if is_winter else 0),
             40,
-            88,
+            95,
         )
         munitions_pct = clamp(
             26
             + (9 if support >= 65 else round(support * 0.1))
             + (28 if is_crimean_window else 0)
+            + (active_dir["munitions_pct"] if active_dir else 0)
+            + post["munitionsPctDelta"]
             - (10 if is_winter else 0),
             16,
-            70,
+            82,
         )
         support_tier = min(1.0, (support - 25.0) / 75.0) if support >= 25.0 else 0.0
         winter_mult = 0.65 if is_winter else 1.0
@@ -193,13 +326,23 @@ class HeadlessStrategicSubsystem:
         delivered_silver = round(shipped_silver * (gold_pct / 100.0) * winter_mult)
         delivered_powder = round(shipped_powder * (munitions_pct / 100.0) * winter_mult)
         delivered_grain = round(shipped_grain * (munitions_pct / 100.0) * winter_mult)
-        second_front_relief = (
+        base_relief = (
             min(30 if is_crimean_window else 14, round((support - 45.0) * 0.32 + (14 if is_crimean_window else 0)))
             if support >= 50.0
-            else 0
+            else (6 if (active_dir and active_dir["second_front"] > 0) else 0)
         )
-        friction = 4 if support >= 85.0 else (2 if support >= 68.0 else 0)
+        second_front_relief = clamp(
+            base_relief + (active_dir["second_front"] if active_dir else 0),
+            0,
+            42,
+        )
+        base_friction = 4 if support >= 85.0 else (2 if support >= 68.0 else 0)
+        friction = max(
+            0,
+            base_friction + (active_dir["friction"] if active_dir else 0) + post["frictionDelta"],
+        )
         return {
+            "isCrimeanWindow": is_crimean_window,
             "shaliHeld": shali_held,
             "goldDeliveryPct": gold_pct,
             "munitionsDeliveryPct": munitions_pct,
@@ -208,6 +351,14 @@ class HeadlessStrategicSubsystem:
             "deliveredGrain": delivered_grain,
             "secondFrontReliefPct": second_front_relief,
             "politicalFrictionStress": friction,
+            "directivePowderDelta": active_dir["powder"] if active_dir else 0,
+            "directiveProvisionsDelta": (
+                (active_dir["prov_held"] if shali_held else active_dir["prov_sieged"]) if active_dir else 0
+            ),
+            "directiveSilverBonus": active_dir["silver"] if active_dir else 0,
+            "directiveStressDelta": active_dir["stress"] if active_dir else 0,
+            "directiveFrictionDelta": active_dir["friction"] if active_dir else 0,
+            "postCrimeanAftermath": post,
         }
 
     def calculate_leader_stress(self) -> Tuple[float, bool]:
@@ -232,7 +383,10 @@ class HeadlessStrategicSubsystem:
 
         avg_pressure = total_pressure / float(len(self.naibates))
         famine_pen = 12.0 if self.central_provisions < 250 else 0.0
-        ott_friction = 4.0 if self.ottoman_support >= 85.0 else (2.0 if self.ottoman_support >= 68.0 else 0.0)
+        ott = self.compute_ottoman_logistics(is_winter=False)
+        post = ott["postCrimeanAftermath"]
+        ott_friction = float(ott["politicalFrictionStress"])
+        crimean_stress = float(ott["directiveStressDelta"] + post["stressDelta"])
         raw_stress = (
             (avg_pressure * 0.55)
             + (low_powder_regions * 7.5)
@@ -240,6 +394,7 @@ class HeadlessStrategicSubsystem:
             + (estranged_regions * 5.0)
             + famine_pen
             + ott_friction
+            + crimean_stress
             - (self.ottoman_support * 0.22)
             - stress_red
             - (self.completed_khalwat_sessions * 9.0)
@@ -385,16 +540,23 @@ class HeadlessStrategicSubsystem:
         total_army_pool = sum(r["GarrisonInfantry"] + r["MurtazekCavalry"] for r in self.naibates.values())
         army_prov_consumption = round(total_army_pool * 0.0078)
 
-        turn_powder_delta = 8 + pow_bon + pow_mod + ott["deliveredPowder"]
+        post = ott["postCrimeanAftermath"]
+        turn_powder_delta = (
+            8 + pow_bon + pow_mod + ott["deliveredPowder"] + ott["directivePowderDelta"] + post["powderDelta"]
+        )
         turn_prov_delta = (
             110
             + prov_bon
             + prov_mod
             + (doc_spec["provisions_mod_per_turn"] if use_doc_mods else 0)
             + ott["deliveredGrain"]
+            + ott["directiveProvisionsDelta"]
+            + post["provisionsDelta"]
             - army_prov_consumption
         )
-        turn_silver_delta = 52 + silv_bon + ott["deliveredSilver"]
+        turn_silver_delta = (
+            52 + silv_bon + ott["deliveredSilver"] + ott["directiveSilverBonus"] + post["silverDelta"]
+        )
 
         # Поздний военный износ и вырубка просек Шали (1-в-1 с computeBaseTurnEconomy из turnEngine.js)
         late_off = max(0, self.current_turn - 6)
@@ -402,21 +564,23 @@ class HeadlessStrategicSubsystem:
             late_silv = min(88, round(total_murtazeks * 0.011 + late_off * 4.5))
             late_pow = min(18, 3 + int(late_off * 1.4))
             raw_clear = min(95, 28 + (self.current_turn - 7) * 7) if self.current_turn >= 8 else 0
-            clearing_grain = round(raw_clear * 0.55) if ott["shaliHeld"] else raw_clear
+            base_clear = round(raw_clear * 0.55) if ott["shaliHeld"] else raw_clear
+            clearing_grain = round(base_clear * post["clearingPenaltyMult"])
             turn_powder_delta -= late_pow
             turn_prov_delta -= clearing_grain
             turn_silver_delta -= late_silv
 
         relief = min(0.4, ott["secondFrontReliefPct"] / 100.0)
+        post_strike_mult = clamp(1.0 + post["strikePressurePctDelta"] / 100.0, 0.75, 1.2)
 
-        # 1. Удар колонны Кавказского корпуса (смягчённый отвлечением сил РИ на 2-й фронт)
+        # 1. Удар колонны Кавказского корпуса (смягчённый отвлечением сил РИ на 2-й фронт и наследием 1856 г.)
         struck_region = None
         if self.turns_until_strike <= 1:
             struck_region = self.imperial_target_id
             attacked = self.naibates.get(self.imperial_target_id)
             if attacked:
                 raw_strike_press = 18.0 + (doc_spec["strike_pressure_bonus"] if use_doc_mods else 0.0)
-                strike_press = round(raw_strike_press * (1.0 - relief))
+                strike_press = round(raw_strike_press * (1.0 - relief) * post_strike_mult)
                 strike_drain = doc_spec["strike_powder_drain"] if use_doc_mods else 10
                 attacked["ImperialPressure"] = min(96.0, attacked["ImperialPressure"] + strike_press)
                 attacked["GunpowderPoods"] = max(4, attacked["GunpowderPoods"] - strike_drain)
@@ -475,7 +639,9 @@ class HeadlessStrategicSubsystem:
 
         # 3. Естественный дрейф натиска, поздняя эскалация ходов 9–20, расход пороха и раскол наибств (1-в-1 с computeNextNaibatesState)
         doc_drift_bonus = doc_spec["drift_bonus"] if use_doc_mods else 0.0
-        late_escalation_drift = min(2.2, (self.current_turn - 8) * 0.24) if self.current_turn >= 9 else 0.0
+        late_escalation_drift = (
+            min(2.4, (self.current_turn - 8) * 0.24 * post_strike_mult) if self.current_turn >= 9 else 0.0
+        )
         for key, reg in self.naibates.items():
             if key != struck_region and key not in resolved_regions_this_turn:
                 drift = (
@@ -657,6 +823,7 @@ def simulate_cohort(
     num_campaigns: int = 1000,
     num_turns: int = 20,
     locked_doctrine: int = None,
+    crimean_directive: str = None,
 ) -> dict:
     checkpoint_turns = [1, 5, 10, 15, 20]
     powder_curve = {t: 0.0 for t in checkpoint_turns}
@@ -679,7 +846,13 @@ def simulate_cohort(
 
     for run_idx in range(num_campaigns):
         seed = 18450706 + run_idx * 97 + (locked_doctrine * 1009 if locked_doctrine is not None else 0)
-        sim = HeadlessStrategicSubsystem(naibates_raw, nizams_raw, seed=seed, locked_doctrine=locked_doctrine)
+        sim = HeadlessStrategicSubsystem(
+            naibates_raw,
+            nizams_raw,
+            seed=seed,
+            locked_doctrine=locked_doctrine,
+            crimean_directive=crimean_directive,
+        )
 
         s1, _ = sim.calculate_leader_stress()
         powder_curve[1] += sim.central_gunpowder
@@ -838,6 +1011,44 @@ def run_monte_carlo_suite(num_campaigns: int = 1000, num_turns: int = 20) -> dic
                 f"Осад={dcell['avgFinalBesiegedNaibatesOf10']:.2f}/10 | "
                 f"Стресс T20={dcell['leaderStressCurvePercent'][20]:4.1f}%"
             )
+
+    # Сравнение 4 ветвей «Крымского окна (1853–1856)» и наследия 1856–1859 гг. против доктрины кн. Барятинского
+    crimean_branches = [
+        ("historical_missed", None),
+        ("black_sea_corridor", "black_sea_corridor"),
+        ("kakheti_tiflis_thrust", "kakheti_tiflis_thrust"),
+        ("shali_fortress_rear", "shali_fortress_rear"),
+    ]
+    crimean_cmp = {}
+    print("\n" + "-" * 116)
+    print("СРАВНЕНИЕ 4 ВЕТВЕЙ КРЫМСКОГО ОКНА (1853–1859) ПРОТИВ ДОКТРИНЫ КН. БАРЯТИНСКОГО (4 × 500 ПАРТИЙ, MASTER & MILITARY):")
+    for label, dir_id in crimean_branches:
+        cres = simulate_cohort(
+            naibates_raw,
+            nizams_raw,
+            "4_Divan_Khana_Master_Strategy",
+            num_campaigns=500,
+            num_turns=num_turns,
+            locked_doctrine=3,
+            crimean_directive=dir_id,
+        )
+        cres.pop("totalEnvoysSent")
+        mres = simulate_cohort(
+            naibates_raw,
+            nizams_raw,
+            "3_Military_Powder_And_Fortify",
+            num_campaigns=500,
+            num_turns=num_turns,
+            locked_doctrine=3,
+            crimean_directive=dir_id,
+        )
+        mres.pop("totalEnvoysSent")
+        crimean_cmp[label] = {"master": cres, "military": mres}
+        print(
+            f"  • [{label:22s}] Master={cres['survivalRatePercent']:5.1f}% (Осад={cres['avgFinalBesiegedNaibatesOf10']:.2f}, Порох={cres['centralArsenalPowderCurvePoods'][20]:5.1f}п) | "
+            f"Military={mres['survivalRatePercent']:5.1f}% (Зул={mres['zulmatCrisisProbabilityPercent']:4.1f}%, Голод={mres['avgFamineTurnsPerCampaign']:.2f}х, Стр={mres['leaderStressCurvePercent'][20]:4.1f}%)"
+        )
+    matrix_16k_report["crimeanDirectives1853_1859Comparison"] = crimean_cmp
 
     out_path = os.path.join(DATATABLES_DIR, "MonteCarlo_1000x20_Report.json")
     with open(out_path, "w", encoding="utf-8") as out_f:

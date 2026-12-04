@@ -302,50 +302,115 @@ export default function DiplomacyTab({
                           <span className="text-emerald-300">▲ {t(dir.prosRu, dir.prosEn)}</span>
                           <span className="text-rose-300">▼ {t(dir.consRu, dir.consEn)}</span>
                         </div>
+                        {dir.aftermathPreviewRu && (
+                          <div className="mt-1 pt-1 border-t border-stone-800/80 text-[10px] font-mono text-sky-300/90 leading-snug">
+                            ⏳ {t(dir.aftermathPreviewRu, dir.aftermathPreviewEn)}
+                          </div>
+                        )}
                       </button>
                     );
                   })}
                 </div>
               </div>
             ) : (
-              <details className="text-[11px] text-stone-400">
-                <summary className="cursor-pointer text-amber-200/90 hover:text-amber-200 font-serif select-none">
-                  {turn > 8
-                    ? t(
-                        'Показать три исторических курса Крымской кампании (1853–1856)',
-                        'View the 3 Crimean War Strategic Directives (1853–1856)'
-                      )
-                    : t(
-                        'Предпросмотр 3 директив Крымского окна (откроется на Ходе 7)',
-                        'Preview 3 Crimean Window Directives (opens on Turn 7)'
-                      )}
-                </summary>
-                <div className="mt-2 space-y-1.5">
-                  {CRIMEAN_WINDOW_DIRECTIVES.map((dir) => (
-                    <div
-                      key={dir.id}
-                      className="rounded-lg bg-stone-950/70 border border-stone-800/80 px-2.5 py-1.5 text-[10.5px]"
-                    >
-                      <div className="font-serif font-bold text-stone-200">
-                        {dir.icon} {t(dir.titleRu, dir.titleEn)}
+              <div className="space-y-2">
+                {ottomanLogistics?.postCrimeanAftermath?.isPostCrimeanEra &&
+                  ottomanLogistics.postCrimeanAftermath.legacy && (
+                    <div className="rounded-lg bg-amber-950/30 border border-amber-500/45 p-2.5 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span className="text-[11px] font-serif font-bold text-amber-200">
+                          {ottomanLogistics.postCrimeanAftermath.legacy.icon}{' '}
+                          {t(
+                            ottomanLogistics.postCrimeanAftermath.legacy.titleRu,
+                            ottomanLogistics.postCrimeanAftermath.legacy.titleEn
+                          )}
+                        </span>
+                        <span className="text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 uppercase">
+                          {t('Активно 1856–1859', 'Active 1856–1859')}
+                        </span>
                       </div>
-                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5 text-[10px] font-mono">
-                        <span className="text-emerald-400/90">▲ {t(dir.prosRu, dir.prosEn)}</span>
-                        <span className="text-rose-400/90">▼ {t(dir.consRu, dir.consEn)}</span>
+                      <p className="text-[10.5px] text-stone-300 leading-snug">
+                        {t(
+                          ottomanLogistics.postCrimeanAftermath.legacy.descRu,
+                          ottomanLogistics.postCrimeanAftermath.legacy.descEn
+                        )}
+                      </p>
+                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] font-mono">
+                        <span className="text-emerald-300">
+                          ▲{' '}
+                          {t(
+                            ottomanLogistics.postCrimeanAftermath.legacy.prosRu,
+                            ottomanLogistics.postCrimeanAftermath.legacy.prosEn
+                          )}
+                        </span>
+                        <span className="text-rose-300">
+                          ▼{' '}
+                          {t(
+                            ottomanLogistics.postCrimeanAftermath.legacy.consRu,
+                            ottomanLogistics.postCrimeanAftermath.legacy.consEn
+                          )}
+                        </span>
                       </div>
                     </div>
-                  ))}
-                  {turn < 7 && setActiveEpisodeId && activeEpisodeId !== 'ep_1853_crimean_michik' && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveEpisodeId('ep_1853_crimean_michik')}
-                      className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/75 border border-emerald-500/45 text-emerald-200 text-[11px] font-serif font-bold cursor-pointer transition"
-                    >
-                      ⚓ {t('Перейти к Эпизоду IV: Крымский шанс (1853–1856)', 'Enter Episode IV: Crimean Window (1853–1856)')}
-                    </button>
                   )}
-                </div>
-              </details>
+                <details className="text-[11px] text-stone-400">
+                  <summary className="cursor-pointer text-amber-200/90 hover:text-amber-200 font-serif select-none">
+                    {turn > 8
+                      ? t(
+                          'Архив трёх курсов Крымской кампании (1853–1856)',
+                          'Archive of the 3 Crimean War Directives (1853–1856)'
+                        )
+                      : t(
+                          'Предпросмотр 3 директив Крымского окна (откроется на Ходе 7)',
+                          'Preview 3 Crimean Window Directives (opens on Turn 7)'
+                        )}
+                  </summary>
+                  <div className="mt-2 space-y-1.5">
+                    {CRIMEAN_WINDOW_DIRECTIVES.map((dir) => {
+                      const wasSealed = crimeanDirective === dir.id;
+                      return (
+                        <div
+                          key={dir.id}
+                          className={`rounded-lg border px-2.5 py-1.5 text-[10.5px] ${
+                            wasSealed
+                              ? 'bg-emerald-950/35 border-emerald-500/45'
+                              : 'bg-stone-950/70 border-stone-800/80'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1 font-serif font-bold text-stone-200">
+                            <span>
+                              {dir.icon} {t(dir.titleRu, dir.titleEn)}
+                            </span>
+                            {wasSealed && (
+                              <span className="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                                {t('✓ Утверждено в 1855 г.', '✓ Sealed in 1855')}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5 text-[10px] font-mono">
+                            <span className="text-emerald-400/90">▲ {t(dir.prosRu, dir.prosEn)}</span>
+                            <span className="text-rose-400/90">▼ {t(dir.consRu, dir.consEn)}</span>
+                          </div>
+                          {dir.aftermathPreviewRu && (
+                            <div className="mt-0.5 text-[9.5px] font-mono text-sky-300/85">
+                              ⏳ {t(dir.aftermathPreviewRu, dir.aftermathPreviewEn)}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {turn < 7 && setActiveEpisodeId && activeEpisodeId !== 'ep_1853_crimean_michik' && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveEpisodeId('ep_1853_crimean_michik')}
+                        className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/75 border border-emerald-500/45 text-emerald-200 text-[11px] font-serif font-bold cursor-pointer transition"
+                      >
+                        ⚓ {t('Перейти к Эпизоду IV: Крымский шанс (1853–1856)', 'Enter Episode IV: Crimean Window (1853–1856)')}
+                      </button>
+                    )}
+                  </div>
+                </details>
+              </div>
             )}
           </div>
 

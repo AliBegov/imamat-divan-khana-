@@ -45,6 +45,7 @@ import {
 import { SEASONS, SEASONS_EN } from '../src/data/appContent.js';
 import {
   CRIMEAN_WINDOW_DIRECTIVES,
+  POST_CRIMEAN_LEGACIES,
   computeBaseTurnEconomy,
   computeCampaignAudit,
   computeLeaderStress,
@@ -52,6 +53,7 @@ import {
   computeNizamModifiers,
   computeOrderExecutionBreakdown,
   computeOttomanLogisticsBreakdown,
+  computePostCrimeanAftermath,
   createFreshTurnActionQuota,
   cycleSeasonPhase,
   evaluateCampaignClimax,
@@ -100,6 +102,7 @@ import {
   FELT_SHAME_BADGE,
   HISTORICAL_DILEMMAS_32,
   KUBACHI_25_ORDERS_CATALOG,
+  POST_CRIMEAN_ENDGAME_DILEMMAS,
   applyOrderAwardToNaibate,
   computeNaibPoliticalProfile,
   pickNextHistoricalDilemma,
@@ -2182,4 +2185,151 @@ test('103. Save payload round-trips crimeanDirective cleanly across serialize an
   const migrated = validateAndMigrateSavePayload(json);
   assert.equal(migrated.ok, true);
   assert.equal(migrated.data.crimeanDirective, 'shali_fortress_rear');
+});
+
+test('104. POST_CRIMEAN_LEGACIES (4 branches) & POST_CRIMEAN_ENDGAME_DILEMMAS (6 events) have 100% EN localization and valid 2-3 turn echoes', () => {
+  const legacyList = Object.values(POST_CRIMEAN_LEGACIES);
+  assert.equal(legacyList.length, 4);
+  const legAudit = auditBilingualDataCatalog(legacyList, [
+    ['titleRu', 'titleEn'],
+    ['shortRu', 'shortEn'],
+    ['descRu', 'descEn'],
+    ['prosRu', 'prosEn'],
+    ['consRu', 'consEn'],
+    ['triumphEpilogueRu', 'triumphEpilogueEn'],
+    ['lastStandEpilogueRu', 'lastStandEpilogueEn']
+  ]);
+  assert.equal(legAudit.ok, true, `Post-Crimean legacy EN issues: ${JSON.stringify(legAudit)}`);
+
+  const previewAudit = auditBilingualDataCatalog(CRIMEAN_WINDOW_DIRECTIVES, [
+    ['aftermathPreviewRu', 'aftermathPreviewEn']
+  ]);
+  assert.equal(previewAudit.ok, true, `Aftermath preview EN issues: ${JSON.stringify(previewAudit)}`);
+
+  assert.equal(POST_CRIMEAN_ENDGAME_DILEMMAS.length, 6);
+  const dilAudit = auditBilingualDataCatalog(POST_CRIMEAN_ENDGAME_DILEMMAS, [
+    ['senderRu', 'senderEn'],
+    ['urgencyRu', 'urgencyEn'],
+    ['titleRu', 'titleEn'],
+    ['descRu', 'descEn']
+  ]);
+  assert.equal(dilAudit.ok, true, `Endgame dilemma EN issues: ${JSON.stringify(dilAudit)}`);
+
+  POST_CRIMEAN_ENDGAME_DILEMMAS.forEach((d) => {
+    assert.ok(Array.isArray(d.choices) && d.choices.length >= 2);
+    d.choices.forEach((ch) => {
+      assert.equal(detectCyrillicLeaksInEnglishText(ch.labelEn).leakCount, 0, `Cyrillic leak in ${d.id}/${ch.id} labelEn`);
+      assert.equal(detectCyrillicLeaksInEnglishText(ch.delayPreviewEn).leakCount, 0, `Cyrillic leak in ${d.id}/${ch.id} delayPreviewEn`);
+      assert.ok(ch.delayedEffect && ch.delayedEffect.delayTurns >= 2 && ch.delayedEffect.delayTurns <= 3);
+      assert.equal(detectCyrillicLeaksInEnglishText(ch.delayedEffect.titleEn).leakCount, 0);
+      assert.equal(detectCyrillicLeaksInEnglishText(ch.delayedEffect.textEn).leakCount, 0);
+    });
+  });
+});
+
+test('105. computePostCrimeanAftermath activates on Turn 9+ (1856-1859) with balanced asymmetric branch trade-offs', () => {
+  const pre = computePostCrimeanAftermath({ turn: 8, activeScenarioId: 'camp_1845', crimeanDirective: 'black_sea_corridor', shaliHeld: true });
+  assert.equal(pre.isPostCrimeanEra, false);
+  assert.equal(pre.powderDelta, 0);
+
+  const cor = computePostCrimeanAftermath({ turn: 9, activeScenarioId: 'camp_1845', crimeanDirective: 'black_sea_corridor', shaliHeld: true });
+  assert.equal(cor.isPostCrimeanEra, true);
+  assert.equal(cor.legacyId, 'black_sea_corridor');
+  assert.ok(cor.powderDelta > 0 && cor.strikePressurePctDelta < 0);
+  assert.ok(cor.frictionDelta > 0 && cor.munitionsPctDelta < 0);
+
+  const kakhEarly = computePostCrimeanAftermath({ turn: 10, activeScenarioId: 'camp_1845', crimeanDirective: 'kakheti_tiflis_thrust', shaliHeld: true });
+  const kakhLate = computePostCrimeanAftermath({ turn: 14, activeScenarioId: 'camp_1845', crimeanDirective: 'kakheti_tiflis_thrust', shaliHeld: true });
+  assert.ok(kakhEarly.strikePressurePctDelta < 0 && kakhEarly.silverDelta > 0);
+  assert.equal(kakhLate.silverDelta, 0);
+  assert.ok(kakhEarly.provisionsDelta < 0 && kakhEarly.stressDelta > 0);
+
+  const shaliHeld = computePostCrimeanAftermath({ turn: 10, activeScenarioId: 'camp_1845', crimeanDirective: 'shali_fortress_rear', shaliHeld: true });
+  const shaliSieged = computePostCrimeanAftermath({ turn: 10, activeScenarioId: 'camp_1845', crimeanDirective: 'shali_fortress_rear', shaliHeld: false });
+  assert.ok(shaliHeld.provisionsDelta > shaliSieged.provisionsDelta && shaliSieged.provisionsDelta > 0);
+  assert.ok(shaliHeld.clearingPenaltyMult < 1.0 && shaliHeld.stressDelta < 0);
+  assert.ok(shaliHeld.strikePressurePctDelta > 0 && shaliHeld.powderDelta < 0);
+
+  const missedEarly = computePostCrimeanAftermath({ turn: 9, activeScenarioId: 'camp_1845', crimeanDirective: null, shaliHeld: true });
+  const missedLate = computePostCrimeanAftermath({ turn: 13, activeScenarioId: 'camp_1845', crimeanDirective: null, shaliHeld: true });
+  assert.equal(missedEarly.legacyId, 'historical_missed');
+  assert.equal(missedEarly.stressDelta, 2);
+  assert.equal(missedLate.stressDelta, 0);
+});
+
+test('106. Turn 10 economy, leader stress, and Baryatinsky strike integrate post-Crimean legacies accurately', () => {
+  const heldNaibs = INITIAL_NAIBATES.map((n) => (n.id === 'shali' ? { ...n, underSiege: false } : n));
+  const ecoMissed = computeBaseTurnEconomy({ nextTurnNum: 10, nizamModifiers: computeNizamModifiers([]), naibates: heldNaibs, ottomanSupport: 68, activeScenarioId: 'camp_1845', crimeanDirective: null });
+  const ecoCorridor = computeBaseTurnEconomy({ nextTurnNum: 10, nizamModifiers: computeNizamModifiers([]), naibates: heldNaibs, ottomanSupport: 68, activeScenarioId: 'camp_1845', crimeanDirective: 'black_sea_corridor' });
+  const ecoShali = computeBaseTurnEconomy({ nextTurnNum: 10, nizamModifiers: computeNizamModifiers([]), naibates: heldNaibs, ottomanSupport: 68, activeScenarioId: 'camp_1845', crimeanDirective: 'shali_fortress_rear' });
+  const ecoKakheti = computeBaseTurnEconomy({ nextTurnNum: 10, nizamModifiers: computeNizamModifiers([]), naibates: heldNaibs, ottomanSupport: 68, activeScenarioId: 'camp_1845', crimeanDirective: 'kakheti_tiflis_thrust' });
+
+  assert.ok(ecoCorridor.powderDelta > ecoMissed.powderDelta);
+  assert.ok(ecoShali.provisionsDelta > ecoMissed.provisionsDelta);
+  assert.ok(ecoShali.clearingGrainPenalty < ecoMissed.clearingGrainPenalty);
+  assert.ok(ecoKakheti.provisionsDelta < ecoMissed.provisionsDelta);
+  assert.ok(ecoKakheti.silverDelta > ecoMissed.silverDelta);
+
+  const stressBase = computeLeaderStress({ naibates: heldNaibs, ottomanSupport: 68, provisions: 600 });
+  const stressShali = computeLeaderStress({ naibates: heldNaibs, ottomanSupport: 68, provisions: 600, postCrimeanStressDelta: ecoShali.postCrimeanAftermath.stressDelta, postCrimeanFrictionDelta: ecoShali.postCrimeanAftermath.frictionDelta });
+  const stressCorridor = computeLeaderStress({ naibates: heldNaibs, ottomanSupport: 68, provisions: 600, postCrimeanStressDelta: ecoCorridor.postCrimeanAftermath.stressDelta, postCrimeanFrictionDelta: ecoCorridor.postCrimeanAftermath.frictionDelta });
+  assert.ok(stressShali.totalStress < stressBase.totalStress);
+  assert.ok(stressCorridor.totalStress > stressBase.totalStress);
+
+  const strikeKakheti = computeNextNaibatesState({ naibates: heldNaibs, aiStrikeTargetId: 'vedeno', scaledStrikePressure: 24, nextTurnNum: 10, postCrimeanStrikePctDelta: ecoKakheti.postCrimeanAftermath.strikePressurePctDelta, rng: () => 0.5 });
+  const strikeShali = computeNextNaibatesState({ naibates: heldNaibs, aiStrikeTargetId: 'vedeno', scaledStrikePressure: 24, nextTurnNum: 10, postCrimeanStrikePctDelta: ecoShali.postCrimeanAftermath.strikePressurePctDelta, rng: () => 0.5 });
+  assert.ok(
+    strikeKakheti.nextNaibates.find((n) => n.id === 'vedeno').imperialPressure <
+      strikeShali.nextNaibates.find((n) => n.id === 'vedeno').imperialPressure
+  );
+});
+
+test('107. pickNextHistoricalDilemma serves branching 1856 Treaty of Paris, 1857 Evdokimov Argun, and 1859 Gunib Council packets', () => {
+  const res = { gunpowder: 180, provisions: 900, silver: 500, authority: 80, ottomanSupport: 65 };
+  const pCor = pickNextHistoricalDilemma({ naibates: INITIAL_NAIBATES, resources: res, turn: 9, resolvedIds: [], activeScenarioId: 'camp_1845', crimeanDirective: 'black_sea_corridor' });
+  const pKakh = pickNextHistoricalDilemma({ naibates: INITIAL_NAIBATES, resources: res, turn: 9, resolvedIds: [], activeScenarioId: 'camp_1845', crimeanDirective: 'kakheti_tiflis_thrust' });
+  const pShali = pickNextHistoricalDilemma({ naibates: INITIAL_NAIBATES, resources: res, turn: 9, resolvedIds: [], activeScenarioId: 'camp_1845', crimeanDirective: 'shali_fortress_rear' });
+  const pMiss = pickNextHistoricalDilemma({ naibates: INITIAL_NAIBATES, resources: res, turn: 9, resolvedIds: [], activeScenarioId: 'camp_1845', crimeanDirective: null });
+  assert.equal(pCor.id, 'post_1856_paris_corridor');
+  assert.equal(pKakh.id, 'post_1856_alazani_reckoning');
+  assert.equal(pShali.id, 'post_1856_shali_granaries');
+  assert.equal(pMiss.id, 'post_1856_paris_disillusion');
+
+  const pArgun = pickNextHistoricalDilemma({ naibates: INITIAL_NAIBATES, resources: res, turn: 11, resolvedIds: ['post_1856_shali_granaries'], activeScenarioId: 'camp_1845', crimeanDirective: 'shali_fortress_rear' });
+  assert.equal(pArgun.id, 'post_1857_evdokimov_argun');
+
+  const pGunib = pickNextHistoricalDilemma({ naibates: INITIAL_NAIBATES, resources: res, turn: 16, resolvedIds: ['post_1856_shali_granaries', 'post_1857_evdokimov_argun'], activeScenarioId: 'camp_1845', crimeanDirective: 'shali_fortress_rear' });
+  assert.equal(pGunib.id, 'post_1859_vedeno_gunib_council');
+
+  // After resolving all post-Crimean milestones, falls back cleanly to standard pool without repeating
+  const pFallback = pickNextHistoricalDilemma({ naibates: INITIAL_NAIBATES, resources: res, turn: 17, resolvedIds: ['post_1859_vedeno_gunib_council'], activeScenarioId: 'camp_1845', crimeanDirective: 'shali_fortress_rear' });
+  assert.notEqual(pFallback.id, 'post_1859_vedeno_gunib_council');
+});
+
+test('108. evaluateCampaignClimax tailors 1856-1859 Triumph and Gunib Last Stand summaries to the chosen Crimean directive', () => {
+  const triumphCorridor = evaluateCampaignClimax({
+    nextTurnNum: 12,
+    nextSiegesCount: 1,
+    nextAuthTotal: 90,
+    victoryScore: 86,
+    crimeanDirective: 'black_sea_corridor'
+  });
+  const lastStandShali = evaluateCampaignClimax({
+    nextTurnNum: 18,
+    nextSiegesCount: 8,
+    nextAuthTotal: 45,
+    victoryScore: 30,
+    crimeanDirective: 'shali_fortress_rear'
+  });
+  assert.equal(triumphCorridor.outcome, 'triumph');
+  assert.equal(triumphCorridor.postCrimeanLegacyId, 'black_sea_corridor');
+  assert.ok(triumphCorridor.summaryRu.includes('штуцеры'));
+  assert.ok(triumphCorridor.summaryEn.includes('Crimean Window'));
+  assert.equal(detectCyrillicLeaksInEnglishText(triumphCorridor.summaryEn).leakCount, 0);
+
+  assert.equal(lastStandShali.outcome, 'last_stand');
+  assert.equal(lastStandShali.postCrimeanLegacyId, 'shali_fortress_rear');
+  assert.ok(lastStandShali.summaryRu.includes('Шали'));
+  assert.ok(lastStandShali.summaryEn.includes('Shali'));
+  assert.equal(detectCyrillicLeaksInEnglishText(lastStandShali.summaryEn).leakCount, 0);
 });

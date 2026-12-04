@@ -2618,7 +2618,7 @@ export default function App() {
     });
   }, [resources.ottomanSupport, activeScenarioId, activeEpisodeId, turn, crimeanDirective, naibates]);
 
-  // Математическая модель давления и нагрузки на лидера (Шамиля), включая флаг Зульмата (>=80%), голод и Крымскую директиву
+  // Математическая модель давления и нагрузки на лидера (Шамиля), включая флаг Зульмата (>=80%), голод, Крымскую директиву и наследие 1856–1859 гг.
   const leaderStressData = useMemo(
     () =>
       computeLeaderStress({
@@ -2628,7 +2628,9 @@ export default function App() {
         zulmatClearedCount,
         provisions: resources.provisions,
         crimeanStressDelta: ottomanLogistics.directiveStressDelta,
-        crimeanFrictionDelta: ottomanLogistics.directiveFrictionDelta
+        crimeanFrictionDelta: ottomanLogistics.directiveFrictionDelta,
+        postCrimeanStressDelta: ottomanLogistics.postCrimeanAftermath?.stressDelta || 0,
+        postCrimeanFrictionDelta: ottomanLogistics.postCrimeanAftermath?.frictionDelta || 0
       }),
     [
       naibates,
@@ -2637,7 +2639,9 @@ export default function App() {
       zulmatClearedCount,
       resources.provisions,
       ottomanLogistics.directiveStressDelta,
-      ottomanLogistics.directiveFrictionDelta
+      ottomanLogistics.directiveFrictionDelta,
+      ottomanLogistics.postCrimeanAftermath?.stressDelta,
+      ottomanLogistics.postCrimeanAftermath?.frictionDelta
     ]
   );
 
@@ -6753,7 +6757,7 @@ export default function App() {
     );
   };
 
-  // СПРИНТ 7 (Фаза 3): Подбор одной из 32 исторических дилемм с отложенными последствиями (2–4 хода)
+  // СПРИНТ 7 (Фаза 3): Подбор исторической дилеммы (32 базовых + 6 финальных 1856–1859 гг.) с отложенным эхом
   const pickReactiveDivanPacket = (
     naibsSnapshot = naibates,
     resSnapshot = resources,
@@ -6767,7 +6771,8 @@ export default function App() {
       resolvedIds: resolvedList,
       activeScenarioId,
       naibRivalries,
-      isWinter: (turnNum - 1) % 4 === 2
+      isWinter: (turnNum - 1) % 4 === 2,
+      crimeanDirective
     });
 
   const handleSummonDivanPacket = () => {
@@ -8014,6 +8019,31 @@ export default function App() {
       });
     }
 
+    // Объявление Парижского мира (30 марта 1856 г.), назначения кн. Барятинского и активации наследия 1856–1859 гг.
+    if (activeScenarioId === 'camp_1845' && nextTurnNum === 9 && baseEco.postCrimeanAftermath?.legacy) {
+      const leg = baseEco.postCrimeanAftermath.legacy;
+      newLogs.push({
+        id: `log-paris-aftermath-${nextTurnNum}`,
+        turn: nextTurnNum,
+        category: 'diplomacy',
+        sender: 'Парижский трактат и Штаб наместника (1856)',
+        senderEn: 'Treaty of Paris & Viceroy HQ (1856)',
+        title: `${leg.icon} Парижский мир 1856 г.: ${leg.titleRu}`,
+        titleEn: `${leg.icon} 1856 Treaty of Paris: ${leg.titleEn}`,
+        text: `${leg.descRu} Активно в 1856–1859 гг.: ▲ ${leg.prosRu} | ▼ ${leg.consRu}.`,
+        textEn: `${leg.descEn} Active 1856–1859: ▲ ${leg.prosEn} | ▼ ${leg.consEn}.`
+      });
+      if (!spectatorMode.active && !pitchTour.active) {
+        showNotice(
+          t(
+            `${leg.icon} 1856 г. — Парижский мир и Барятинский: ${leg.shortRu}`,
+            `${leg.icon} 1856 — Treaty of Paris & Baryatinsky: ${leg.shortEn}`
+          ),
+          'info'
+        );
+      }
+    }
+
     // Автоматическое продвижение сквозной цепочки Эпизодов III → IV → V в большой кампании 1845 года
     if (activeScenarioId === 'camp_1845') {
       if (
@@ -8117,7 +8147,8 @@ export default function App() {
       availableCentralPowder: resources.gunpowder + powderDelta,
       nextTurnNum,
       isFamine: isFamineThisTurn,
-      secondFrontReliefPct: baseEco.ottomanLogistics?.secondFrontReliefPct || 0
+      secondFrontReliefPct: baseEco.ottomanLogistics?.secondFrontReliefPct || 0,
+      postCrimeanStrikePctDelta: baseEco.postCrimeanAftermath?.strikePressurePctDelta || 0
     });
     const computedNextNaibates = naibatesStep.nextNaibates;
     const emergencyPowderSupport = naibatesStep.emergencyPowderSupport;
@@ -8189,7 +8220,8 @@ export default function App() {
       nextAuthTotal,
       victoryScore: campaignAudit.victoryScore,
       climaxDismissed,
-      suppressed: spectatorMode.active || pitchTour.active
+      suppressed: spectatorMode.active || pitchTour.active,
+      crimeanDirective
     });
     if (climaxResult) {
       setCampaignClimaxState(climaxResult);
@@ -13438,6 +13470,17 @@ struct FImamatCampaignSnapshot
                 {campaignClimaxState.outcome === 'triumph' ? '🏆 ' : '🏔️ '}
                 {t(campaignClimaxState.titleRu, campaignClimaxState.titleEn)}
               </h2>
+              {campaignClimaxState.postCrimeanLegacyTitleRu && (
+                <div className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-500/40 text-[11px] font-mono text-amber-200">
+                  <span>⚓ {t('Наследие 1853–1856:', '1853–1856 Legacy:')}</span>
+                  <span className="font-bold text-amber-100">
+                    {t(
+                      campaignClimaxState.postCrimeanLegacyTitleRu,
+                      campaignClimaxState.postCrimeanLegacyTitleEn
+                    )}
+                  </span>
+                </div>
+              )}
               <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
                 {t(campaignClimaxState.summaryRu, campaignClimaxState.summaryEn)}
               </p>

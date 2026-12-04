@@ -2664,6 +2664,375 @@ export const HISTORICAL_DILEMMAS_32 = [
   }
 ];
 
+// ============================================================================
+// ФИНАЛЬНАЯ ЦЕПОЧКА 1856–1859 гг.: ПОСЛЕСЛОВИЕ КРЫМСКОГО ОКНА И БАРЯТИНСКИЙ
+// (6 разветвляющихся исторических дилемм с 2–3-ходовым отложенным эхом)
+// ============================================================================
+export const POST_CRIMEAN_ENDGAME_DILEMMAS = [
+  {
+    id: 'post_1856_paris_corridor',
+    crimeanBranch: 'black_sea_corridor',
+    scenarios: ['camp_1845', 'camp_1857', 'all'],
+    triggerType: 'post_crimean_1856',
+    senderRu: 'Наиб Мухаммад-Амин и старейшины Ведено',
+    senderEn: 'Naib Muhammad-Amin & Vedeno Elders',
+    portraitHint: 'Мухаммад-Амин',
+    urgencyRu: 'ПАРИЖСКИЙ МИР • АПРЕЛЬ 1856',
+    urgencyEn: 'TREATY OF PARIS • APRIL 1856',
+    titleRu: 'Чёрное море вновь замкнуто, но английские штуцеры в Ведено',
+    titleEn: 'Black Sea Sealed Again, Yet English Rifles Hold Vedeno',
+    descRu:
+      'Подписан Парижский трактат: британский флот уходит, царские крейсеры вновь блокируют берег. У нас на складах трабзонские штуцеры и свинец, но старейшины горных обществ упрекают Диван за ставку на Стамбул.',
+    descEn:
+      'The Treaty of Paris has been signed: allied fleets withdraw and Imperial cruisers reseal the coast. Trabzon rifles and lead fill Vedeno’s stores, yet conservative elders reproach the Divan for leaning on Istanbul.',
+    choices: [
+      {
+        id: 'c1_arm_nizam_riflemen',
+        labelRu: 'Обучить отборных штуцерников-низами в Ведено (-14 пороха, -50₽, Натиск всех -6%, Гарн. Ведено +180)',
+        labelEn: 'Train elite Nizam riflemen in Vedeno (-14 powder, -50 rub., All Pressure -6%, Vedeno +180)',
+        powderDelta: -14,
+        silverDelta: -50,
+        allPressureDelta: -6,
+        targetNaibId: 'vedeno',
+        garrisonDelta: 180,
+        delayPreviewRu: '⏳ Через 2 хода: штуцерные засады сорвут просеку Евдокимова (Натиск всех -7%, Авторитет +4%, Пров. -75)',
+        delayPreviewEn: '⏳ In 2 turns: rifle ambushes stall Evdokimov’s clearings (All Pressure -7%, Auth +4%, Prov -75)',
+        delayedEffect: {
+          delayTurns: 2,
+          titleRu: 'Штуцерные засады в Аргунском ущелье сбили темп Барятинского!',
+          titleEn: 'Rifle Ambushes in Argun Gorge Blunt Baryatinsky’s Tempo!',
+          textRu: 'Меткий огонь из дальнобойных штуцеров приравнял горских стрелков к 6-линейным батальонам, хотя содержание рот истощило запасы хлеба.',
+          textEn: 'Long-range rifled fire matched the new 6-line battalions, though regular rifle pay strained grain stores.',
+          allPressureDelta: -7,
+          authorityDelta: 4,
+          provisionsDelta: -75
+        }
+      },
+      {
+        id: 'c2_appease_elders_silver',
+        labelRu: 'Распродать часть контрабандных тюков и умиротворить старейшин (+130₽, Иман всех +5, Авторитет +3%)',
+        labelEn: 'Liquidate surplus smuggled bales to appease elders (+130 rub., All Iman +5, Auth +3%)',
+        silverDelta: 130,
+        allImanDelta: 5,
+        authorityDelta: 3,
+        targetNaibId: 'vedeno',
+        prideDelta: -8,
+        delayPreviewRu: '⏳ Через 2 хода: раскол старейшин снят, но арсенал истощён (Авторитет +3%, Порох -16)',
+        delayPreviewEn: '⏳ In 2 turns: elder rift healed, yet powder reserves thin (Auth +3%, Powder -16)',
+        delayedEffect: {
+          delayTurns: 2,
+          titleRu: 'Согласие наибов восстановлено ценой порохового запаса',
+          titleEn: 'Naib Unity Restored at the Expense of Powder Reserves',
+          textRu: 'Старейшины прекратили ропот о Стамбуле и подтвердили присягу Ведено, но для долгой осады не хватает свинца и пороха.',
+          textEn: 'Elders ended their murmurs against Istanbul and renewed fealty to Vedeno, though powder stores grew thin for prolonged sieges.',
+          authorityDelta: 3,
+          powderDelta: -16
+        }
+      }
+    ]
+  },
+  {
+    id: 'post_1856_alazani_reckoning',
+    crimeanBranch: 'kakheti_tiflis_thrust',
+    scenarios: ['camp_1845', 'camp_1857', 'all'],
+    triggerType: 'post_crimean_1856',
+    senderRu: 'Начальник штаба кн. Барятинского (парламентёр)',
+    senderEn: 'Prince Baryatinsky’s Chief of Staff (Parley)',
+    portraitHint: 'Джамалуддин',
+    urgencyRu: 'АПРЕЛЬ 1856 • ЭХО КАХЕТИИ',
+    urgencyEn: 'APRIL 1856 • KAKHETI ECHO',
+    titleRu: 'Реванш Барятинского за поход на Кахетию и Тифлис',
+    titleEn: 'Baryatinsky’s Reckoning for the Kakheti–Tiflis Thrust',
+    descRu:
+      'Ваш поход за Главный хребет в 1855 г. потряс Тифлис: новый наместник кн. А. И. Барятинский держит крупные заслоны на юге, но готовит карательное сжатие с обеих сторон хребта.',
+    descEn:
+      'Your 1855 thrust across the Main Ridge shook Tiflis: the new Viceroy Prince A. I. Baryatinsky retains large southern screens yet prepares a punitive pincer from both sides of the mountains.',
+    choices: [
+      {
+        id: 'c1_jamaluddin_parley_leverage',
+        labelRu: 'Использовать страх Тифлиса для переговоров через Джемалуддина (-65₽, Натиск всех -7%, Авторитет +5%)',
+        labelEn: 'Leverage Tiflis’s alarm for parley via Jamaluddin (-65 rub., All Pressure -7%, Auth +5%)',
+        silverDelta: -65,
+        allPressureDelta: -7,
+        authorityDelta: 5,
+        ottomanDelta: -5,
+        delayPreviewRu: '⏳ Через 3 хода: дипломатия задержит дивизии из Крыма, но гордые наибы недовольны (Натиск -5%, Гордыня Хунзаха +7)',
+        delayPreviewEn: '⏳ In 3 turns: parley delays Crimean divisions, yet proud Naibs bristle (All Pressure -5%, Khunzakh Pride +7)',
+        delayedEffect: {
+          delayTurns: 3,
+          titleRu: 'Переговоры выиграли драгоценный сезон, но вызвали ропот непримиримых',
+          titleEn: 'Parley Bought a Precious Season, Yet Stirred Hardliner Discontent',
+          textRu: 'Пока Тифлис взвешивал условия перемирия, переброска полков замедлилась — однако часть аварских наибов сочла переговоры слабостью.',
+          textEn: 'While Tiflis weighed truce terms, regimental redeployment slowed — though Avar hardliners whispered against parley.',
+          allPressureDelta: -5,
+          targetNaibId: 'khunzakh',
+          prideDelta: 7
+        }
+      },
+      {
+        id: 'c2_fortify_southern_shield_irib',
+        labelRu: 'Укрепить Южный щит в Ирибе, сняв сотни с Чечни (Натиск Ириба -14%, Гарн. Ириба +160, Натиск Шали +7%)',
+        labelEn: 'Fortify the Southern Shield at Irib, shifting Chechen riders (Irib Pressure -14%, +160, Shali +7%)',
+        targetNaibId: 'irib',
+        pressureDelta: -14,
+        garrisonDelta: 160,
+        provisionsDelta: -45,
+        delayPreviewRu: '⏳ Через 2 хода: южные перевалы неприступны, но Евдокимов давит на Шали (Иман Ириба +6, Натиск Шали +6%)',
+        delayPreviewEn: '⏳ In 2 turns: southern passes hold firm, yet Evdokimov presses Shali (Irib Iman +6, Shali Pressure +6%)',
+        delayedEffect: {
+          delayTurns: 2,
+          titleRu: 'Южные перевалы Аварии выдержали удар, но просеки подошли к Шали',
+          titleEn: 'Southern Avaria Passes Held, Yet Clearings Neared Shali',
+          textRu: 'Заслоны в Ирибе отбили колонну с юга, но ослабленный чеченский участок ощутил нажим генерала Евдокимова.',
+          textEn: 'Irib’s garrisons turned back the southern column, while the thinned Chechen front felt Evdokimov’s push.',
+          targetNaibId: 'shali',
+          pressureDelta: 6,
+          allImanDelta: 3
+        }
+      }
+    ]
+  },
+  {
+    id: 'post_1856_shali_granaries',
+    crimeanBranch: 'shali_fortress_rear',
+    scenarios: ['camp_1845', 'camp_1857', 'all'],
+    triggerType: 'post_crimean_1856',
+    senderRu: 'Мудиры Чечни на съезде в Ведено',
+    senderEn: 'Chechen Mudirs at the Vedeno Congress',
+    portraitHint: 'Талгик',
+    urgencyRu: 'АВГУСТ 1856 • СЪЕЗД МУДИРОВ',
+    urgencyEn: 'AUGUST 1856 • MUDIR CONGRESS',
+    titleRu: 'Сытый тыл и подземные ямы Шали против 200-тысячной армии',
+    titleEn: 'Full Subterranean Granaries of Shali vs. 200,000 Bayonets',
+    descRu:
+      'Подземные зернохранилища Шали полны, и наибы едины. Но кн. Барятинский без помех на юге перебросил на Чечню всю Кавказскую армию. Как распорядиться накопленным хлебным резервом?',
+    descEn:
+      'Shali’s subterranean grain caches are full and the Naibs stand united. Unhindered in the south, Prince Baryatinsky is shifting the entire Caucasus Army against Chechnya. How shall we commit our grain reserve?',
+    choices: [
+      {
+        id: 'c1_distribute_grain_families',
+        labelRu: 'Раздать зерно горским семьям и мухаджирам (-90 пров., Авторитет +6%, Иман всех +6)',
+        labelEn: 'Distribute grain to highland families & muhajirs (-90 prov., Auth +6%, All Iman +6)',
+        provisionsDelta: -90,
+        authorityDelta: 6,
+        allImanDelta: 6,
+        delayPreviewRu: '⏳ Через 2 хода: ни один аул не дрогнет в первую зиму Барятинского (Гарн. Ведено +170, Натиск всех -4%)',
+        delayPreviewEn: '⏳ In 2 turns: not a single aul wavers in Baryatinsky’s first winter (Vedeno +170, All Pressure -4%)',
+        delayedEffect: {
+          delayTurns: 2,
+          titleRu: 'Сплочённость аулов сорвала расчёт Барятинского на голодную сдачу',
+          titleEn: 'Aul Solidarity Defeated Baryatinsky’s Hunger Blockade',
+          textRu: 'Обеспеченные хлебом общества выставили свежие сотни добровольцев на защиту Ведено и Шалинского леса.',
+          textEn: 'Well-provisioned communities sent fresh volunteer squadrons to defend Vedeno and the Shali forests.',
+          targetNaibId: 'vedeno',
+          garrisonDelta: 170,
+          allPressureDelta: -4
+        }
+      },
+      {
+        id: 'c2_barter_grain_saltpeter',
+        labelRu: 'Обменять зерно на селитру и свинец у кубачинцев (-130 пров., +28 пороха, +55₽)',
+        labelEn: 'Barter grain for saltpeter & lead with Kubachi smiths (-130 prov., +28 powder, +55 rub.)',
+        provisionsDelta: -130,
+        powderDelta: 28,
+        silverDelta: 55,
+        delayPreviewRu: '⏳ Через 2 хода: арсеналы Ведено и Гуниба пополнены (+16 пороха, Натиск Шали +5%)',
+        delayPreviewEn: '⏳ In 2 turns: Vedeno & Gunib arsenals stocked (+16 powder, Shali Pressure +5%)',
+        delayedEffect: {
+          delayTurns: 2,
+          titleRu: 'Пороховые погреба Гуниба и Ведено заполнены до сводов',
+          titleEn: 'Powder Vaults of Gunib & Vedeno Filled to the Arches',
+          textRu: 'Выменянная селитра обеспечила мельницы на целый сезон, хотя вывоз зерна ослабил передовые заставы Шали.',
+          textEn: 'Bartered saltpeter supplied the powder mills for a full season, though grain convoys thinned Shali’s outposts.',
+          powderDelta: 16,
+          targetNaibId: 'shali',
+          pressureDelta: 5
+        }
+      }
+    ]
+  },
+  {
+    id: 'post_1856_paris_disillusion',
+    crimeanBranch: 'historical_missed',
+    scenarios: ['camp_1845', 'camp_1857', 'all'],
+    triggerType: 'post_crimean_1856',
+    senderRu: 'Тайный агент Диван-ханы в Стамбуле',
+    senderEn: 'Divan-Khana Secret Agent in Istanbul',
+    portraitHint: 'Юнус',
+    urgencyRu: 'ПАРИЖСКИЙ МИР • 30 МАРТА 1856',
+    urgencyEn: 'TREATY OF PARIS • MARCH 30, 1856',
+    titleRu: 'Парижский трактат обошёл Кавказ молчанием',
+    titleEn: 'Treaty of Paris Passes Over the Caucasus in Silence',
+    descRu:
+      'Крымская война завершена без упоминания горцев в мирном договоре. Свободные дивизии Империи уже идут на Кавказ под началом кн. А. И. Барятинского. Как перестроить государство перед бурей?',
+    descEn:
+      'The Crimean War has ended without a single clause for the Caucasus. Freed Imperial divisions are marching south under Prince A. I. Baryatinsky. How shall we brace the Imamate for the storm?',
+    choices: [
+      {
+        id: 'c1_self_reliant_nizam_mills',
+        labelRu: 'Опереться на собственные пороховые мельницы и суровый Низам (-45₽, +14 пороха, Авторитет +5%, Порта -12%)',
+        labelEn: 'Rely on domestic powder mills & strict Nizam (-45 rub., +14 powder, Auth +5%, Porte -12%)',
+        silverDelta: -45,
+        powderDelta: 14,
+        authorityDelta: 5,
+        ottomanDelta: -12,
+        delayPreviewRu: '⏳ Через 2 хода: Ведено и Гуниб перейдут на осадное самообеспечение (+15 пороха, Иман всех +4)',
+        delayPreviewEn: '⏳ In 2 turns: Vedeno & Gunib shift to siege self-reliance (+15 powder, All Iman +4)',
+        delayedEffect: {
+          delayTurns: 2,
+          titleRu: 'Имамат перешёл на собственную осадную экономику',
+          titleEn: 'Imamate Shifts to Self-Reliant Siege Economy',
+          textRu: 'Отрезвлённые молчанием великих держав, мастера Гуниба и Ведено удвоили выварку селитры.',
+          textEn: 'Sobered by Great Power silence, the smiths of Gunib and Vedeno doubled saltpeter refining.',
+          powderDelta: 15,
+          allImanDelta: 4
+        }
+      },
+      {
+        id: 'c2_envoy_western_consuls',
+        labelRu: 'Отправить экстренное посольство к консулам в Трабзоне (-75₽, Порта +10%, Авторитет -2%)',
+        labelEn: 'Dispatch emergency envoy to consuls in Trabzon (-75 rub., Porte +10%, Auth -2%)',
+        silverDelta: -75,
+        ottomanDelta: 10,
+        authorityDelta: -2,
+        delayPreviewRu: '⏳ Через 3 хода: дипломаты ограничатся нотами, но купцы провезут свинец (+18 пороха, Пров. -45)',
+        delayPreviewEn: '⏳ In 3 turns: envoys offer only notes, yet smugglers bring lead (+18 powder, Prov -45)',
+        delayedEffect: {
+          delayTurns: 3,
+          titleRu: 'Консулы ответили вежливым молчанием, но купцы прорвали кордон',
+          titleEn: 'Consuls Answered with Polite Silence, Yet Smugglers Breached the Cordon',
+          textRu: 'Западные дворы не вступились за горы, но оплаченные в Трабзоне проводники доставили ящики капсюлей и свинца.',
+          textEn: 'Western courts stayed aloof, yet paid guides from Trabzon smuggled crates of caps and lead across the passes.',
+          powderDelta: 18,
+          provisionsDelta: -45
+        }
+      }
+    ]
+  },
+  {
+    id: 'post_1857_evdokimov_argun',
+    scenarios: ['camp_1845', 'camp_1857', 'all'],
+    triggerType: 'baryatinsky_1857',
+    senderRu: 'Наиб Большой Чечни Талгик и Байсунгур',
+    senderEn: 'Naibs Talgik & Baysangur of Greater Chechnya',
+    portraitHint: 'Байсунгур',
+    urgencyRu: 'ЗИМА 1857 • ПРОРЫВ ЕВДОКИМОВА',
+    urgencyEn: 'WINTER 1857 • EVDOKIMOV’S PUSH',
+    titleRu: 'Зимние просеки Евдокимова и ворота Аргунского ущелья',
+    titleEn: 'Evdokimov’s Winter Clearings & Argun Gorge Gates',
+    descRu:
+      'Генерал Н. И. Евдокимов рубит широкие просеки прямо в январский мороз, когда голые буковые леса не скрывают стрелков, и выводит батареи к входу в Аргунское ущелье.',
+    descEn:
+      'General N. I. Evdokimov is cutting broad clearings in January frost while leafless beech forests expose our marksmen, hauling batteries to the mouth of the Argun Gorge.',
+    choices: [
+      {
+        id: 'c1_fortify_argun_defiles',
+        labelRu: 'Отвести аулы в горы и заминировать теснину Шаро-Аргун (-16 пороха, Натиск Ведено -14%, Пров. -65)',
+        labelEn: 'Evacuate auls upland & mine Sharo-Argun defile (-16 powder, Vedeno Pressure -14%, Prov -65)',
+        powderDelta: -16,
+        provisionsDelta: -65,
+        targetNaibId: 'vedeno',
+        pressureDelta: -14,
+        delayPreviewRu: '⏳ Через 2 хода: засеки и мины задержат колонну на целый год (Натиск Беноя -10%, Авторитет +4%)',
+        delayPreviewEn: '⏳ In 2 turns: abatis & mines stall the column for a year (Benoy Pressure -10%, Auth +4%)',
+        delayedEffect: {
+          delayTurns: 2,
+          titleRu: 'Каменные завалы Шаро-Аргуна остановили зимний марш Евдокимова!',
+          titleEn: 'Sharo-Argun Stone Barricades Halted Evdokimov’s Winter March!',
+          textRu: 'Потеряв сапёров под завалами, колонна увязла в теснине и отложила обход Ведено.',
+          textEn: 'Losing sappers beneath rockslides, the column stalled in the defile and postponed its flank around Vedeno.',
+          targetNaibId: 'benoy',
+          pressureDelta: -10,
+          authorityDelta: 4
+        }
+      },
+      {
+        id: 'c2_counterraid_winter_baggage',
+        labelRu: 'Бросить сотни Байсунгура в контррейд на сухарные обозы (-55₽, +110 пров., Натиск Шали -10%)',
+        labelEn: 'Launch Baysangur’s counter-raid on winter biscuit convoys (-55 rub., +110 prov., Shali Pressure -10%)',
+        silverDelta: -55,
+        provisionsDelta: 110,
+        targetNaibId: 'shali',
+        pressureDelta: -10,
+        delayPreviewRu: '⏳ Через 2 хода: захваченные обозы накормят армию, но ответный удар ударит по Ведено (+12 пороха, Натиск Ведено +6%)',
+        delayPreviewEn: '⏳ In 2 turns: captured convoys feed the army, yet reprisals hit Vedeno (+12 powder, Vedeno Pressure +6%)',
+        delayedEffect: {
+          delayTurns: 2,
+          titleRu: 'Ночной разгром обозов под Грозной, но Барятинский сжал кольцо у Ведено',
+          titleEn: 'Night Raid Smashed Convoys Near Groznaya, Yet Baryatinsky Tightened Around Vedeno',
+          textRu: 'Всадники отбили трофейные ящики патронов и сухарей, но наместник ускорил подход осадных мортир к столице.',
+          textEn: 'Riders seized ammunition crates and biscuit wagons, yet the Viceroy accelerated siege mortars toward the capital.',
+          powderDelta: 12,
+          targetNaibId: 'vedeno',
+          pressureDelta: 6
+        }
+      }
+    ]
+  },
+  {
+    id: 'post_1859_vedeno_gunib_council',
+    scenarios: ['camp_1845', 'camp_1857', 'camp_1859', 'all'],
+    triggerType: 'gunib_1859',
+    senderRu: 'Гази-Мухаммад и Совет Диван-ханы',
+    senderEn: 'Ghazi-Muhammad & the Divan-Khana Council',
+    portraitHint: 'Гази-Мухаммад',
+    urgencyRu: '1859 ГОД • ВЕДЕНО И ВЕРХНИЙ ГУНИБ',
+    urgencyEn: '1859 • VEDENO & UPPER GUNIB',
+    titleRu: 'Военный совет в Ведено: битва у стен или отход на скалу Гуниб',
+    titleEn: 'War Council of Vedeno: Stand at the Ramparts or Retreat to Gunib',
+    descRu:
+      'Тройные земляные валы столицы Ведено под перекрёстным огнём нарезных батарей. В горах Аварии ждёт природная крепость Верхний Гуниб — неприступное плато над рекой Кара-Койсу.',
+    descEn:
+      'Vedeno’s triple earthen ramparts endure converging rifled battery fire. Deep in Avaria awaits Upper Gunib — a sheer natural plateau fortress above the Kara-Koisu gorge.',
+    choices: [
+      {
+        id: 'c1_defend_vedeno_ramparts',
+        labelRu: 'Держать тройные валы Ведено до последнего залпа (-18 пороха, Натиск Ведено -16%, Авторитет +6%)',
+        labelEn: 'Hold Vedeno’s triple ramparts to the last volley (-18 powder, Vedeno Pressure -16%, Auth +6%)',
+        powderDelta: -18,
+        authorityDelta: 6,
+        targetNaibId: 'vedeno',
+        pressureDelta: -16,
+        delayPreviewRu: '⏳ Через 2 хода: героическая оборона вдохновит весь Дагестан (Иман всех +7, Гарн. Гуниба +120, Пров. -80)',
+        delayPreviewEn: '⏳ In 2 turns: heroic stand inspires all Dagestan (All Iman +7, Gunib +120, Prov -80)',
+        delayedEffect: {
+          delayTurns: 2,
+          titleRu: 'Оборона Ведено сорвала блицкриг кн. Барятинского!',
+          titleEn: 'Defense of Vedeno Broke Prince Baryatinsky’s Rapid Campaign!',
+          textRu: 'Упорство защитников столицы подняло дух горных обществ Дагестана и дало время укрепить скалу Гуниб.',
+          textEn: 'The defenders’ tenacity rallied Dagestan’s highland communities and bought precious time to fortify Gunib.',
+          allImanDelta: 7,
+          targetNaibId: 'gunib',
+          garrisonDelta: 120,
+          provisionsDelta: -80
+        }
+      },
+      {
+        id: 'c2_orderly_retreat_gunib_citadel',
+        labelRu: 'Организованно перенести казну, орудия и архивы на плато Верхний Гуниб (+140 пров., Натиск Гуниба -18%, Гарн. Гуниба +220)',
+        labelEn: 'Execute orderly transfer of treasury, guns & archives to Upper Gunib (+140 prov., Gunib Pressure -18%, +220)',
+        provisionsDelta: 140,
+        targetNaibId: 'gunib',
+        pressureDelta: -18,
+        garrisonDelta: 220,
+        authorityDelta: 3,
+        delayPreviewRu: '⏳ Через 2 хода: цитадель Гуниба превратится в неприступный орлиный замок (+16 пороха, Натиск Ведено +8%)',
+        delayPreviewEn: '⏳ In 2 turns: Gunib citadel becomes an impregnable eyrie (+16 powder, Vedeno Pressure +8%)',
+        delayedEffect: {
+          delayTurns: 2,
+          titleRu: 'Цитадель Верхний Гуниб встретила осадный корпус во всеоружии',
+          titleEn: 'Upper Gunib Citadel Met the Siege Corps Fully Fortified',
+          textRu: 'Вывезенные орудия, свинец и архивы Диван-ханы уцелели на вершине скалы, хоть покинутая долина Ведено осталась под огнём.',
+          textEn: 'Evacuated cannon, lead, and Divan-Khana archives survived atop the plateau, though the vacated Vedeno valley took heavy fire.',
+          powderDelta: 16,
+          targetNaibId: 'vedeno',
+          pressureDelta: 8
+        }
+      }
+    ]
+  }
+];
+
 export function pickNextHistoricalDilemma({
   naibates = [],
   resources = {},
@@ -2671,8 +3040,38 @@ export function pickNextHistoricalDilemma({
   resolvedIds = [],
   activeScenarioId = 'camp_1845',
   naibRivalries = [],
-  isWinter = false
+  isWinter = false,
+  crimeanDirective = null
 }) {
+  const tNum = Number(turn) || 1;
+  const isPostCrimeanCampaign =
+    activeScenarioId === 'camp_1845' ||
+    activeScenarioId === 'camp_1857' ||
+    activeScenarioId === 'camp_1859';
+
+  // 0. Приоритетная историческая цепочка 1856–1859 гг. (Послесловие Крымского окна и кампания кн. Барятинского)
+  if (isPostCrimeanCampaign) {
+    if ((activeScenarioId === 'camp_1845' && tNum >= 9 && tNum <= 10) || (activeScenarioId === 'camp_1857' && tNum === 1)) {
+      const targetBranch = crimeanDirective || 'historical_missed';
+      const parisPacket = POST_CRIMEAN_ENDGAME_DILEMMAS.find(
+        (d) => d.crimeanBranch === targetBranch && !resolvedIds.includes(d.id)
+      );
+      if (parisPacket) return parisPacket;
+    }
+    if ((activeScenarioId === 'camp_1845' && tNum >= 11 && tNum <= 14) || (activeScenarioId === 'camp_1857' && tNum >= 2 && tNum <= 4)) {
+      const argunPacket = POST_CRIMEAN_ENDGAME_DILEMMAS.find(
+        (d) => d.id === 'post_1857_evdokimov_argun' && !resolvedIds.includes(d.id)
+      );
+      if (argunPacket) return argunPacket;
+    }
+    if ((activeScenarioId === 'camp_1845' && tNum >= 16) || activeScenarioId === 'camp_1859' || (activeScenarioId === 'camp_1857' && tNum >= 6)) {
+      const gunibPacket = POST_CRIMEAN_ENDGAME_DILEMMAS.find(
+        (d) => d.id === 'post_1859_vedeno_gunib_council' && !resolvedIds.includes(d.id)
+      );
+      if (gunibPacket) return gunibPacket;
+    }
+  }
+
   const unresolved = HISTORICAL_DILEMMAS_32.filter((d) => !resolvedIds.includes(d.id));
   const pool = unresolved.length > 0 ? unresolved : HISTORICAL_DILEMMAS_32;
 

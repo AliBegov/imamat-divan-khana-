@@ -57,8 +57,8 @@
         "avgZulmatTurnsPerCampaign": 14.85,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 6.8,
-          "powder": 0.8,
+          "silver": 7.4,
+          "powder": 1.0,
           "grain": 0.0
         },
         "envoyInterceptionRatePercent": 12.2,
@@ -68,9 +68,9 @@
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 286.3,
-          "10": 289.4,
-          "15": 220.0,
-          "20": 112.7
+          "10": 294.4,
+          "15": 225.0,
+          "20": 117.7
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
@@ -98,8 +98,8 @@
         "avgZulmatTurnsPerCampaign": 14.78,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 6.8,
-          "powder": 0.8,
+          "silver": 7.4,
+          "powder": 1.0,
           "grain": 0.0
         },
         "envoyInterceptionRatePercent": 18.3,
@@ -109,9 +109,9 @@
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 288.6,
-          "10": 292.0,
-          "15": 219.7,
-          "20": 110.0
+          "10": 297.0,
+          "15": 224.7,
+          "20": 114.9
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
@@ -139,20 +139,20 @@
         "avgZulmatTurnsPerCampaign": 15.91,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 6.8,
-          "powder": 0.8,
+          "silver": 7.4,
+          "powder": 1.0,
           "grain": 0.0
         },
         "envoyInterceptionRatePercent": 13.7,
-        "naibObedienceRatePercent": 64.1,
+        "naibObedienceRatePercent": 64.0,
         "avgFinalBesiegedNaibatesOf10": 9.82,
         "avgFinalStressPercent": 98.0,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 291.5,
-          "10": 283.3,
-          "15": 211.8,
-          "20": 103.3
+          "10": 288.3,
+          "15": 216.8,
+          "20": 108.2
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
@@ -180,20 +180,20 @@
         "avgZulmatTurnsPerCampaign": 15.94,
         "avgFamineTurnsPerCampaign": 4.8,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 6.8,
-          "powder": 0.8,
+          "silver": 7.4,
+          "powder": 1.0,
           "grain": 0.0
         },
         "envoyInterceptionRatePercent": 16.6,
         "naibObedienceRatePercent": 59.2,
-        "avgFinalBesiegedNaibatesOf10": 9.76,
+        "avgFinalBesiegedNaibatesOf10": 9.77,
         "avgFinalStressPercent": 98.0,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 290.4,
-          "10": 285.9,
-          "15": 213.8,
-          "20": 102.9
+          "10": 290.9,
+          "15": 218.8,
+          "20": 107.9
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
@@ -223,32 +223,32 @@
         "avgZulmatTurnsPerCampaign": 15.37,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 61.3,
-          "powder": 7.4,
-          "grain": 4.8
+          "silver": 64.7,
+          "powder": 8.6,
+          "grain": 6.1
         },
         "envoyInterceptionRatePercent": 32.9,
-        "naibObedienceRatePercent": 53.6,
+        "naibObedienceRatePercent": 53.7,
         "avgFinalBesiegedNaibatesOf10": 10.0,
         "avgFinalStressPercent": 98.0,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 299.8,
-          "10": 349.0,
-          "15": 327.7,
-          "20": 263.3
+          "10": 374.1,
+          "15": 353.0,
+          "20": 288.6
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 31.8,
-          "10": 20.5,
-          "15": 11.6,
+          "10": 20.6,
+          "15": 11.7,
           "20": 6.7
         },
         "leaderStressCurvePercent": {
           "1": 29.0,
           "5": 77.6,
-          "10": 97.7,
+          "10": 97.8,
           "15": 98.0,
           "20": 98.0
         }
@@ -261,35 +261,35 @@
         "turnsPerCampaign": 20,
         "survivalRatePercent": 0.0,
         "zulmatCrisisProbabilityPercent": 100.0,
-        "avgZulmatTurnsPerCampaign": 14.54,
+        "avgZulmatTurnsPerCampaign": 14.53,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 61.3,
-          "powder": 7.4,
-          "grain": 4.8
+          "silver": 64.7,
+          "powder": 8.6,
+          "grain": 6.1
         },
         "envoyInterceptionRatePercent": 41.5,
         "naibObedienceRatePercent": 53.6,
-        "avgFinalBesiegedNaibatesOf10": 9.97,
+        "avgFinalBesiegedNaibatesOf10": 9.98,
         "avgFinalStressPercent": 98.0,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 305.6,
-          "10": 352.3,
-          "15": 325.1,
-          "20": 259.4
+          "10": 377.3,
+          "15": 350.3,
+          "20": 284.5
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 32.8,
           "10": 19.5,
-          "15": 11.5,
+          "15": 11.6,
           "20": 7.1
         },
         "leaderStressCurvePercent": {
           "1": 29.0,
           "5": 70.4,
-          "10": 97.9,
+          "10": 98.0,
           "15": 98.0,
           "20": 98.0
         }
@@ -305,26 +305,26 @@
         "avgZulmatTurnsPerCampaign": 16.55,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 61.3,
-          "powder": 7.4,
-          "grain": 4.8
+          "silver": 64.7,
+          "powder": 8.6,
+          "grain": 6.1
         },
         "envoyInterceptionRatePercent": 36.1,
         "naibObedienceRatePercent": 52.5,
-        "avgFinalBesiegedNaibatesOf10": 9.99,
+        "avgFinalBesiegedNaibatesOf10": 10.0,
         "avgFinalStressPercent": 98.0,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 306.2,
-          "10": 340.0,
-          "15": 312.6,
-          "20": 247.5
+          "10": 365.0,
+          "15": 337.7,
+          "20": 272.6
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 30.7,
-          "10": 17.3,
-          "15": 10.2,
+          "10": 17.4,
+          "15": 10.3,
           "20": 6.9
         },
         "leaderStressCurvePercent": {
@@ -344,11 +344,11 @@
         "survivalRatePercent": 0.0,
         "zulmatCrisisProbabilityPercent": 100.0,
         "avgZulmatTurnsPerCampaign": 15.7,
-        "avgFamineTurnsPerCampaign": 0.1,
+        "avgFamineTurnsPerCampaign": 0.09,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 61.3,
-          "powder": 7.4,
-          "grain": 4.8
+          "silver": 64.7,
+          "powder": 8.6,
+          "grain": 6.1
         },
         "envoyInterceptionRatePercent": 39.6,
         "naibObedienceRatePercent": 52.6,
@@ -357,15 +357,15 @@
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 305.7,
-          "10": 345.4,
-          "15": 317.8,
-          "20": 249.8
+          "10": 370.6,
+          "15": 343.1,
+          "20": 275.0
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 31.4,
-          "10": 18.1,
-          "15": 10.0,
+          "10": 18.2,
+          "15": 10.1,
           "20": 6.3
         },
         "leaderStressCurvePercent": {
@@ -384,39 +384,39 @@
         "nameEn": "Grabbe / Argutinsky (1839/49): Siege Ram & Mine Galleries",
         "campaignsSimulated": 1000,
         "turnsPerCampaign": 20,
-        "survivalRatePercent": 57.7,
+        "survivalRatePercent": 56.8,
         "zulmatCrisisProbabilityPercent": 0.1,
         "avgZulmatTurnsPerCampaign": 0.0,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 7.2,
-          "powder": 0.8,
+          "silver": 7.8,
+          "powder": 1.0,
           "grain": 0.0
         },
-        "envoyInterceptionRatePercent": 14.8,
-        "naibObedienceRatePercent": 85.5,
-        "avgFinalBesiegedNaibatesOf10": 2.6,
-        "avgFinalStressPercent": 32.1,
+        "envoyInterceptionRatePercent": 15.0,
+        "naibObedienceRatePercent": 85.6,
+        "avgFinalBesiegedNaibatesOf10": 2.75,
+        "avgFinalStressPercent": 32.6,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 236.3,
-          "10": 223.3,
-          "15": 185.7,
-          "20": 166.4
+          "10": 227.2,
+          "15": 186.9,
+          "20": 166.7
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 45.4,
           "10": 48.8,
-          "15": 51.5,
+          "15": 51.7,
           "20": 48.4
         },
         "leaderStressCurvePercent": {
           "1": 29.0,
           "5": 27.1,
-          "10": 30.7,
+          "10": 32.5,
           "15": 33.1,
-          "20": 32.1
+          "20": 32.6
         }
       },
       "Freytag_FlyingCordons": {
@@ -425,39 +425,39 @@
         "nameEn": "R. K. Freitag (1844): Flying Cordons & Envoy Interception",
         "campaignsSimulated": 1000,
         "turnsPerCampaign": 20,
-        "survivalRatePercent": 68.6,
-        "zulmatCrisisProbabilityPercent": 0.3,
+        "survivalRatePercent": 68.5,
+        "zulmatCrisisProbabilityPercent": 0.4,
         "avgZulmatTurnsPerCampaign": 0.0,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 7.2,
-          "powder": 0.8,
+          "silver": 7.8,
+          "powder": 1.0,
           "grain": 0.0
         },
         "envoyInterceptionRatePercent": 20.5,
-        "naibObedienceRatePercent": 84.6,
-        "avgFinalBesiegedNaibatesOf10": 1.89,
-        "avgFinalStressPercent": 33.6,
+        "naibObedienceRatePercent": 84.7,
+        "avgFinalBesiegedNaibatesOf10": 2.0,
+        "avgFinalStressPercent": 33.8,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 263.7,
-          "10": 243.1,
-          "15": 201.9,
-          "20": 166.5
+          "10": 246.5,
+          "15": 203.9,
+          "20": 166.8
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 45.3,
-          "10": 46.6,
-          "15": 49.5,
-          "20": 47.1
+          "10": 46.7,
+          "15": 49.7,
+          "20": 47.3
         },
         "leaderStressCurvePercent": {
           "1": 29.0,
           "5": 31.1,
-          "10": 28.7,
-          "15": 28.1,
-          "20": 33.6
+          "10": 30.4,
+          "15": 27.8,
+          "20": 33.8
         }
       },
       "Vorontsov_DeepColumn": {
@@ -466,39 +466,39 @@
         "nameEn": "Prince M. S. Vorontsov (1845): Deep Column to Dargo",
         "campaignsSimulated": 1000,
         "turnsPerCampaign": 20,
-        "survivalRatePercent": 67.1,
-        "zulmatCrisisProbabilityPercent": 0.1,
+        "survivalRatePercent": 66.4,
+        "zulmatCrisisProbabilityPercent": 0.3,
         "avgZulmatTurnsPerCampaign": 0.0,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 7.2,
-          "powder": 0.8,
+          "silver": 7.8,
+          "powder": 1.0,
           "grain": 0.0
         },
         "envoyInterceptionRatePercent": 16.6,
-        "naibObedienceRatePercent": 85.1,
-        "avgFinalBesiegedNaibatesOf10": 2.1,
-        "avgFinalStressPercent": 30.3,
+        "naibObedienceRatePercent": 85.2,
+        "avgFinalBesiegedNaibatesOf10": 2.21,
+        "avgFinalStressPercent": 30.5,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 250.9,
-          "10": 233.3,
-          "15": 200.4,
-          "20": 169.9
+          "10": 237.4,
+          "15": 202.8,
+          "20": 170.5
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 49.4,
-          "10": 47.7,
-          "15": 51.0,
-          "20": 48.6
+          "10": 47.8,
+          "15": 51.2,
+          "20": 48.7
         },
         "leaderStressCurvePercent": {
           "1": 29.0,
           "5": 23.2,
-          "10": 27.0,
-          "15": 29.1,
-          "20": 30.3
+          "10": 28.7,
+          "15": 29.2,
+          "20": 30.5
         }
       },
       "Baryatinsky_ForestCut": {
@@ -507,39 +507,39 @@
         "nameEn": "Prince A. I. Baryatinsky (1857): Forest Clearing & Blockade",
         "campaignsSimulated": 1000,
         "turnsPerCampaign": 20,
-        "survivalRatePercent": 33.9,
-        "zulmatCrisisProbabilityPercent": 2.2,
+        "survivalRatePercent": 32.0,
+        "zulmatCrisisProbabilityPercent": 2.5,
         "avgZulmatTurnsPerCampaign": 0.03,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 7.2,
-          "powder": 0.8,
+          "silver": 7.8,
+          "powder": 1.0,
           "grain": 0.0
         },
-        "envoyInterceptionRatePercent": 18.9,
-        "naibObedienceRatePercent": 84.4,
-        "avgFinalBesiegedNaibatesOf10": 4.14,
-        "avgFinalStressPercent": 46.4,
+        "envoyInterceptionRatePercent": 19.0,
+        "naibObedienceRatePercent": 84.3,
+        "avgFinalBesiegedNaibatesOf10": 4.33,
+        "avgFinalStressPercent": 46.9,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 248.0,
-          "10": 224.3,
-          "15": 182.8,
-          "20": 159.8
+          "10": 228.4,
+          "15": 184.1,
+          "20": 159.9
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 46.4,
           "10": 44.7,
-          "15": 45.7,
-          "20": 39.5
+          "15": 45.8,
+          "20": 39.6
         },
         "leaderStressCurvePercent": {
           "1": 29.0,
           "5": 29.5,
-          "10": 37.8,
-          "15": 37.9,
-          "20": 46.4
+          "10": 39.6,
+          "15": 37.5,
+          "20": 46.9
         }
       }
     },
@@ -550,39 +550,39 @@
         "nameEn": "Grabbe / Argutinsky (1839/49): Siege Ram & Mine Galleries",
         "campaignsSimulated": 1000,
         "turnsPerCampaign": 20,
-        "survivalRatePercent": 86.2,
+        "survivalRatePercent": 87.4,
         "zulmatCrisisProbabilityPercent": 0.0,
         "avgZulmatTurnsPerCampaign": 0.0,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 64.4,
-          "powder": 7.8,
-          "grain": 4.8
+          "silver": 67.9,
+          "powder": 9.1,
+          "grain": 6.1
         },
-        "envoyInterceptionRatePercent": 15.9,
-        "naibObedienceRatePercent": 86.5,
-        "avgFinalBesiegedNaibatesOf10": 2.04,
-        "avgFinalStressPercent": 18.4,
+        "envoyInterceptionRatePercent": 16.0,
+        "naibObedienceRatePercent": 86.8,
+        "avgFinalBesiegedNaibatesOf10": 2.07,
+        "avgFinalStressPercent": 17.5,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 250.1,
-          "10": 271.0,
-          "15": 240.4,
-          "20": 208.8
+          "10": 286.7,
+          "15": 248.0,
+          "20": 213.7
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 45.4,
-          "10": 49.2,
-          "15": 55.2,
-          "20": 56.4
+          "10": 49.5,
+          "15": 56.3,
+          "20": 58.0
         },
         "leaderStressCurvePercent": {
           "1": 29.0,
           "5": 22.0,
-          "10": 21.7,
-          "15": 21.2,
-          "20": 18.4
+          "10": 22.9,
+          "15": 20.9,
+          "20": 17.5
         }
       },
       "Freytag_FlyingCordons": {
@@ -591,39 +591,39 @@
         "nameEn": "R. K. Freitag (1844): Flying Cordons & Envoy Interception",
         "campaignsSimulated": 1000,
         "turnsPerCampaign": 20,
-        "survivalRatePercent": 91.6,
+        "survivalRatePercent": 92.8,
         "zulmatCrisisProbabilityPercent": 0.0,
         "avgZulmatTurnsPerCampaign": 0.0,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 64.4,
-          "powder": 7.8,
-          "grain": 4.8
+          "silver": 67.9,
+          "powder": 9.1,
+          "grain": 6.1
         },
-        "envoyInterceptionRatePercent": 21.5,
-        "naibObedienceRatePercent": 85.7,
-        "avgFinalBesiegedNaibatesOf10": 1.34,
-        "avgFinalStressPercent": 20.4,
+        "envoyInterceptionRatePercent": 22.0,
+        "naibObedienceRatePercent": 86.0,
+        "avgFinalBesiegedNaibatesOf10": 1.33,
+        "avgFinalStressPercent": 19.6,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 275.3,
-          "10": 280.7,
-          "15": 257.3,
-          "20": 219.4
+          "10": 293.3,
+          "15": 264.9,
+          "20": 220.5
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 45.4,
-          "10": 47.7,
-          "15": 51.6,
-          "20": 53.0
+          "10": 49.1,
+          "15": 53.0,
+          "20": 54.0
         },
         "leaderStressCurvePercent": {
           "1": 29.0,
           "5": 26.3,
-          "10": 20.3,
-          "15": 18.9,
-          "20": 20.4
+          "10": 19.9,
+          "15": 18.6,
+          "20": 19.6
         }
       },
       "Vorontsov_DeepColumn": {
@@ -632,39 +632,39 @@
         "nameEn": "Prince M. S. Vorontsov (1845): Deep Column to Dargo",
         "campaignsSimulated": 1000,
         "turnsPerCampaign": 20,
-        "survivalRatePercent": 91.5,
-        "zulmatCrisisProbabilityPercent": 0.1,
+        "survivalRatePercent": 91.8,
+        "zulmatCrisisProbabilityPercent": 0.0,
         "avgZulmatTurnsPerCampaign": 0.0,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 64.4,
-          "powder": 7.8,
-          "grain": 4.8
+          "silver": 67.9,
+          "powder": 9.1,
+          "grain": 6.1
         },
-        "envoyInterceptionRatePercent": 17.7,
+        "envoyInterceptionRatePercent": 18.0,
         "naibObedienceRatePercent": 86.3,
-        "avgFinalBesiegedNaibatesOf10": 1.59,
-        "avgFinalStressPercent": 17.6,
+        "avgFinalBesiegedNaibatesOf10": 1.63,
+        "avgFinalStressPercent": 17.5,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 265.2,
-          "10": 277.1,
-          "15": 256.7,
-          "20": 225.0
+          "10": 289.4,
+          "15": 261.1,
+          "20": 227.4
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 49.0,
-          "10": 48.0,
-          "15": 53.8,
-          "20": 54.9
+          "10": 48.8,
+          "15": 55.1,
+          "20": 56.2
         },
         "leaderStressCurvePercent": {
           "1": 29.0,
           "5": 19.2,
-          "10": 19.7,
-          "15": 20.3,
-          "20": 17.6
+          "10": 20.8,
+          "15": 20.0,
+          "20": 17.5
         }
       },
       "Baryatinsky_ForestCut": {
@@ -673,39 +673,353 @@
         "nameEn": "Prince A. I. Baryatinsky (1857): Forest Clearing & Blockade",
         "campaignsSimulated": 1000,
         "turnsPerCampaign": 20,
-        "survivalRatePercent": 62.5,
-        "zulmatCrisisProbabilityPercent": 0.6,
-        "avgZulmatTurnsPerCampaign": 0.01,
+        "survivalRatePercent": 64.7,
+        "zulmatCrisisProbabilityPercent": 0.3,
+        "avgZulmatTurnsPerCampaign": 0.0,
         "avgFamineTurnsPerCampaign": 0.0,
         "avgOttomanDeliveredPerTurn": {
-          "silver": 64.4,
-          "powder": 7.8,
-          "grain": 4.8
+          "silver": 67.9,
+          "powder": 9.1,
+          "grain": 6.1
         },
-        "envoyInterceptionRatePercent": 20.0,
-        "naibObedienceRatePercent": 85.1,
-        "avgFinalBesiegedNaibatesOf10": 2.79,
-        "avgFinalStressPercent": 30.4,
+        "envoyInterceptionRatePercent": 20.3,
+        "naibObedienceRatePercent": 85.3,
+        "avgFinalBesiegedNaibatesOf10": 2.83,
+        "avgFinalStressPercent": 29.7,
         "centralArsenalPowderCurvePoods": {
           "1": 195.0,
           "5": 262.8,
-          "10": 266.6,
-          "15": 240.1,
-          "20": 202.3
+          "10": 281.5,
+          "15": 247.9,
+          "20": 206.5
         },
         "avgRegionalPowderCurvePoods": {
           "1": 49.5,
           "5": 46.4,
-          "10": 45.3,
-          "15": 49.3,
-          "20": 46.6
+          "10": 45.8,
+          "15": 50.5,
+          "20": 47.8
         },
         "leaderStressCurvePercent": {
           "1": 29.0,
           "5": 24.1,
-          "10": 27.9,
-          "15": 25.3,
-          "20": 30.4
+          "10": 29.3,
+          "15": 24.3,
+          "20": 29.7
+        }
+      }
+    }
+  },
+  "crimeanDirectives1853_1859Comparison": {
+    "historical_missed": {
+      "master": {
+        "campaignsSimulated": 500,
+        "turnsPerCampaign": 20,
+        "survivalRatePercent": 64.0,
+        "zulmatCrisisProbabilityPercent": 0.4,
+        "avgZulmatTurnsPerCampaign": 0.0,
+        "avgFamineTurnsPerCampaign": 0.0,
+        "avgOttomanDeliveredPerTurn": {
+          "silver": 67.9,
+          "powder": 9.1,
+          "grain": 6.1
+        },
+        "envoyInterceptionRatePercent": 20.3,
+        "naibObedienceRatePercent": 85.2,
+        "avgFinalBesiegedNaibatesOf10": 2.87,
+        "avgFinalStressPercent": 29.7,
+        "centralArsenalPowderCurvePoods": {
+          "1": 195.0,
+          "5": 263.1,
+          "10": 282.1,
+          "15": 247.6,
+          "20": 206.3
+        },
+        "avgRegionalPowderCurvePoods": {
+          "1": 49.5,
+          "5": 46.4,
+          "10": 45.9,
+          "15": 50.6,
+          "20": 47.8
+        },
+        "leaderStressCurvePercent": {
+          "1": 29.0,
+          "5": 24.0,
+          "10": 29.0,
+          "15": 24.2,
+          "20": 29.7
+        }
+      },
+      "military": {
+        "campaignsSimulated": 500,
+        "turnsPerCampaign": 20,
+        "survivalRatePercent": 32.4,
+        "zulmatCrisisProbabilityPercent": 2.4,
+        "avgZulmatTurnsPerCampaign": 0.02,
+        "avgFamineTurnsPerCampaign": 0.0,
+        "avgOttomanDeliveredPerTurn": {
+          "silver": 7.8,
+          "powder": 1.1,
+          "grain": 0.0
+        },
+        "envoyInterceptionRatePercent": 18.9,
+        "naibObedienceRatePercent": 84.3,
+        "avgFinalBesiegedNaibatesOf10": 4.37,
+        "avgFinalStressPercent": 46.7,
+        "centralArsenalPowderCurvePoods": {
+          "1": 195.0,
+          "5": 248.2,
+          "10": 228.8,
+          "15": 183.7,
+          "20": 159.8
+        },
+        "avgRegionalPowderCurvePoods": {
+          "1": 49.5,
+          "5": 46.4,
+          "10": 44.8,
+          "15": 45.9,
+          "20": 39.6
+        },
+        "leaderStressCurvePercent": {
+          "1": 29.0,
+          "5": 29.5,
+          "10": 39.2,
+          "15": 37.2,
+          "20": 46.7
+        }
+      }
+    },
+    "black_sea_corridor": {
+      "master": {
+        "campaignsSimulated": 500,
+        "turnsPerCampaign": 20,
+        "survivalRatePercent": 67.2,
+        "zulmatCrisisProbabilityPercent": 0.2,
+        "avgZulmatTurnsPerCampaign": 0.0,
+        "avgFamineTurnsPerCampaign": 0.0,
+        "avgOttomanDeliveredPerTurn": {
+          "silver": 69.2,
+          "powder": 8.6,
+          "grain": 6.2
+        },
+        "envoyInterceptionRatePercent": 20.7,
+        "naibObedienceRatePercent": 85.7,
+        "avgFinalBesiegedNaibatesOf10": 2.66,
+        "avgFinalStressPercent": 30.2,
+        "centralArsenalPowderCurvePoods": {
+          "1": 195.0,
+          "5": 263.1,
+          "10": 297.0,
+          "15": 265.5,
+          "20": 230.2
+        },
+        "avgRegionalPowderCurvePoods": {
+          "1": 49.5,
+          "5": 46.4,
+          "10": 46.0,
+          "15": 51.6,
+          "20": 49.8
+        },
+        "leaderStressCurvePercent": {
+          "1": 29.0,
+          "5": 24.0,
+          "10": 30.5,
+          "15": 26.4,
+          "20": 30.2
+        }
+      },
+      "military": {
+        "campaignsSimulated": 500,
+        "turnsPerCampaign": 20,
+        "survivalRatePercent": 34.0,
+        "zulmatCrisisProbabilityPercent": 2.8,
+        "avgZulmatTurnsPerCampaign": 0.03,
+        "avgFamineTurnsPerCampaign": 0.0,
+        "avgOttomanDeliveredPerTurn": {
+          "silver": 8.1,
+          "powder": 1.1,
+          "grain": 0.0
+        },
+        "envoyInterceptionRatePercent": 19.5,
+        "naibObedienceRatePercent": 84.8,
+        "avgFinalBesiegedNaibatesOf10": 4.28,
+        "avgFinalStressPercent": 46.1,
+        "centralArsenalPowderCurvePoods": {
+          "1": 195.0,
+          "5": 248.2,
+          "10": 243.6,
+          "15": 206.2,
+          "20": 177.6
+        },
+        "avgRegionalPowderCurvePoods": {
+          "1": 49.5,
+          "5": 46.4,
+          "10": 44.8,
+          "15": 47.0,
+          "20": 42.7
+        },
+        "leaderStressCurvePercent": {
+          "1": 29.0,
+          "5": 29.5,
+          "10": 41.0,
+          "15": 39.2,
+          "20": 46.1
+        }
+      }
+    },
+    "kakheti_tiflis_thrust": {
+      "master": {
+        "campaignsSimulated": 500,
+        "turnsPerCampaign": 20,
+        "survivalRatePercent": 70.4,
+        "zulmatCrisisProbabilityPercent": 0.4,
+        "avgZulmatTurnsPerCampaign": 0.0,
+        "avgFamineTurnsPerCampaign": 0.0,
+        "avgOttomanDeliveredPerTurn": {
+          "silver": 67.9,
+          "powder": 9.1,
+          "grain": 6.1
+        },
+        "envoyInterceptionRatePercent": 20.1,
+        "naibObedienceRatePercent": 85.0,
+        "avgFinalBesiegedNaibatesOf10": 2.47,
+        "avgFinalStressPercent": 30.8,
+        "centralArsenalPowderCurvePoods": {
+          "1": 195.0,
+          "5": 263.1,
+          "10": 256.3,
+          "15": 225.6,
+          "20": 201.5
+        },
+        "avgRegionalPowderCurvePoods": {
+          "1": 49.5,
+          "5": 46.4,
+          "10": 45.4,
+          "15": 50.1,
+          "20": 47.6
+        },
+        "leaderStressCurvePercent": {
+          "1": 29.0,
+          "5": 24.0,
+          "10": 30.9,
+          "15": 26.7,
+          "20": 30.8
+        }
+      },
+      "military": {
+        "campaignsSimulated": 500,
+        "turnsPerCampaign": 20,
+        "survivalRatePercent": 42.0,
+        "zulmatCrisisProbabilityPercent": 3.2,
+        "avgZulmatTurnsPerCampaign": 0.04,
+        "avgFamineTurnsPerCampaign": 0.0,
+        "avgOttomanDeliveredPerTurn": {
+          "silver": 7.8,
+          "powder": 1.1,
+          "grain": 0.0
+        },
+        "envoyInterceptionRatePercent": 18.2,
+        "naibObedienceRatePercent": 83.9,
+        "avgFinalBesiegedNaibatesOf10": 3.52,
+        "avgFinalStressPercent": 49.6,
+        "centralArsenalPowderCurvePoods": {
+          "1": 195.0,
+          "5": 248.2,
+          "10": 204.0,
+          "15": 175.6,
+          "20": 158.1
+        },
+        "avgRegionalPowderCurvePoods": {
+          "1": 49.5,
+          "5": 46.4,
+          "10": 44.2,
+          "15": 45.0,
+          "20": 38.5
+        },
+        "leaderStressCurvePercent": {
+          "1": 29.0,
+          "5": 29.5,
+          "10": 42.4,
+          "15": 40.7,
+          "20": 49.6
+        }
+      }
+    },
+    "shali_fortress_rear": {
+      "master": {
+        "campaignsSimulated": 500,
+        "turnsPerCampaign": 20,
+        "survivalRatePercent": 61.6,
+        "zulmatCrisisProbabilityPercent": 0.2,
+        "avgZulmatTurnsPerCampaign": 0.0,
+        "avgFamineTurnsPerCampaign": 0.0,
+        "avgOttomanDeliveredPerTurn": {
+          "silver": 67.9,
+          "powder": 8.7,
+          "grain": 5.8
+        },
+        "envoyInterceptionRatePercent": 20.2,
+        "naibObedienceRatePercent": 85.2,
+        "avgFinalBesiegedNaibatesOf10": 3.03,
+        "avgFinalStressPercent": 27.2,
+        "centralArsenalPowderCurvePoods": {
+          "1": 195.0,
+          "5": 263.1,
+          "10": 273.7,
+          "15": 234.4,
+          "20": 191.9
+        },
+        "avgRegionalPowderCurvePoods": {
+          "1": 49.5,
+          "5": 46.4,
+          "10": 45.6,
+          "15": 49.6,
+          "20": 46.4
+        },
+        "leaderStressCurvePercent": {
+          "1": 29.0,
+          "5": 24.0,
+          "10": 23.1,
+          "15": 20.9,
+          "20": 27.2
+        }
+      },
+      "military": {
+        "campaignsSimulated": 500,
+        "turnsPerCampaign": 20,
+        "survivalRatePercent": 30.0,
+        "zulmatCrisisProbabilityPercent": 0.6,
+        "avgZulmatTurnsPerCampaign": 0.01,
+        "avgFamineTurnsPerCampaign": 0.0,
+        "avgOttomanDeliveredPerTurn": {
+          "silver": 7.8,
+          "powder": 0.9,
+          "grain": 0.0
+        },
+        "envoyInterceptionRatePercent": 18.5,
+        "naibObedienceRatePercent": 84.3,
+        "avgFinalBesiegedNaibatesOf10": 4.38,
+        "avgFinalStressPercent": 43.3,
+        "centralArsenalPowderCurvePoods": {
+          "1": 195.0,
+          "5": 248.2,
+          "10": 223.0,
+          "15": 176.3,
+          "20": 152.4
+        },
+        "avgRegionalPowderCurvePoods": {
+          "1": 49.5,
+          "5": 46.4,
+          "10": 44.8,
+          "15": 45.2,
+          "20": 38.6
+        },
+        "leaderStressCurvePercent": {
+          "1": 29.0,
+          "5": 29.5,
+          "10": 32.0,
+          "15": 33.5,
+          "20": 43.3
         }
       }
     }
