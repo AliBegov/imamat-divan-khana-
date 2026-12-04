@@ -86,6 +86,11 @@ import {
   scatterMossyScreeTalus
 } from '../shared/caucasusEnvironmentalLife3D.js';
 import {
+  resolveHudWeatherPillMeta,
+  selectPrimary3DHotspot,
+  stepOrbitCameraGlide
+} from '../../game/vfxMath3D.js';
+import {
   CAUCASUS_RIVER_DEFS,
   buildPhotorealRiverRibbonGeometry,
   createExtendedCaucasusSurroundMaterial,
@@ -205,8 +210,13 @@ export default function CaucasusTable3DViewport({
     lastY: 0,
     movedPx: 0
   });
+  const cameraGlideGoalRef = useRef(null);
 
-  // Синхронизация внешних кнопок зума/сброса/панорамы из верхней панели MapTab
+  const glideCameraTo = (goal) => {
+    cameraGlideGoalRef.current = { ...goal };
+  };
+
+  // Синхронизация внешних кнопок зума/сброса/панорамы из верхней панели MapTab (плавный перелёт камеры)
   const lastExtSeqRef = useRef(0);
   useEffect(() => {
     if (!externalCameraCmd || !externalCameraCmd.seq || externalCameraCmd.seq === lastExtSeqRef.current) {
@@ -215,26 +225,44 @@ export default function CaucasusTable3DViewport({
     lastExtSeqRef.current = externalCameraCmd.seq;
     const o = orbitRef.current;
     if (externalCameraCmd.type === 'zoom_in') {
-      o.radius = Math.max(18, o.radius - 8.5);
+      glideCameraTo({
+        yaw: o.yaw,
+        pitch: o.pitch,
+        radius: Math.max(18, o.radius - 8.5),
+        targetX: o.targetX,
+        targetZ: o.targetZ
+      });
     } else if (externalCameraCmd.type === 'zoom_out') {
-      o.radius = Math.min(80, o.radius + 8.5);
+      glideCameraTo({
+        yaw: o.yaw,
+        pitch: o.pitch,
+        radius: Math.min(80, o.radius + 8.5),
+        targetX: o.targetX,
+        targetZ: o.targetZ
+      });
     } else if (externalCameraCmd.type === 'reset') {
-      o.yaw = 0.0;
-      o.pitch = 0.76;
-      o.radius = 47.5;
-      o.targetX = 0;
-      o.targetZ = -0.4;
+      glideCameraTo({
+        yaw: 0.0,
+        pitch: 0.76,
+        radius: 47.5,
+        targetX: 0,
+        targetZ: -0.4
+      });
       setCameraPresetLabel('theatre');
     } else if (externalCameraCmd.type === 'pan') {
+      cameraGlideGoalRef.current = null;
       o.targetX = Math.max(-28, Math.min(28, o.targetX + (externalCameraCmd.dx || 0) * 0.08));
       o.targetZ = Math.max(-20, Math.min(20, o.targetZ + (externalCameraCmd.dy || 0) * 0.08));
     } else if (externalCameraCmd.type === 'focus_point') {
       const wx = Math.max(-28, Math.min(28, ((externalCameraCmd.mx ?? 350) - 350) / 10));
       const wz = Math.max(-20, Math.min(20, ((externalCameraCmd.my ?? 230) - 230) / 10));
-      o.targetX = wx;
-      o.targetZ = wz;
-      o.radius = Math.min(o.radius, 25.5);
-      o.pitch = 0.52;
+      glideCameraTo({
+        yaw: o.yaw,
+        pitch: 0.52,
+        radius: Math.min(o.radius, 25.5),
+        targetX: wx,
+        targetZ: wz
+      });
       setCameraPresetLabel('focus');
     } else if (externalCameraCmd.type === 'turn_focus') {
       const curPreset = latestPropsRef.current.cameraPresetLabel;
@@ -247,9 +275,13 @@ export default function CaucasusTable3DViewport({
       ) {
         const wx = Math.max(-18, Math.min(18, (((externalCameraCmd.mx ?? 350) - 350) / 10) * 0.55));
         const wz = Math.max(-12, Math.min(12, (((externalCameraCmd.my ?? 230) - 230) / 10) * 0.55));
-        o.targetX = o.targetX * 0.45 + wx * 0.55;
-        o.targetZ = o.targetZ * 0.45 + wz * 0.55;
-        o.radius = Math.max(32, Math.min(48, o.radius));
+        glideCameraTo({
+          yaw: o.yaw,
+          pitch: o.pitch,
+          radius: Math.max(32, Math.min(48, o.radius)),
+          targetX: o.targetX * 0.45 + wx * 0.55,
+          targetZ: o.targetZ * 0.45 + wz * 0.55
+        });
       }
     }
   }, [externalCameraCmd]);
@@ -342,36 +374,17 @@ export default function CaucasusTable3DViewport({
     const o = orbitRef.current;
     setCameraPresetLabel(preset);
     if (preset === 'theatre') {
-      o.yaw = 0.0;
-      o.pitch = 0.76;
-      o.radius = 47.5;
-      o.targetX = 0;
-      o.targetZ = -0.4;
+      glideCameraTo({ yaw: 0.0, pitch: 0.76, radius: 47.5, targetX: 0, targetZ: -0.4 });
     } else if (preset === 'heroes') {
-      o.yaw = 2.78;
-      o.pitch = 0.5;
-      o.radius = 21.5;
-      o.targetX = -11.5;
-      o.targetZ = -1.8;
+      glideCameraTo({ yaw: 2.78, pitch: 0.5, radius: 21.5, targetX: -11.5, targetZ: -1.8 });
     } else if (preset === 'dargo') {
-      o.yaw = 2.62;
-      o.pitch = 0.54;
-      o.radius = 28;
-      o.targetX = -10.5;
-      o.targetZ = -3.5;
+      glideCameraTo({ yaw: 2.62, pitch: 0.54, radius: 28, targetX: -10.5, targetZ: -3.5 });
     } else if (preset === 'avaria') {
-      o.yaw = -2.84;
-      o.pitch = 0.44;
-      o.radius = 22.5;
-      o.targetX = 8.8;
-      o.targetZ = 0.8;
+      glideCameraTo({ yaw: -2.84, pitch: 0.44, radius: 22.5, targetX: 8.8, targetZ: 0.8 });
     } else if (preset === 'cordon') {
-      o.yaw = 3.08;
-      o.pitch = 0.46;
-      o.radius = 43;
-      o.targetX = -2.0;
-      o.targetZ = -6.0;
+      glideCameraTo({ yaw: 3.08, pitch: 0.46, radius: 43, targetX: -2.0, targetZ: -6.0 });
     } else if (preset === 'eagles') {
+      cameraGlideGoalRef.current = null;
       if (cameraPresetLabel === 'eagles') {
         trackedEagleIdxRef.current = (trackedEagleIdxRef.current + 1) % 9;
       }
@@ -2779,6 +2792,7 @@ export default function CaucasusTable3DViewport({
 
     const onWheel = (e) => {
       e.preventDefault();
+      cameraGlideGoalRef.current = null;
       const o = orbitRef.current;
       const curPreset = latestPropsRef.current.cameraPresetLabel;
       const isMacroCam =
@@ -2803,7 +2817,10 @@ export default function CaucasusTable3DViewport({
     domEl.addEventListener('contextmenu', onContextMenu);
 
     const touchControls = attachUnified3DTouchControls(domEl, {
-      onInteractionStart: () => unlockSpatialBattleAudio(Boolean(latestPropsRef.current.soundEnabled)),
+      onInteractionStart: () => {
+        cameraGlideGoalRef.current = null;
+        unlockSpatialBattleAudio(Boolean(latestPropsRef.current.soundEnabled));
+      },
       onOrbit: (dx, dy) => {
         const o = orbitRef.current;
         const curPreset = latestPropsRef.current.cameraPresetLabel;
@@ -3933,6 +3950,17 @@ export default function CaucasusTable3DViewport({
       updatePhotorealSignalBeacons(staticLayer, elapsed, p.dioramaTimeOfDay);
 
       const o = orbitRef.current;
+      if (o.isDragging) {
+        cameraGlideGoalRef.current = null;
+      } else if (cameraGlideGoalRef.current) {
+        const glideRes = stepOrbitCameraGlide(o, cameraGlideGoalRef.current, dt, 5.4);
+        o.yaw = glideRes.next.yaw;
+        o.pitch = glideRes.next.pitch;
+        o.radius = glideRes.next.radius;
+        o.targetX = glideRes.next.targetX;
+        o.targetZ = glideRes.next.targetZ;
+        if (glideRes.arrived) cameraGlideGoalRef.current = null;
+      }
       const atmCfg = seasonalDriftSys.update(elapsed, {
         seasonPhase: p.seasonPhase || 'summer',
         weatherMode: effWeather,
@@ -4162,7 +4190,8 @@ export default function CaucasusTable3DViewport({
         mode: 'strategic',
         camera,
         riverPoint: { x: 12.5, y: 1.4, z: 2.0 },
-        weatherMode: effWeather
+        weatherMode: effWeather,
+        seasonPhase: p.seasonPhase || 'summer'
       });
 
       if (postFx) {
@@ -4423,6 +4452,37 @@ export default function CaucasusTable3DViewport({
     (liveFieldUnits || []).find((u) => u.id === selectedUnitId) ||
     (liveFieldUnits || [])[0] ||
     null;
+  const effectiveHudWeather =
+    weatherMode3D === 'auto'
+      ? seasonPhase === 'winter'
+        ? 'snow'
+        : (seasonPhase === 'autumn' || seasonPhase === 'spring') && weatherOverlayEnabled
+        ? 'rain'
+        : 'clear'
+      : weatherMode3D || 'clear';
+  const hudWeatherMeta = resolveHudWeatherPillMeta({
+    seasonPhase: seasonPhase || 'summer',
+    effectiveWeather: effectiveHudWeather,
+    weatherMode3D
+  });
+  const primaryHotspot = selectPrimary3DHotspot({ naibates, liveImperialColumns });
+  const focusHotspotSmoothly = () => {
+    if (!primaryHotspot) return;
+    unlockSpatialBattleAudio(Boolean(soundEnabled));
+    playHistoricalSound('paper', soundEnabled);
+    if (primaryHotspot.kind === 'siege' && setSelectedNaibateId) {
+      setSelectedNaibateId(primaryHotspot.id);
+    }
+    const hw = mapToWorld(primaryHotspot.mx, primaryHotspot.my);
+    setCameraPresetLabel('focus');
+    glideCameraTo({
+      yaw: orbitRef.current.yaw,
+      pitch: 0.54,
+      radius: Math.min(orbitRef.current.radius, 27.5),
+      targetX: Math.max(-24, Math.min(24, hw.wx)),
+      targetZ: Math.max(-18, Math.min(18, hw.wz))
+    });
+  };
 
   return (
     <div
@@ -4484,21 +4544,68 @@ export default function CaucasusTable3DViewport({
 
       {/* Минималистичный верхний HUD 3D-камеры (95% горного рельефа всегда свободны от кнопок) */}
       <div className="absolute top-2.5 left-2.5 right-2.5 z-10 flex items-start justify-between gap-2 pointer-events-none">
-        {/* Левый угол: компактный переключатель ракурсов и 3D-атмосферы (раскрывается по клику) */}
-        <div className="pointer-events-auto relative">
-          <button
-            type="button"
-            onClick={() => setCameraMenuOpen((v) => !v)}
-            className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[11px] cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1.5 ${
-              cameraMenuOpen
-                ? 'bg-amber-500 text-stone-950 border-amber-200'
-                : 'bg-[#120e0a]/85 hover:bg-[#1b1510]/95 text-amber-200 border-amber-500/45'
-            }`}
-            title={t('Выбрать кинематографичный ракурс, сезон, погоду и профиль 3D-графики', 'Choose camera preset, season, weather & 3D quality')}
-          >
-            <span>{activePresetTitle}</span>
-            <span className="text-[9.5px] opacity-80">{cameraMenuOpen ? '▴' : '▾'}</span>
-          </button>
+        {/* Левый угол: переключатель ракурсов, живой индикатор погоды/сезона и кнопка плавного фокуса на горячую точку */}
+        <div className="pointer-events-auto relative min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCameraMenuOpen((v) => !v)}
+              className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[11px] whitespace-nowrap cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1.5 ${
+                cameraMenuOpen
+                  ? 'bg-amber-500 text-stone-950 border-amber-200'
+                  : 'bg-[#120e0a]/85 hover:bg-[#1b1510]/95 text-amber-200 border-amber-500/45'
+              }`}
+              title={t('Выбрать кинематографичный ракурс, сезон, погоду и профиль 3D-графики', 'Choose camera preset, season, weather & 3D quality')}
+            >
+              <span>{activePresetTitle}</span>
+              <span className="text-[9.5px] opacity-80">{cameraMenuOpen ? '▴' : '▾'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                unlockSpatialBattleAudio(Boolean(soundEnabled));
+                playHistoricalSound('paper', soundEnabled);
+                if (handleCycleSeason3D) handleCycleSeason3D();
+              }}
+              className={`px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap cursor-pointer transition border backdrop-blur-md shadow-lg ${
+                hudWeatherMeta.tone === 'winter'
+                  ? 'bg-slate-900/90 hover:bg-slate-800 text-sky-100 border-sky-300/60'
+                  : hudWeatherMeta.tone === 'rain'
+                  ? 'bg-sky-950/90 hover:bg-sky-900 text-sky-200 border-sky-400/55'
+                  : hudWeatherMeta.tone === 'autumn'
+                  ? 'bg-amber-950/88 hover:bg-amber-900 text-amber-200 border-amber-400/55'
+                  : hudWeatherMeta.tone === 'spring'
+                  ? 'bg-emerald-950/88 hover:bg-emerald-900 text-lime-200 border-lime-400/50'
+                  : 'bg-[#120e0a]/85 hover:bg-[#1b1510]/95 text-emerald-200 border-emerald-500/45'
+              }`}
+              title={t(hudWeatherMeta.tooltipRu, hudWeatherMeta.tooltipEn)}
+            >
+              <span>{hudWeatherMeta.icon} </span>
+              <span className="hidden sm:inline">{t(hudWeatherMeta.fullRu, hudWeatherMeta.fullEn)}</span>
+              <span className="sm:hidden">{t(hudWeatherMeta.shortRu, hudWeatherMeta.shortEn)}</span>
+            </button>
+
+            {primaryHotspot && (
+              <button
+                type="button"
+                onClick={focusHotspotSmoothly}
+                className={`px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap cursor-pointer transition border backdrop-blur-md shadow-lg ${
+                  primaryHotspot.kind === 'siege'
+                    ? 'bg-rose-950/90 hover:bg-rose-900 text-rose-100 border-rose-400/65'
+                    : 'bg-amber-950/90 hover:bg-amber-900 text-amber-100 border-amber-400/60'
+                }`}
+                title={t(
+                  `Плавный перелёт 3D-камеры к горячей точке: ${primaryHotspot.labelRu}`,
+                  `Smoothly glide 3D camera to hotspot: ${primaryHotspot.labelEn}`
+                )}
+              >
+                <span>🎯 </span>
+                <span className="hidden md:inline">{t(primaryHotspot.labelRu, primaryHotspot.labelEn)}</span>
+                <span className="md:hidden">{t(primaryHotspot.shortRu, primaryHotspot.shortEn)}</span>
+              </button>
+            )}
+          </div>
 
           {cameraMenuOpen && (
             <div className="mt-1.5 w-[min(88vw,340px)] bg-[#120e0a]/95 backdrop-blur-xl border border-amber-500/50 rounded-xl p-2.5 shadow-2xl space-y-2 text-[10.5px]">
@@ -4659,7 +4766,7 @@ export default function CaucasusTable3DViewport({
         )}
 
         {/* Правый угол: компактные стратегические индикаторы (Голод / Крымское окно) и всплывающая кнопка «Разведка» */}
-        <div className="pointer-events-auto relative flex flex-wrap items-center justify-end gap-1.5">
+        <div className="pointer-events-auto relative shrink-0 flex flex-wrap items-center justify-end gap-1.5">
           {leaderStressData?.isFamine && (
             <button
               type="button"
@@ -4668,9 +4775,14 @@ export default function CaucasusTable3DViewport({
                 const shali = (naibates || []).find((n) => n.id === 'shali');
                 if (shali?.coords) {
                   const sw = mapToWorld(shali.coords.x, shali.coords.y);
-                  orbitRef.current.targetX = Math.max(-24, Math.min(24, sw.wx));
-                  orbitRef.current.targetZ = Math.max(-18, Math.min(18, sw.wz));
-                  orbitRef.current.radius = Math.min(orbitRef.current.radius, 28);
+                  setCameraPresetLabel('focus');
+                  glideCameraTo({
+                    yaw: orbitRef.current.yaw,
+                    pitch: 0.54,
+                    radius: Math.min(orbitRef.current.radius, 28),
+                    targetX: Math.max(-24, Math.min(24, sw.wx)),
+                    targetZ: Math.max(-18, Math.min(18, sw.wz))
+                  });
                 }
               }}
               className="px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg bg-rose-950/92 hover:bg-rose-900 text-rose-100 border-rose-400/75 animate-pulse"
@@ -4726,7 +4838,7 @@ export default function CaucasusTable3DViewport({
             <button
               type="button"
               onClick={() => setIntelPanelOpen((v) => !v)}
-              className={`relative px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1 ${
+              className={`relative px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1 ${
                 intelPanelOpen
                   ? 'bg-teal-500 text-stone-950 border-teal-200'
                   : reconIntel.hiddenColumnsCount > 0
@@ -4738,9 +4850,11 @@ export default function CaucasusTable3DViewport({
                 'AI Intelligence HQ: Imperial general intents, mountain fog of war & kunak spy rings'
               )}
             >
-              <span>👁️ {t(`Разведка ${reconIntel.coveragePct}%`, `Intel ${reconIntel.coveragePct}%`)}</span>
+              <span className="whitespace-nowrap">
+                👁️ {t(`Разведка ${reconIntel.coveragePct}%`, `Intel ${reconIntel.coveragePct}%`)}
+              </span>
               {reconIntel.hiddenColumnsCount > 0 && (
-                <span className="px-1 rounded bg-rose-600 text-white text-[9px] hud-num font-extrabold">
+                <span className="px-1 rounded bg-rose-600 text-white text-[9px] hud-num font-extrabold whitespace-nowrap shrink-0">
                   ?{reconIntel.hiddenColumnsCount}
                 </span>
               )}

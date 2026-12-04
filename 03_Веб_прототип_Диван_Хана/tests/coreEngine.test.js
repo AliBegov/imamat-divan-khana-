@@ -46,8 +46,12 @@ import { SEASONS, SEASONS_EN } from '../src/data/appContent.js';
 import {
   buildTerrainRibbonGeometryData,
   computeParabolicArcPoint,
+  computeSpatialWeatherAudioProfile,
+  resolveHudWeatherPillMeta,
   resolveSeasonalAtmosphereConfig,
-  sampleTerrainRoutePoints
+  sampleTerrainRoutePoints,
+  selectPrimary3DHotspot,
+  stepOrbitCameraGlide
 } from '../src/game/vfxMath3D.js';
 import {
   CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859,
@@ -2528,4 +2532,84 @@ test('116. sampleTerrainRoutePoints subdivides long column marches and queries t
   assert.equal(sampled[0].y, 0);
   assert.equal(sampled[sampled.length - 1].x, 10);
   assert.ok(Math.abs(sampled[sampled.length - 1].y - 2.0) < 1e-6);
+});
+
+test('117. computeSpatialWeatherAudioProfile creates authentic seasonal wind, blizzard, rain, and snowmelt river acoustic profiles', () => {
+  const summer = computeSpatialWeatherAudioProfile({ seasonPhase: 'summer', weatherMode: 'clear', mode: 'strategic' });
+  const winterBlizz = computeSpatialWeatherAudioProfile({ seasonPhase: 'winter', weatherMode: 'snow', mode: 'strategic' });
+  const rain = computeSpatialWeatherAudioProfile({ seasonPhase: 'autumn', weatherMode: 'rain', mode: 'strategic' });
+  const spring = computeSpatialWeatherAudioProfile({ seasonPhase: 'spring', weatherMode: 'clear', mode: 'strategic' });
+
+  assert.ok(winterBlizz.windGain > summer.windGain * 4);
+  assert.ok(winterBlizz.windFreqHz < summer.windFreqHz);
+  assert.ok(winterBlizz.riverGainMult < summer.riverGainMult);
+  assert.ok(rain.precipGain > winterBlizz.precipGain);
+  assert.ok(rain.precipFreqHz > winterBlizz.precipFreqHz);
+  assert.ok(spring.riverGainMult > summer.riverGainMult);
+});
+
+test('118. stepOrbitCameraGlide smoothly damps camera orbit with shortest-angle yaw wrap and settles cleanly', () => {
+  let cam = { yaw: 3.0, pitch: 0.76, radius: 47.5, targetX: 0, targetZ: 0 };
+  const goal = { yaw: -3.0, pitch: 0.52, radius: 26.0, targetX: 10, targetZ: -6 };
+
+  const step1 = stepOrbitCameraGlide(cam, goal, 0.05, 5.5);
+  assert.equal(step1.arrived, false);
+  // Shortest path from +3.0 to -3.0 rad wraps past +PI (so yaw moves upward toward +PI, not downward through 0!)
+  assert.ok(step1.next.yaw > 3.0);
+  assert.ok(step1.next.targetX > 0 && step1.next.targetX < 10);
+  assert.ok(step1.next.radius < 47.5 && step1.next.radius > 26.0);
+
+  let cur = cam;
+  let settled = false;
+  for (let i = 0; i < 60; i += 1) {
+    const r = stepOrbitCameraGlide(cur, goal, 0.05, 5.5);
+    cur = r.next;
+    if (r.arrived) {
+      settled = true;
+      break;
+    }
+  }
+  assert.equal(settled, true);
+  assert.equal(cur.targetX, goal.targetX);
+  assert.equal(cur.radius, goal.radius);
+});
+
+test('119. resolveHudWeatherPillMeta returns 100% bilingual RU/EN labels and tooltips across all seasons and weather modes', () => {
+  const combos = [
+    { seasonPhase: 'summer', effectiveWeather: 'clear', weatherMode3D: 'auto' },
+    { seasonPhase: 'spring', effectiveWeather: 'clear', weatherMode3D: 'auto' },
+    { seasonPhase: 'autumn', effectiveWeather: 'rain', weatherMode3D: 'auto' },
+    { seasonPhase: 'winter', effectiveWeather: 'snow', weatherMode3D: 'snow' }
+  ];
+  combos.forEach((c) => {
+    const meta = resolveHudWeatherPillMeta(c);
+    assert.ok(meta.fullRu && meta.fullEn && meta.shortRu && meta.shortEn);
+    assert.ok(meta.tooltipRu && meta.tooltipEn);
+    assert.equal(detectCyrillicLeaksInEnglishText(meta.fullEn).leakCount, 0);
+    assert.equal(detectCyrillicLeaksInEnglishText(meta.shortEn).leakCount, 0);
+    assert.equal(detectCyrillicLeaksInEnglishText(meta.tooltipEn).leakCount, 0);
+  });
+  const blizz = resolveHudWeatherPillMeta({ seasonPhase: 'winter', effectiveWeather: 'snow', weatherMode3D: 'snow' });
+  assert.equal(blizz.tone, 'winter');
+  assert.equal(blizz.isManualOverride, true);
+});
+
+test('120. selectPrimary3DHotspot picks highest-pressure besieged naibate first, falling back to visible Imperial column', () => {
+  const naibs = [
+    { id: 'shali', name: 'Шали', nameEn: 'Shali', underSiege: true, imperialPressure: 82, coords: { x: 240, y: 180 } },
+    { id: 'gergebil', name: 'Гергебиль', nameEn: 'Gergebil', underSiege: true, imperialPressure: 91, coords: { x: 460, y: 240 } }
+  ];
+  const hSiege = selectPrimary3DHotspot({ naibates: naibs, liveImperialColumns: [] });
+  assert.equal(hSiege.kind, 'siege');
+  assert.equal(hSiege.id, 'gergebil');
+  assert.equal(detectCyrillicLeaksInEnglishText(hSiege.labelEn).leakCount, 0);
+
+  const quietNaibs = naibs.map((n) => ({ ...n, underSiege: false }));
+  const cols = [
+    { id: 'col_1', nameRu: 'Колонна Воронцова', nameEn: 'Vorontsov Column', commanderRu: 'Кн. Воронцов', commanderEn: 'Prince Vorontsov', fogHidden: false, status: 'advancing', x: 300, y: 150 }
+  ];
+  const hCol = selectPrimary3DHotspot({ naibates: quietNaibs, liveImperialColumns: cols });
+  assert.equal(hCol.kind, 'column');
+  assert.equal(hCol.id, 'col_1');
+  assert.equal(detectCyrillicLeaksInEnglishText(hCol.labelEn).leakCount, 0);
 });

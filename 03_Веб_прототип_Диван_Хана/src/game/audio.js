@@ -9,6 +9,8 @@ import {
   resolveAdaptiveMusicState
 } from './adaptiveAudioEngine.js';
 
+import { computeSpatialWeatherAudioProfile } from './vfxMath3D.js';
+
 let sharedCtx = null;
 let sharedMasterOut = null;
 let ambientRig = null;
@@ -991,8 +993,36 @@ function ensureSpatialBattleRig(ctx, out) {
   precipFilter.connect(precipGain);
   precipGain.connect(out);
 
+  // 5. Объёмный сезонный слой горного ветра и воя зимней метели (bandpass + LFO-порывы)
+  const windSrc = ctx.createBufferSource();
+  windSrc.buffer = wBuf;
+  windSrc.loop = true;
+  windSrc.playbackRate.setValueAtTime(0.62, ctx.currentTime);
+
+  const windFilter = ctx.createBiquadFilter();
+  windFilter.type = 'bandpass';
+  windFilter.frequency.setValueAtTime(520, ctx.currentTime);
+  windFilter.Q.setValueAtTime(2.0, ctx.currentTime);
+
+  const windGustLfo = ctx.createOscillator();
+  windGustLfo.type = 'sine';
+  windGustLfo.frequency.setValueAtTime(0.17, ctx.currentTime);
+  const windGustDepth = ctx.createGain();
+  windGustDepth.gain.setValueAtTime(95, ctx.currentTime);
+  windGustLfo.connect(windGustDepth);
+  windGustDepth.connect(windFilter.frequency);
+
+  const windGain = ctx.createGain();
+  windGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+
+  windSrc.connect(windFilter);
+  windFilter.connect(windGain);
+  windGain.connect(out);
+
   riverSrc.start();
   precipSrc.start();
+  windSrc.start();
+  windGustLfo.start();
 
   spatialRig = {
     ctx,
@@ -1002,7 +1032,9 @@ function ensureSpatialBattleRig(ctx, out) {
     riverPanner,
     riverGain,
     precipFilter,
-    precipGain
+    precipGain,
+    windFilter,
+    windGain
   };
   return spatialRig;
 }
@@ -1035,13 +1067,16 @@ export const suspendSpatialBattleAudio = () => {
     const now = sharedCtx.currentTime;
     spatialRig.riverGain.gain.setTargetAtTime(0.0001, now, 0.18);
     spatialRig.precipGain.gain.setTargetAtTime(0.0001, now, 0.18);
+    if (spatialRig.windGain) {
+      spatialRig.windGain.gain.setTargetAtTime(0.0001, now, 0.22);
+    }
   } catch {
     // Игнорируем закрытый контекст
   }
 };
 
 /**
- * Синхронизирует 3D-слушателя WebAudio с камерой Three.js и позиционирует шум горной реки / осадков.
+ * Синхронизирует 3D-слушателя WebAudio с камерой Three.js и позиционирует шум горной реки, ветра и осадков.
  */
 export const updateSpatialBattleScape = ({
   enabled = true,
@@ -1049,6 +1084,7 @@ export const updateSpatialBattleScape = ({
   camera = null,
   riverPoint = null,
   weatherMode = 'clear',
+  seasonPhase = 'summer',
   masterVolume = 0.85
 } = {}) => {
   if (typeof window === 'undefined') return;
@@ -1098,10 +1134,16 @@ export const updateSpatialBattleScape = ({
       }
     }
 
+    const weatherAudio = computeSpatialWeatherAudioProfile({
+      seasonPhase,
+      weatherMode,
+      mode
+    });
+
     if (riverPoint) {
       setNodePos3D(rig.riverPanner, riverPoint.x || 0, riverPoint.y || 1.1, riverPoint.z || 0, now);
       const baseRiverGain =
-        mode === 'gorge' ? 0.22 : mode === 'forest' ? 0.14 : 0.085;
+        (mode === 'gorge' ? 0.22 : mode === 'forest' ? 0.14 : 0.085) * weatherAudio.riverGainMult;
       const riverFreq = mode === 'gorge' ? 560 : 790;
       rig.riverFilter.frequency.setTargetAtTime(riverFreq, now, 0.25);
       rig.riverGain.gain.setTargetAtTime(baseRiverGain * vol, now, 0.18);
@@ -1109,14 +1151,13 @@ export const updateSpatialBattleScape = ({
       rig.riverGain.gain.setTargetAtTime(0.0001, now, 0.2);
     }
 
-    if (weatherMode === 'rain') {
-      rig.precipFilter.frequency.setTargetAtTime(1920, now, 0.3);
-      rig.precipGain.gain.setTargetAtTime(0.055 * vol, now, 0.25);
-    } else if (weatherMode === 'snow') {
-      rig.precipFilter.frequency.setTargetAtTime(420, now, 0.3);
-      rig.precipGain.gain.setTargetAtTime(0.032 * vol, now, 0.25);
-    } else {
-      rig.precipGain.gain.setTargetAtTime(0.0001, now, 0.25);
+    rig.precipFilter.frequency.setTargetAtTime(weatherAudio.precipFreqHz, now, 0.3);
+    rig.precipGain.gain.setTargetAtTime(weatherAudio.precipGain * vol, now, 0.25);
+
+    if (rig.windFilter && rig.windGain) {
+      rig.windFilter.frequency.setTargetAtTime(weatherAudio.windFreqHz, now, 0.35);
+      rig.windFilter.Q.setTargetAtTime(weatherAudio.windQ, now, 0.35);
+      rig.windGain.gain.setTargetAtTime(weatherAudio.windGain * vol, now, 0.3);
     }
   } catch {
     // Безопасный выход при недоступном аудиоконтексте

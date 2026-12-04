@@ -2591,7 +2591,8 @@ export default function GorgeCutaway3DViewport({
         riverPoint: isForestDefile
           ? { x: 0.0, y: 1.2, z: clampedRiverZ }
           : { x: 0.45 + Math.sin(clampedRiverZ * 0.22) * 1.05, y: 1.18, z: clampedRiverZ },
-        weatherMode: isCutawayActive ? 'clear' : curWeather
+        weatherMode: isCutawayActive ? 'clear' : curWeather,
+        seasonPhase: curWeather === 'snow' ? 'winter' : curWeather === 'rain' ? 'autumn' : 'summer'
       });
 
       // 6. Затухание вспышек, полёт трассеров штуцеров, бомб и клубов дыма

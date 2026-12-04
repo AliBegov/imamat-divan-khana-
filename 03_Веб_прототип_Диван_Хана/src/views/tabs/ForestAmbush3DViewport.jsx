@@ -1915,7 +1915,8 @@ export default function ForestAmbush3DViewport({
         mode: 'forest',
         camera,
         riverPoint: { x: c.panX, y: sampleForestY(c.panX, streamZ), z: streamZ },
-        weatherMode: fWeather
+        weatherMode: fWeather,
+        seasonPhase: fWeather === 'snow' ? 'winter' : 'autumn'
       });
 
       precipSys.setMode(fWeather);
