@@ -111,7 +111,7 @@ export default function DispatchesModal({
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2">
                         <span className="text-[11px] font-mono text-amber-300">
-                          🏛️ {activeDispatch.archiveCipher}
+                          🏛️ {t(activeDispatch.archiveCipher, activeDispatch.archiveCipherEn || activeDispatch.archiveCipher)}
                         </span>
                         <span className="text-sm font-serif text-lime-300 font-bold">
                           {activeDispatch.arabicHeader}
@@ -150,7 +150,7 @@ export default function DispatchesModal({
                                 ))}
                               </div>
                               <span className="px-2 py-0.5 rounded bg-lime-950/90 border border-lime-400/50 text-[10px] font-mono font-bold text-lime-200">
-                                {activeDispatch.year} • BOA / РГВИА
+                                {activeDispatch.year} • {t('BOA / РГВИА', 'BOA / RGVIA')}
                               </span>
                             </div>
                           )}

@@ -122,41 +122,41 @@ export default function FieldManualModal({
                             <td className="py-2 pr-3 font-sans font-semibold text-stone-300">
                               {t('1. Пассивный Адат (без Низамов)', '1. Passive Adat Baseline')}
                             </td>
-                            <td className="py-2 px-2 text-red-400">0.0% (8.4 осад)</td>
-                            <td className="py-2 px-2 text-red-400">0.0% (7.5 осад)</td>
-                            <td className="py-2 px-2 text-red-400">0.0% (8.2 осад)</td>
-                            <td className="py-2 px-2 text-red-400">0.0% (9.4 осад)</td>
+                            <td className="py-2 px-2 text-red-400">0.0% (9.8 {t('осад', 'sieges')})</td>
+                            <td className="py-2 px-2 text-red-400">0.0% (9.9 {t('осад', 'sieges')})</td>
+                            <td className="py-2 px-2 text-red-400">0.0% (9.8 {t('осад', 'sieges')})</td>
+                            <td className="py-2 px-2 text-red-400">0.0% (9.8 {t('осад', 'sieges')})</td>
                             <td className="py-2 pl-2 text-red-400 font-bold">0.0%</td>
                           </tr>
                           <tr>
                             <td className="py-2 pr-3 font-sans font-semibold text-stone-300">
-                              {t('2. Алчный закят (без мухтасибов)', '2. Greedy Zakat (No Muhtasibs)')}
+                              {t('2. Стамбул + закят (без Низамов и Шали)', '2. Istanbul + Zakat (No Nizams/Shali)')}
                             </td>
-                            <td className="py-2 px-2 text-red-400">0.0% (32% перехв.)</td>
-                            <td className="py-2 px-2 text-red-400">0.0% (41% перехв.)</td>
-                            <td className="py-2 px-2 text-red-400">0.0% (35% перехв.)</td>
-                            <td className="py-2 px-2 text-red-400">0.0% (39% перехв.)</td>
+                            <td className="py-2 px-2 text-red-400">0.0% (33% {t('перехв.', 'interc.')})</td>
+                            <td className="py-2 px-2 text-red-400">0.0% (42% {t('перехв.', 'interc.')})</td>
+                            <td className="py-2 px-2 text-red-400">0.0% (36% {t('перехв.', 'interc.')})</td>
+                            <td className="py-2 px-2 text-red-400">0.0% (40% {t('перехв.', 'interc.')})</td>
                             <td className="py-2 pl-2 text-red-400 font-bold">0.0%</td>
                           </tr>
                           <tr>
                             <td className="py-2 pr-3 font-sans font-semibold text-sky-200">
-                              {t('3. Опора на порох и блиндажи', '3. Military Powder & Blindages')}
+                              {t('3. Низамы + Шали (без Стамбула)', '3. Nizams & Shali (No Istanbul)')}
                             </td>
-                            <td className="py-2 px-2 text-amber-300 font-bold">38.3% (Зул. 28.7%)</td>
-                            <td className="py-2 px-2 text-emerald-300 font-bold">61.7% (Зул. 18.1%)</td>
-                            <td className="py-2 px-2 text-amber-300 font-bold">44.3% (Зул. 30.1%)</td>
-                            <td className="py-2 px-2 text-rose-400 font-bold">1.4% (Зул. 54.0%)</td>
-                            <td className="py-2 pl-2 text-sky-300 font-bold">88.5%</td>
+                            <td className="py-2 px-2 text-amber-300 font-bold">57.7% ({t('осад', 'sieges')} 2.6)</td>
+                            <td className="py-2 px-2 text-emerald-300 font-bold">68.6% ({t('осад', 'sieges')} 1.9)</td>
+                            <td className="py-2 px-2 text-emerald-300 font-bold">67.1% ({t('осад', 'sieges')} 2.1)</td>
+                            <td className="py-2 px-2 text-amber-300 font-bold">33.9% ({t('Зул.', 'Zul.')} 2.2%)</td>
+                            <td className="py-2 pl-2 text-sky-300 font-bold">73.3%</td>
                           </tr>
                           <tr className="bg-emerald-950/25">
                             <td className="py-2 pr-3 font-sans font-bold text-emerald-300">
-                              ★ {t('4. Мастер-стратегия Диван-ханы', '4. Divan-Khana Master Strategy')}
+                              ★ {t('4. Мастер-стратегия (Низамы + Шали + Порта)', '4. Divan-Khana Master Strategy')}
                             </td>
-                            <td className="py-2 px-2 text-emerald-400 font-bold">100.0% (0.7 осад)</td>
-                            <td className="py-2 px-2 text-emerald-400 font-bold">100.0% (0.6 осад)</td>
-                            <td className="py-2 px-2 text-emerald-400 font-bold">100.0% (0.6 осад)</td>
-                            <td className="py-2 px-2 text-emerald-300 font-bold">98.4% (1.6 осад)</td>
-                            <td className="py-2 pl-2 text-emerald-400 font-extrabold">100.0%</td>
+                            <td className="py-2 px-2 text-emerald-400 font-bold">86.2% (2.0 {t('осад', 'sieges')})</td>
+                            <td className="py-2 px-2 text-emerald-400 font-bold">91.6% (1.3 {t('осад', 'sieges')})</td>
+                            <td className="py-2 px-2 text-emerald-400 font-bold">91.5% (1.6 {t('осад', 'sieges')})</td>
+                            <td className="py-2 px-2 text-emerald-300 font-bold">62.5% (2.8 {t('осад', 'sieges')})</td>
+                            <td className="py-2 pl-2 text-emerald-400 font-extrabold">96.5%</td>
                           </tr>
                         </tbody>
                       </table>

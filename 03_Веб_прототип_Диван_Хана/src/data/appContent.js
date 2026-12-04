@@ -201,6 +201,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Третий имам Дагестана и Чечни (1834–1859), Сердар-ы Экрем',
       subtitleEn: 'Third Imam of Dagestan & Chechnya (1834–1859), Serdar-ı Ekrem',
       archiveRef: 'Глава 26 и 30 • ГАРФ / Эрмитаж • Литография В. Ф. Тимма (1859)',
+      archiveRefEn: 'Ch. 26 & 30 • GARF / Hermitage • Lithograph by W. F. Timm (1859)',
       descRu:
         'Канонический прижизненный фотопортрет 62-летнего Шамиля в ателье Андрея Деньера на Невском проспекте. На груди тёмной суконной черкески — 18 газырей с чернёными серебряными колпачками, на голове — белая кисейная чалма имама поверх папахи.',
       descEn:
@@ -220,6 +221,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Предводитель аварской конницы и герой повести Л. Н. Толстого',
       subtitleEn: 'Commander of Avar Cavalry & Subject of Leo Tolstoy’s Novella',
       archiveRef: 'Глава 16 и 27 • Русский музей (СПб) • Зарисовка с натуры 1851 г.',
+      archiveRefEn: 'Ch. 16 & 27 • Russian Museum (St. Petersburg) • Life Sketch (1851)',
       descRu:
         'Портрет написан князем Григорием Гагариным в Тифлисе за четыре месяца до трагического прорыва и гибели Хаджи-Мурата под Нухой (23 апреля 1852 г.). В игре отражён экстремальным сочетанием Смелости (99%) и Гордыни (94%).',
       descEn:
@@ -239,6 +241,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Несгибаемый чеченский наиб, привязываемый мюридами к седлу боевого коня',
       subtitleEn: 'Indomitable Chechen Naib Strapped to His Warhorse Saddle by Murids Before Battle',
       archiveRef: 'Глава 13, 21 и 26 • Хроники Даргинского похода (1845) и обороны Гуниба (1859)',
+      archiveRefEn: 'Ch. 13, 21 & 26 • Chronicles of Dargo (1845) & Siege of Gunib (1859)',
       descRu:
         'Потеряв в боях глаз, руку и ногу, наиб Беноя Байсунгур продолжал водить чеченские сотни в шашечные атаки, привязанный ремнями к седлу. В игре обладает максимальными показателями Имана (97%) и Смелости (100%) при полном отсутствии Алчности (8%).',
       descEn:
@@ -258,6 +261,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Гуманизм на поле брани: спасение раненых солдат и пленных горцев под скалами Андалала',
       subtitleEn: 'Humanitarianism on the Battlefield: Saving Wounded Soldiers & Highlanders Beneath Andalal',
       archiveRef: 'Глава 15 и 29 • «Отчёт о путешествии по Кавказу» Н. И. Пирогова (1849) • Музей в с. Салта',
+      archiveRefEn: 'Ch. 15 & 29 • N. I. Pirogov’s Caucasus Medical Report (1849) • Salta Museum',
       descRu:
         'В августе 1847 года под стенами осаждённого аула Салты великий хирург Николай Иванович Пирогов впервые в истории военной медицины провёл 100 операций под эфирным наркозом прямо в полевом перевязочном пункте, оказывая помощь как русским солдатам, так и раненым мюридам.',
       descEn:
@@ -277,6 +281,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Трагический эпилог «Малого газавата» 1877 года в Чечне и Дагестане',
       subtitleEn: 'Tragic Epilogue of the 1877 “Lesser Ghazawat” Uprising in Chechnya & Dagestan',
       archiveRef: 'Глава 25 • Хроника Гасана Алкадари «Асари-Дагестан» и рукописи Согратля (1877)',
+      archiveRefEn: 'Ch. 25 • Hasan Alkadari’s Asari-Dagestan & Sogratl Manuscripts (1877)',
       descRu:
         'Во время Русско-турецкой войны 1877–1878 гг. восстание охватило Ичкерию и Дагестан. Несмотря на предостережение 85-летнего учёного шейха Абдурахмана-Хаджи ас-Сугури о девятикратном перевесе казённой нарезной артиллерии, его сын Мухаммад-Хаджи разделил судьбу своего народа до конца при обороне Согратля.',
       descEn:
@@ -296,6 +301,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Выпускник инженерной школы Ибрагим-паши в Каире, строитель бастионов Гергебиля и Чоха',
       subtitleEn: 'Graduate of Ibrahim Pasha’s Cairo Military School, Builder of Gergebil & Chokh',
       archiveRef: 'Глава 15 и 19 • РГВИА Ф. 846 (ВУА) • Чертежи полковника Д. А. Милютина',
+      archiveRefEn: 'Ch. 15 & 19 • RGVIA Fond 846 (VUA) • Blueprints by Col. D. A. Milyutin',
       descRu:
         'Чеченец из аула Алды, служивший офицером в Египте и вернувшийся к Шамилю в 1840 г. Внедрил зигзагообразные траншеи, 3-слойные дубовые блиндажи и акустический пеленг сапёрных подкопов медным тазом с водой.',
       descEn:
@@ -315,6 +321,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Батальное полотно (16:9 Key Art): встреча конницы Имамата и офицеров Кавказского корпуса',
       subtitleEn: 'Historical Key Art (16:9): Imam Shamil’s Horsemen Meeting Caucasian Corps Officers',
       archiveRef: 'Глава 18 и 29 • АКАК, т. XI • Мемуары Е. А. Вердеревского и А. Руновского',
+      archiveRefEn: 'Ch. 18 & 29 • AKAK Vol. XI • Memoirs of E. A. Verderevsky & A. Runovsky',
       descRu:
         'На каменистом броде пограничной реки Мичик у Куринского укрепления 10 (22) марта 1855 г. состоялся исторический размен: семьи княгинь Чавчавадзе и Орбелиани были возвращены в обмен на старшего сына Шамиля — поручика российского уланского полка Джамалуддина, выданного аманатом при штурме Ахульго в 1839 г.',
       descEn:
@@ -334,6 +341,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Преемник престола Имамата, предводитель конного похода на Цинандали (1854)',
       subtitleEn: 'Designated Heir of the Imamate & Commander of the 1854 Tsinandali Raid',
       archiveRef: 'Глава 18 и 26 • Прижизненный фотопортрет из альбома Кавказского наместничества',
+      archiveRefEn: 'Ch. 18 & 26 • Lifetime Photograph from the Caucasus Viceroyalty Album',
       descRu:
         'Средний сын Шамиля, назначенный наибом стратегического общества Карата в 1850 г. и провозглашённый наследником Имамата на съезде в Анди. В 1854 г. совершил стремительный рейд за Алазань, захватив усадьбу князя Д. И. Чавчавадзе для выкупа своего старшего брата Джамалуддина.',
       descEn:
@@ -353,6 +361,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Влиятельнейший кадий и мудир Нагорного Дагестана, хранитель неприступного Телетля',
       subtitleEn: 'Preeminent Qadi & Mudir of Highland Dagestan, Guardian of Fortress Teletl',
       archiveRef: 'Глава 05 и 26 • Хроника Мухаммед-Тахира аль-Карахи • Фотография 1860-х гг.',
+      archiveRefEn: 'Ch. 05 & 26 • Chronicle of Muhammad-Tahir al-Qarakhi • 1860s Photograph',
       descRu:
         'Алим и полководец из аула Телетль, самостоятельно правивший обширным округом в среднем Дагестане до объединения с Шамилем. На груди черкески — серебряный орден мудира кубачинской работы с чернью и арабской вязью.',
       descEn:
@@ -372,6 +381,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Мастер маневренной обороны предгорных просек и лесных завалов на Гойте и Аргуне',
       subtitleEn: 'Master of Mobile Abatis Defense Along the Goita & Argun Forest Clearings',
       archiveRef: 'Глава 05, 17 и 26 • Прижизненный фотопортрет мудира Талхига (Шали / Ведено)',
+      archiveRefEn: 'Ch. 05, 17 & 26 • Lifetime Photograph of Mudir Talkhig (Shali / Vedeno)',
       descRu:
         'Один из самых дальновидных чеченских мудиров Шамиля, организовавший систему конных пикетов, сигнальных башен и подвижных орудийных батарей против зимних вырубок генерала Барятинского.',
       descEn:
@@ -391,6 +401,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Владетельный султан Илису и генерал-майор, перешедший под знамёна Имамата в 1844 г.',
       subtitleEn: 'Ruling Sultan of Elisu & Major General Who Joined the Imamate in 1844',
       archiveRef: 'Глава 05, 16 и 26 • АКАК, т. IX–X • Прижизненный портрет из тифлисского собрания',
+      archiveRefEn: 'Ch. 05, 16 & 26 • AKAK Vols. IX–X • Lifetime Portrait, Tiflis Collection',
       descRu:
         'Бывший владетель Илисуйского султаната, привнесший в Диван-хану опыт регулярного штабного управления и дипломатические связи с Закавказьем и Османской Портой. Тесть Гази-Мухаммада.',
       descEn:
@@ -410,6 +421,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Создатель Меджлиса и судов Махкама среди адыгских обществ Западного Кавказа (1848–1859)',
       subtitleEn: 'Founder of the Circassian Majlis & Mahkama Courts on the Western Caucasus Coast (1848–1859)',
       archiveRef: 'Глава 05 и 23 • Османский архив BOA • Гравюра и портрет 1850-х гг.',
+      archiveRefEn: 'Ch. 05 & 23 • Ottoman Archive BOA • 1850s Engraving & Portrait',
       descRu:
         'Уроженец аула Гонода, направленный Шамилем в 1848 г. к черкесским племенам за Кубанью. Учредил укреплённые мухаafизские посты, собирал ополчение шапсугов и абадзехов и координировал приём турецких фелук с порохом.',
       descEn:
@@ -429,6 +441,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Главный стратегический оппонент Шамиля в Даргинском походе (1845) и осадах Гергебиля и Салты (1847)',
       subtitleEn: 'Shamil’s Principal Strategic Adversary in the Dargo Expedition (1845) and Sieges of 1847',
       archiveRef: 'Глава 13, 15 и 17 • Архив князя Воронцова (АКВ) • Парадный портрет Ф. Крюгера',
+      archiveRefEn: 'Ch. 13, 15 & 17 • Prince Vorontsov Archive (AKV) • Ceremonial Portrait by F. Krüger',
       descRu:
         'Фельдмаршал и светлейший князь, возглавивший в 1845 г. поход на Дарго, а после тяжелейших потерь в Ичкерийском лесу перешедший к планомерной осаде горных твердынь и прорубке широких лесных просек.',
       descEn:
@@ -449,6 +462,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Эталон кавказской металлургии XIX века и холодного оружия мюридов',
       subtitleEn: 'Pinnacle of 19th-Century Caucasian Metallurgy & Close-Combat Steel',
       archiveRef: 'Глава 03 • Государственный исторический музей (ГИМ) • Кавказский арсенал',
+      archiveRefEn: 'Ch. 03 • State Historical Museum (GIM) • Caucasian Arsenal',
       descRu:
         'Клинки кузнецов династии Базалая из Казанища и Чиркея ковались из многослойной сварочной стали с глубокими асимметричными долами, пробивавшими сукно и кольчугу. При исчерпании 18 газырей дают +35% к натиску в рукопашной.',
       descEn:
@@ -468,6 +482,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Серебро, медь, позолота, гравировка и чеканка • Нац. музей РД им. А. Тахо-Годи',
       subtitleEn: 'Silver, copper, gilding, engraving & chasing • National Museum of Dagestan',
       archiveRef: 'Глава 02 и 06 • Национальный музей Республики Дагестан им. А. Тахо-Годи (фото: Ashab, CC BY-SA 4.0)',
+      archiveRefEn: 'Ch. 02 & 06 • National Museum of Dagestan (Photo: Ashab, CC BY-SA 4.0)',
       descRu:
         'Витрина из 25 подлинных наградных знаков Имамата: выпуклые позолоченные медальоны с умбонами, крупные восьмилепестковые фестончатые звёзды мудиров, круглый знак с выгравированной шашкой, прорезные розетки, серебряный полумесяц «хиляль» и чеканные диски-медали с арабской вязью для нашивки на черкеску.',
       descEn:
@@ -487,6 +502,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Собственная артиллерия Имамата и двухъярусные селитренные варницы Гуниба',
       subtitleEn: 'Indigenous Imamate Artillery & Two-Tiered Saltpeter Works of Gunib',
       archiveRef: 'Глава 03 и 04 • Военно-исторический музей артиллерии (СПб)',
+      archiveRefEn: 'Ch. 03 & 04 • Military-Historical Museum of Artillery (St. Petersburg)',
       descRu:
         'В столице Дарго-Ведено под руководством устаза Джабраила и беглых мастеровых переплавляли трофейную медь и чугунные ядра в лёгкие горные орудия, снабжаемые порохом с водяных мельниц реки Ахк-Таш.',
       descEn:
@@ -507,6 +523,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'По съёмке Генерального штаба кап. Д. А. Милютина (РГВИА Ф. 846, Оп. 16)',
       subtitleEn: 'Surveyed by General Staff Capt. D. A. Milyutin (RGVIA Fond 846, Op. 16)',
       archiveRef: 'Глава 11 и 28 • Карта `tactical_ahulgo_citadel_hm16.r16` (2017×2017 SRTM)',
+      archiveRefEn: 'Ch. 11 & 28 • Map `tactical_ahulgo_citadel_hm16.r16` (2017×2017 SRTM)',
       descRu:
         'Двойной скальный полуостров в излучине Андийского Койсу и ущелье реки Ашильта. Сурхаева башня на господствующей вершине выдержала огонь 42 орудий генерала П. Х. Граббе благодаря мёртвой зоне обрыва (47°).',
       descEn:
@@ -527,6 +544,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: 'Классическая подземная и контрминная оборона Хаджи-Юсуфа Сафарова против кн. Воронцова',
       subtitleEn: 'Hajji Yusuf Safarov’s Subterranean & Counter-Mine Defense Against Prince Vorontsov',
       archiveRef: 'Глава 15 и 28 • Карта `tactical_salti_siege_hm16.r16` (2017×2017 SRTM)',
+      archiveRefEn: 'Ch. 15 & 28 • Map `tactical_salti_siege_hm16.r16` (2017×2017 SRTM)',
       descRu:
         'Показывает расположение русских осадных параллелей, сапёрных подкопов под южную башню и встречных контрминных рукавов горцев с акустическим постом медного таза.',
       descEn:
@@ -547,6 +565,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: '12 контрольных точек сплайна AForestSplineAmbushController в вековом буковом лесу',
       subtitleEn: '12 Spline Control Points of AForestSplineAmbushController in Ancient Beech Forest',
       archiveRef: 'Глава 13 и 28 • Карта `tactical_dargo_ichkeria_hm16.r16` (2017×2017 SRTM)',
+      archiveRefEn: 'Ch. 13 & 28 • Map `tactical_dargo_ichkeria_hm16.r16` (2017×2017 SRTM)',
       descRu:
         'Схема пятиверстового лесного коридора в Ичкерии, где чеченские и андийские мюриды перерезали растянутую колонну генералов Клугенау, Викторова и Пассека завалами из подрубленных буков.',
       descEn:
@@ -568,6 +587,7 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       subtitleRu: '«من أمير المؤمنين شمويل إلى الإخوان الأحبة الحاج علي العسكري وعلي محمد والحاج نصر الله...» (8 джумада ал-ахира 1268 г. х.)',
       subtitleEn: '“From Commander of the Faithful Shamil (Shamwil) to the Beloved Brethren Hajji Ali al-Askari, Ali Muhammad & Hajji Nasrullah...” (1268 AH)',
       archiveRef: 'Глава 01, 10, 25 и 31 • Рукописный фонд ИИАЭ ДФИЦ РАН (Х. А. Омаров, «100 писем Шамиля», № 68)',
+      archiveRefEn: 'Ch. 01, 10, 25 & 31 • IIAE DFRC RAS Manuscript Fond (Kh. A. Omarov, “100 Letters of Shamil”, No. 68)',
       descRu:
         'На левой странице кодекса воспроизведён буква в букву подлинник письма Шамиля № 68 из Рукописного фонда ИИАЭ ДФИЦ РАН (изд. Х. А. Омарова, 1997): «بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ. مِنْ أَمِيرِ الْمُؤْمِنِينَ شَمْوِيلَ إِلَى الْإِخْوَانِ الْأَحِبَّةِ الْحَاجِّ عَلِيٍّ الْعَسْكَرِيِّ وَعَلِيٍّ مُحَمَّدٍ وَالْحَاجِّ نَصْرِ اللَّهِ سَلَامٌ عَلَيْكُمْ أَمَّا بَعْدُ: فَقَدْ أَتَانَا خِيَارُ جُرْكِي سَائِلِينَ مِنَّا أَمْرًا أَهَمَّ مِنْ بِنَاءِ قَرْيَتِهِمْ فِي جَبَلٍ مِنْ جِبَالِهِمْ وَإِنِّي فِي تَرَدُّدٍ وَوَسْوَسَةٍ عَظِيمَةٍ فِي حَقِّهِ فَنَأْمُرُكُمْ أَنْ تَسْتَخِيرُوا مِنْ صَمِيمِ الْفُؤَادِ فِي حَقِّهِ بِالْإِحْكَامِ وَالِاحْتِيَاطِ وَالِاجْتِهَادِ فَإِنَّهُ تَأْسِيسُ أَمْرٍ عَظِيمٍ هَذَا وَالسَّلَامُ. يَوْمُ الْإِثْنَيْنِ ٨ جُمَادَى الْآخِرَةِ سَنَةَ ١٢٦٨ هـ». На правой странице — титул хроники аль-Карахи и подлинная печать «عَبْدُهُ شَمْوِيلُ ١٢٦٦ هـ».',
       descEn:
@@ -585,8 +605,9 @@ export const HISTORICAL_MUSEUM_EXHIBITS = [
       titleRu: 'Труды проф. Х. М. Доного, Акты Кавказской археографической комиссии (АКАК) и Османский архив BOA',
       titleEn: 'Works of Prof. Kh. M. Donogo, Acts of the Caucasian Archaeographic Commission (AKAK) & Ottoman BOA',
       subtitleRu: 'Синтез трёх архивных традиций в 31 главе папки 01_Исторический_архив/ (2.23 МБ)',
-      subtitleEn: 'Synthesis of Three Archival Traditions Across 31 Chapters in 01_Исторический_архив/ (2.23 MB)',
+      subtitleEn: 'Synthesis of Three Archival Traditions Across 31 Chapters in 01_Historical_Archive/ (2.23 MB)',
       archiveRef: 'Главы 00–30 • РГВИА (Москва), ЦГИА Грузии (Тбилиси), BOA (Стамбул, фонды İ.DH и A.MKT)',
+      archiveRefEn: 'Ch. 00–30 • RGVIA (Moscow), Central Historical Archive of Georgia (Tbilisi), BOA (Istanbul, İ.DH & A.MKT)',
       descRu:
         'Каждая механика игры — от весов алчности наибов и 18 газырей до калужских дневников полковника А. И. Руновского и приёма Шамиля султаном Абдул-Азизом в Долмабахче (1869) — опирается на перекрёстную проверку трёх групп документов.',
       descEn:
@@ -616,6 +637,7 @@ export const DIPLOMATIC_DISPATCHES_ARCHIVE = [
       routeRu: 'Морской маршрут: Ведено → Шапсугия → фелука контрабандистов в Трапезунд → Стамбул',
       routeEn: 'Maritime Route: Vedeno → Circassian Coast → Trebizond Smuggler Felucca → Istanbul',
       archiveCipher: 'Османский архив BOA (Стамбул), фонд İ.DH. 284/17852 • Глава 01 и 23',
+      archiveCipherEn: 'Ottoman Archive BOA (Istanbul), Fond İ.DH. 284/17852 • Ch. 01 & 23',
       arabicHeader: 'إلى حضرة السلطان عبد المجيد خان الغازي',
       excerptRu:
         '«От эмира правоверных Шамиля в столицу Халифата. Двадцать лет наши наибы держат оборону на скалах Дагестана и в буковых лесах Ичкерии. Мы просим Высокую Порту прислать через Трапезунд штуцерный порох, английские капсюли и подтвердить фирман Сердар-ы Экрема...»',
@@ -649,6 +671,7 @@ export const DIPLOMATIC_DISPATCHES_ARCHIVE = [
       routeRu: 'Сухопутный парламентёрский коридор: Ведено → Майртуп → берег реки Мичик (10 марта 1855 г.)',
       routeEn: 'Overland Parley Corridor: Vedeno → Mayrtup → Michik River Crossing (March 10, 1855)',
       archiveCipher: 'РГВИА, ф. 846 (ВУА), д. 6588 • Мемуары А. Л. Зиссермана и А. И. Руновского • Глава 17',
+      archiveCipherEn: 'RGVIA, Fond 846 (VUA), File 6588 • Memoirs of A. L. Zisserman & A. I. Runovsky • Ch. 17',
       arabicHeader: 'معاهدة الفداء على نهر ميتشيك — عودة جمال الدين',
       excerptRu:
         '«Условия обмена на реке Мичик 10 (22) марта 1855 года: возвращение старшего сына имама поручика Джемалуддина (взятого аманатом при штурме Ахульго в 1839 г.), 16 пленных мюридов и 40 000 рублей серебром в обмен на княгинь А. И. Чавчавадзе и В. И. Орбелиани...»',
@@ -682,6 +705,7 @@ export const DIPLOMATIC_DISPATCHES_ARCHIVE = [
       routeRu: 'Тайная горная тропа: Ведено → Закаталы → Ахалцихский хребет → Карс',
       routeEn: 'Clandestine Ridge Path: Vedeno → Zaqatala → Akhaltsikhe Range → Kars',
       archiveCipher: 'Османский архив BOA, фонд A.MKT.UM • АКАК, т. XI • Глава 01 и 17',
+      archiveCipherEn: 'Ottoman Archive BOA, Fond A.MKT.UM • AKAK Vol. XI • Ch. 01 & 17',
       arabicHeader: 'رسالة إلى مشير جيش الأناضول في قارص',
       excerptRu:
         '«Конница Гази-Мухаммада спустилась с Главного хребта в Алазанскую долину, оттянув полки князя Андроникова. Требуем немедленного выдвижения анатолийских таборов к Ахалциху и высылки каравана селитры и свинца...»',
@@ -715,6 +739,7 @@ export const DIPLOMATIC_DISPATCHES_ARCHIVE = [
       routeRu: 'Конный прорыв муртазеков: Дарго-Ведено → Гехи → переправа через Терек у минарета Татартуп',
       routeEn: 'Murtazek Cavalry Breakthrough: Dargo-Vedeno → Gekhi → Terek Crossing at Tatartup Minaret',
       archiveCipher: 'РГВИА, ф. ВУА, д. 6492 • Хроника аль-Карахи (Гл. «Поход в Кабарду») • Глава 14',
+      archiveCipherEn: 'RGVIA, Fond VUA, File 6492 • Chronicle of al-Qarakhi (“Kabarda Campaign”) • Ch. 14',
       arabicHeader: 'منشور الإمام شامل إلى أمراء وعلماء قباردا',
       excerptRu:
         '«С восьмиугольной печатью Шамиля: мы перешли Сунжу и Терек с сотнями муртазеков и орудиями Хаджи-Юсуфа. Разрушайте кордонные посты Военно-Грузинской дороги и соединяйтесь со знамёнами Диван-ханы...»',
@@ -748,6 +773,7 @@ export const DIPLOMATIC_DISPATCHES_ARCHIVE = [
       routeRu: 'Парламентёр с белым значком через буковые засеки Ичкерийского леса',
       routeEn: 'Truce Envoy Across the Beech Abatis of the Ichkeria Forest',
       archiveCipher: 'АКАК, т. X • Дневник ген. Г. И. Филипсона • Глава 13',
+      archiveCipherEn: 'AKAK Vol. X • Diary of Gen. G. I. Filipson • Ch. 13',
       arabicHeader: 'مذكرة ديوان خانة بشأن تبادل الأسرى في دارغو',
       excerptRu:
         '«Диван-хана предлагает трёхдневное перемирие для выноса раненых на перевалах Анди и обмена пленных офицеров Куринского полка на задержанных караванщиков с солью и серой...»',

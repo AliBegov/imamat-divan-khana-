@@ -364,7 +364,7 @@ export default function DiplomacyTab({
                 aria-label={t('Выбрать наиба-получателя', 'Select recipient Naib')}
                 value={selectedNaibate.id}
                 onChange={(e) => setSelectedNaibateId(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-[#0e1116] border border-amber-500/50 text-amber-200 font-serif text-xs font-bold cursor-pointer focus:outline-none focus:border-amber-400"
+                className="w-full sm:w-auto max-w-full min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0e1116] border border-amber-500/50 text-amber-200 font-serif text-xs font-bold cursor-pointer focus:outline-none focus:border-amber-400"
               >
                 {naibates.map((n) => {
                   const prof = computeNaibPoliticalProfile(n, naibRivalries);

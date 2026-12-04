@@ -504,12 +504,12 @@ export default function SiegeTab({
                       : 'bg-rose-950/70 border-amber-400/70 text-amber-100'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className="px-2 py-0.5 rounded bg-rose-900/90 border border-rose-400/60 text-rose-100 font-serif font-extrabold uppercase text-[10px] shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+                    <span className="px-2 py-0.5 rounded bg-rose-900/90 border border-rose-400/60 text-rose-100 font-serif font-extrabold uppercase text-[10px] max-w-full break-words leading-snug">
                       🎯 {t(`Удар РИ (День ${siegeState.day}):`, `Imperial Strike (Day ${siegeState.day}):`)}{' '}
                       {t(enemyAssaultVector.titleRu, enemyAssaultVector.titleEn)}
                     </span>
-                    <span className="text-stone-200 truncate">
+                    <span className="text-stone-200 min-w-0 break-words sm:truncate">
                       {t(enemyAssaultVector.descRu, enemyAssaultVector.descEn)}
                     </span>
                   </div>

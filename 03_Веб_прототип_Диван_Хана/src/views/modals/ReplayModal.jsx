@@ -62,7 +62,7 @@ export default function ReplayModal({
                 <div className="p-4 border-b border-stone-800 flex flex-wrap items-center justify-between gap-2 bg-[#171c26]">
                   <div>
                     <span className="text-[10px] font-mono uppercase tracking-wider text-rose-300 block">
-                      Post-Campaign Replay & After-Action Report (AAR) • Записано ходов: {campaignHistoryLog.length}
+                      {t('Послебоевой хронограф (AAR) • Записано ходов:', 'Post-Campaign Replay & After-Action Report (AAR) • Recorded turns:')} {campaignHistoryLog.length}
                     </span>
                     <h2 className="text-base sm:text-lg font-bold font-serif text-stone-100">
                       📈 {t('Хронограф Мухаммада Тахира аль-Карахи (Реплей партии)', 'Al-Qarakhi Campaign Replay Chronograph & AAR')}

@@ -315,7 +315,11 @@ export function TabHeroBanner({ artSrc, portraitKey, portraitName, portraitTitle
               )}
             </div>
           </div>
-          {rightSlot && <div className="relative z-10 flex flex-wrap items-center gap-2 shrink-0 hud-num">{rightSlot}</div>}
+          {rightSlot && (
+            <div className="relative z-10 flex flex-wrap items-center gap-2 w-full md:w-auto max-w-full min-w-0 hud-num">
+              {rightSlot}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -949,13 +953,13 @@ export function TitleScreen({
 
 // ===== Меню паузы по Esc (Total War / Paradox) с картой горячих клавиш и быстрым доступом к Кодексу =====
 const HOTKEYS = [
-  ['Enter', 'Завершить ход', 'End turn'],
-  ['1 – 4', 'Главные палаты Диван-ханы', 'Core Divan chambers'],
-  ['5 – 8', 'Дополнительные разделы', 'Archive & extra chambers'],
-  ['ЛКМ по 3D-горе', 'Отправить выбранный отряд в марш', 'March selected unit'],
-  ['Зажать ЛКМ / ПКМ', 'Вращение / сдвиг 3D-камеры', 'Orbit / pan 3D camera'],
-  ['Колесо мыши', 'Масштаб 3D-стола', 'Zoom 3D table'],
-  ['Esc', 'Шатёр паузы и Кодекс', 'Pause tent & Codex']
+  ['Enter', 'Enter', 'Завершить ход', 'End turn'],
+  ['1 – 4', '1 – 4', 'Главные палаты Диван-ханы', 'Core Divan chambers'],
+  ['5 – 8', '5 – 8', 'Дополнительные разделы', 'Archive & extra chambers'],
+  ['ЛКМ по 3D-горе', 'LMB on 3D peak', 'Отправить выбранный отряд в марш', 'March selected unit'],
+  ['Зажать ЛКМ / ПКМ', 'Hold LMB / RMB', 'Вращение / сдвиг 3D-камеры', 'Orbit / pan 3D camera'],
+  ['Колесо мыши', 'Mouse wheel', 'Масштаб 3D-стола', 'Zoom 3D table'],
+  ['Esc', 'Esc', 'Шатёр паузы и Кодекс', 'Pause tent & Codex']
 ];
 
 export function PauseMenu({
@@ -1138,9 +1142,9 @@ export function PauseMenu({
         <div className="mt-3.5 border-t border-amber-500/20 pt-2.5">
           <div className="text-[10px] font-serif uppercase tracking-wider text-amber-400 mb-1.5 font-bold">⌨️ {t('Горячие клавиши', 'Hotkeys')}</div>
           <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px]">
-            {HOTKEYS.map(([k, ru, en]) => (
-              <React.Fragment key={k}>
-                <kbd className="hud-kbd">{k}</kbd>
+            {HOTKEYS.map(([kRu, kEn, ru, en]) => (
+              <React.Fragment key={kEn}>
+                <kbd className="hud-kbd">{t(kRu, kEn)}</kbd>
                 <span className="text-stone-300">{t(ru, en)}</span>
               </React.Fragment>
             ))}

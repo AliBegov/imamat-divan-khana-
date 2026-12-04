@@ -101,7 +101,9 @@ export default function MuseumCodexModal({
                           />
                         ) : null}
                         <div className="min-w-0 flex-1">
-                          <div className="text-[10px] font-mono text-teal-300 mb-0.5 truncate">{item.archiveRef}</div>
+                          <div className="text-[10px] font-mono text-teal-300 mb-0.5 truncate">
+                            {t(item.archiveRef, item.archiveRefEn || item.archiveRef)}
+                          </div>
                           <div className="text-xs font-serif font-bold text-stone-100 line-clamp-2">
                             {t(item.titleRu, item.titleEn)}
                           </div>
@@ -118,7 +120,7 @@ export default function MuseumCodexModal({
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="px-2.5 py-0.5 rounded bg-teal-500/15 border border-teal-500/40 text-teal-300 font-mono text-[10px] font-bold">
-                          {activeExhibit.archiveRef}
+                          {t(activeExhibit.archiveRef, activeExhibit.archiveRefEn || activeExhibit.archiveRef)}
                         </span>
                         <span className="font-mono text-[11px] text-amber-300 font-bold">
                           {activeExhibit.svgBadgeText}
@@ -186,7 +188,7 @@ export default function MuseumCodexModal({
 
                     <div className="pt-3 border-t border-stone-800 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-mono text-stone-400">
-                        📂 {t('Папка первоисточников: 01_Исторический_архив/', 'Source Directory: 01_Исторический_архив/')}
+                        📂 {t('Папка первоисточников: 01_Исторический_архив/', 'Source Directory: 01_Historical_Archive/')}
                       </span>
                       <button
                         onClick={() => {
