@@ -60,33 +60,126 @@ export function computeNizamModifiers(nizams = []) {
 // - Золото/серебро компактно (1 пуд золота ~13 000 руб.): сквозь блокаду проходит 58–70% (до 85% в Крымскую войну).
 // - Порох, капсюли, свинец и штуцеры (фелюги Трабзона + 500 км вьючных троп): 26–35% в блокаде, до ~63% в Крымскую войну.
 // - Зерно вьюками через горы армию не прокормит — провиант на ~95% зависит от удержания житницы Шали и горных террас.
+// Три исторические стратегические директивы Имамата в «Крымское окно» (Восточная война 1853–1856 гг.)
+// Каждая имеет честный выигрыш и ощутимую цену (без «кнопки победы»).
+export const CRIMEAN_WINDOW_DIRECTIVES = [
+  {
+    id: 'black_sea_corridor',
+    icon: '⛵',
+    titleRu: 'Прорыв блокады к Черноморью',
+    titleEn: 'Black Sea Corridor (Trabzon–Circassia)',
+    shortRu: 'Прорыв блокады',
+    shortEn: 'Blockade Corridor',
+    descRu:
+      'Направить фелюги Трабзона и отряды Мухаммад-Амина на прорыв морской блокады: максимум пороха, штуцеров и золота, но усиливает трение с наибами-изоляционистами.',
+    descEn:
+      'Commit Trabzon feluccas & Muhammad-Amin’s Circassian wing to breach the blockade: maximum powder, rifles & gold, at the cost of higher isolationist Naib friction.',
+    prosRu: '+14% доставка боеприпасов, +10% золота',
+    prosEn: '+14% munitions delivery, +10% gold',
+    consRu: '+3 стресса трений с наибами',
+    consEn: '+3 Naib political friction stress',
+    munitionsPctDelta: 14,
+    goldPctDelta: 10,
+    secondFrontDelta: 0,
+    powderDelta: 0,
+    provisionsHeldBonus: 0,
+    provisionsSiegedBonus: 0,
+    silverBonus: 0,
+    stressDelta: 0,
+    frictionDelta: 3
+  },
+  {
+    id: 'kakheti_tiflis_thrust',
+    icon: '⚔️',
+    titleRu: 'Удар на Кахетию и Тифлис (Алазань)',
+    titleEn: 'Kakheti–Tiflis Offensive (Alazani)',
+    shortRu: 'Удар на Тифлис',
+    shortEn: 'Tiflis Thrust',
+    descRu:
+      'Рейд за Главный хребет навстречу Анатолийскому фронту: сковывает царские полки (−12% натиска РИ) и приносит трофеи (+90₽), но сжигает порох и провиант.',
+    descEn:
+      'Strike across the Main Ridge to pin Imperial regiments (−12% pressure) & seize booty (+90r/turn), while draining powder, provisions & raising campaign strain.',
+    prosRu: '−12% натиска РИ (до −42%), +90₽ трофеев/ход',
+    prosEn: '−12% Imperial pressure (up to −42%), +90r booty/turn',
+    consRu: '−18 пуд. пороха, −45 мер провианта, +3 стресса',
+    consEn: '−18 poods powder, −45 provisions, +3 stress',
+    munitionsPctDelta: 0,
+    goldPctDelta: 0,
+    secondFrontDelta: 12,
+    powderDelta: -18,
+    provisionsHeldBonus: -45,
+    provisionsSiegedBonus: -45,
+    silverBonus: 90,
+    stressDelta: 3,
+    frictionDelta: 0
+  },
+  {
+    id: 'shali_fortress_rear',
+    icon: '🌾',
+    titleRu: 'Укрепление тыла и житницы Шали',
+    titleEn: 'Fortify Rear & Shali Granary',
+    shortRu: 'Тыл и Шали',
+    shortEn: 'Shali Rear',
+    descRu:
+      'Использовать передышку для создания подземных зернохранилищ в Шали и снятия усталости перед 1856 г.: хлеб и согласие наибов вместо рискованного похода.',
+    descEn:
+      'Use the Crimean respite to build subterranean granaries in Shali & ease war fatigue before 1856: strong grain & Naib unity, forfeiting part of Ottoman front relief.',
+    prosRu: '+85 мер провианта (Шали) / +35, −5 стресса, −2 трений',
+    prosEn: '+85 grain (Shali held) / +35, −5 stress, −2 Naib friction',
+    consRu: '−8% отвлечения 2-го фронта, −10% морских боеприпасов',
+    consEn: '−8% 2nd-front relief, −10% maritime munitions',
+    munitionsPctDelta: -10,
+    goldPctDelta: 0,
+    secondFrontDelta: -8,
+    powderDelta: 0,
+    provisionsHeldBonus: 85,
+    provisionsSiegedBonus: 35,
+    silverBonus: 0,
+    stressDelta: -5,
+    frictionDelta: -2
+  }
+];
+
 export function computeOttomanLogisticsBreakdown({
   ottomanSupport = 0,
   activeScenarioId = 'camp_1845',
   activeEpisodeId = 'ep_1845_dargo',
+  turn = 0,
+  crimeanDirective = null,
   isWinterClimate = false,
   naibates = []
 } = {}) {
   const support = Math.max(0, Math.min(100, Number(ottomanSupport) || 0));
   const isCrimeanWindow =
-    activeEpisodeId === 'ep_1853_crimean_michik' || activeScenarioId === 'camp_1853';
+    activeEpisodeId === 'ep_1853_crimean_michik' ||
+    activeScenarioId === 'camp_1853' ||
+    (activeScenarioId === 'camp_1845' && Number(turn) >= 7 && Number(turn) <= 8);
+  const activeDirective =
+    isCrimeanWindow && crimeanDirective
+      ? CRIMEAN_WINDOW_DIRECTIVES.find((d) => d.id === crimeanDirective) || null
+      : null;
   const shaliNaibate = (naibates || []).find((n) => n && n.id === 'shali');
   const shaliHeld = Boolean(shaliNaibate && !shaliNaibate.underSiege);
 
   const goldDeliveryPct = Math.max(
     40,
     Math.min(
-      88,
-      58 + (support >= 60 ? 12 : 0) + (isCrimeanWindow ? 15 : 0) - (isWinterClimate ? 12 : 0)
+      95,
+      58 +
+        (support >= 60 ? 12 : 0) +
+        (isCrimeanWindow ? 15 : 0) +
+        (activeDirective?.goldPctDelta || 0) -
+        (isWinterClimate ? 12 : 0)
     )
   );
   const munitionsDeliveryPct = Math.max(
     16,
     Math.min(
-      70,
+      82,
       26 +
         (support >= 65 ? 9 : Math.round(support * 0.1)) +
-        (isCrimeanWindow ? 28 : 0) -
+        (isCrimeanWindow ? 28 : 0) +
+        (activeDirective?.munitionsPctDelta || 0) -
         (isWinterClimate ? 10 : 0)
     )
   );
@@ -102,18 +195,36 @@ export function computeOttomanLogisticsBreakdown({
   const deliveredPowder = Math.round(shippedPowder * (munitionsDeliveryPct / 100) * winterMult);
   const deliveredGrain = Math.round(shippedGrain * (munitionsDeliveryPct / 100) * winterMult);
 
-  const secondFrontReliefPct =
+  const baseRelief =
     support >= 50
       ? Math.min(
           isCrimeanWindow ? 30 : 14,
           Math.round((support - 45) * 0.32 + (isCrimeanWindow ? 14 : 0))
         )
+      : isCrimeanWindow && activeDirective?.secondFrontDelta > 0
+      ? 6
       : 0;
-  const politicalFrictionStress = support >= 85 ? 4 : support >= 68 ? 2 : 0;
+  const secondFrontReliefPct = Math.max(
+    0,
+    Math.min(42, baseRelief + (activeDirective?.secondFrontDelta || 0))
+  );
+
+  const baseFriction = support >= 85 ? 4 : support >= 68 ? 2 : 0;
+  const politicalFrictionStress = Math.max(0, baseFriction + (activeDirective?.frictionDelta || 0));
+  const directivePowderDelta = activeDirective?.powderDelta || 0;
+  const directiveProvisionsDelta = activeDirective
+    ? shaliHeld
+      ? activeDirective.provisionsHeldBonus
+      : activeDirective.provisionsSiegedBonus
+    : 0;
+  const directiveSilverBonus = activeDirective?.silverBonus || 0;
+  const directiveStressDelta = activeDirective?.stressDelta || 0;
 
   return {
     support,
     isCrimeanWindow,
+    activeDirectiveId: activeDirective ? activeDirective.id : null,
+    activeDirective,
     isWinterClimate: Boolean(isWinterClimate),
     shaliHeld,
     goldDeliveryPct,
@@ -125,7 +236,12 @@ export function computeOttomanLogisticsBreakdown({
     deliveredPowder,
     deliveredGrain,
     secondFrontReliefPct,
-    politicalFrictionStress
+    politicalFrictionStress,
+    directivePowderDelta,
+    directiveProvisionsDelta,
+    directiveSilverBonus,
+    directiveStressDelta,
+    directiveFrictionDelta: activeDirective?.frictionDelta || 0
   };
 }
 
@@ -135,7 +251,9 @@ export function computeLeaderStress({
   ottomanSupport = 0,
   stressReduction = 0,
   zulmatClearedCount = 0,
-  provisions = null
+  provisions = null,
+  crimeanStressDelta = 0,
+  crimeanFrictionDelta = 0
 }) {
   const count = Math.max(1, naibates.length);
   const avgPressure =
@@ -147,7 +265,10 @@ export function computeLeaderStress({
   const estrangedCount = naibates.filter((n) => Boolean(n.estranged)).length;
   const isFamine = provisions !== null && provisions !== undefined && Number(provisions) < 250;
   const famineStressPenalty = isFamine ? 12 : 0;
-  const ottomanFriction = ottomanSupport >= 85 ? 4 : ottomanSupport >= 68 ? 2 : 0;
+  const ottomanFriction = Math.max(
+    0,
+    (ottomanSupport >= 85 ? 4 : ottomanSupport >= 68 ? 2 : 0) + (crimeanFrictionDelta || 0)
+  );
 
   const rawStress =
     avgPressure * 0.55 +
@@ -155,7 +276,8 @@ export function computeLeaderStress({
     highPrideCount * 8 +
     estrangedCount * 5 +
     famineStressPenalty +
-    ottomanFriction -
+    ottomanFriction +
+    (crimeanStressDelta || 0) -
     ottomanSupport * 0.22 -
     stressReduction -
     zulmatClearedCount * 9;
@@ -313,7 +435,8 @@ export function computeBaseTurnEconomy({
   naibates = [],
   ottomanSupport = 0,
   activeScenarioId = 'camp_1845',
-  activeEpisodeId = 'ep_1845_dargo'
+  activeEpisodeId = 'ep_1845_dargo',
+  crimeanDirective = null
 }) {
   const mods = nizamModifiers || {
     powderPerTurnBonus: 0,
@@ -332,6 +455,8 @@ export function computeBaseTurnEconomy({
     ottomanSupport,
     activeScenarioId,
     activeEpisodeId,
+    turn: nextTurnNum,
+    crimeanDirective,
     isWinterClimate,
     naibates
   });
@@ -345,15 +470,21 @@ export function computeBaseTurnEconomy({
     8 +
     (mods.powderPerTurnBonus || 0) +
     (climate.powderMod || 0) +
-    ottomanLogistics.deliveredPowder;
+    ottomanLogistics.deliveredPowder +
+    ottomanLogistics.directivePowderDelta;
   let provisionsDelta =
     110 +
     (mods.provisionsPerTurnBonus || 0) +
     (climate.provisionsMod || 0) +
     (doctrineModifiers.provisionsModPerTurn || 0) +
-    ottomanLogistics.deliveredGrain -
+    ottomanLogistics.deliveredGrain +
+    ottomanLogistics.directiveProvisionsDelta -
     armyProvisionsConsumption;
-  let silverDelta = 52 + (mods.silverPerTurnBonus || 0) + ottomanLogistics.deliveredSilver;
+  let silverDelta =
+    52 +
+    (mods.silverPerTurnBonus || 0) +
+    ottomanLogistics.deliveredSilver +
+    ottomanLogistics.directiveSilverBonus;
 
   const lateWarTurnOffset = Math.max(0, nextTurnNum - 6);
   let lateWarSilverUpkeep = 0;

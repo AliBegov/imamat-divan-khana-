@@ -70,6 +70,7 @@ export function buildCampaignSavePayload(
     heroArcsState: state.heroArcsState || {},
     episodesState: state.episodesState || {},
     activeEpisodeId: state.activeEpisodeId || 'ep_1845_dargo',
+    crimeanDirective: state.crimeanDirective || null,
     capitalNaibateId: state.capitalNaibateId || 'vedeno',
     capitalLabelRu: state.capitalLabelRu || 'Дарго-Ведено',
     capitalLabelEn: state.capitalLabelEn || 'Dargo-Vedeno',

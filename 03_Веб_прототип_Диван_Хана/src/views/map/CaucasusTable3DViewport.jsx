@@ -133,6 +133,7 @@ export default function CaucasusTable3DViewport({
   capitalLabelRu = 'Дарго-Ведено',
   capitalNaibateId = 'vedeno',
   cordonFortresses = [],
+  crimeanDirective = null,
   dioramaTimeOfDay = 'day',
   externalCameraCmd = null,
   fullScreenTableMode = false,
@@ -150,17 +151,21 @@ export default function CaucasusTable3DViewport({
   handleToggleSignalBeacon,
   imperialHeldIds = [],
   kunakSpyRings = [],
+  leaderStressData = null,
   liveFieldUnits = [],
   liveImperialColumns = [],
   naibates = [],
   orderExecutionCalc = null,
+  ottomanLogistics = null,
   reconIntel = null,
   reconSources = [],
+  resources = null,
   riverBridges = [],
   seasonPhase = 'summer',
   selectedNaibate = null,
   selectedNaibateId,
   selectedUnitId,
+  setActiveTab = null,
   setHoveredMapInfo,
   setSelectedNaibateId,
   setSelectedUnitId,
@@ -265,6 +270,10 @@ export default function CaucasusTable3DViewport({
     reconIntel,
     reconSources,
     cordonFortresses,
+    crimeanDirective,
+    leaderStressData,
+    ottomanLogistics,
+    resources,
     riverBridges,
     signalBeacons,
     battleMemorials,
@@ -302,6 +311,10 @@ export default function CaucasusTable3DViewport({
       reconIntel,
       reconSources,
       cordonFortresses,
+      crimeanDirective,
+      leaderStressData,
+      ottomanLogistics,
+      resources,
       riverBridges,
       signalBeacons,
       battleMemorials,
@@ -1878,12 +1891,29 @@ export default function CaucasusTable3DViewport({
       const p = latestPropsRef.current;
       const capId = p.capitalNaibateId || 'vedeno';
       const impHeldSet = new Set(p.imperialHeldIds || []);
+      const isFamineNow = Boolean(
+        p.leaderStressData?.isFamine || (p.resources && Number(p.resources.provisions) < 250)
+      );
+      const lowFoodWarning = Boolean(
+        !isFamineNow && p.resources && Number(p.resources.provisions) < 420
+      );
+      const ottomanFrictionNow = Number(p.ottomanLogistics?.politicalFrictionStress || 0);
       const sig = [
         capId,
         p.capitalLabelRu || '',
         (p.imperialHeldIds || []).join(','),
         p.selectedNaibateId || '',
-        (p.naibates || []).map((n) => `${n.id}:${n.underSiege ? 1 : 0}:${n.snowbound ? 1 : 0}`).join(','),
+        isFamineNow ? 1 : lowFoodWarning ? 2 : 0,
+        ottomanFrictionNow,
+        p.crimeanDirective || '',
+        (p.naibates || [])
+          .map(
+            (n) =>
+              `${n.id}:${n.underSiege ? 1 : 0}:${n.snowbound ? 1 : 0}:${n.estranged ? 1 : 0}:${
+                typeof n.loyalty === 'number' && n.loyalty < 45 ? 1 : 0
+              }`
+          )
+          .join(','),
         (p.riverBridges || []).map((b) => `${b.id}:${b.status}`).join(','),
         (p.signalBeacons || []).map((b) => `${b.id}:${b.isLit ? 1 : 0}`).join(','),
         (p.battleMemorials || []).length
@@ -1964,6 +1994,15 @@ export default function CaucasusTable3DViewport({
           }
         }
 
+        const isShali = n.id === 'shali' && !isImpHeld;
+        const shaliGranaryCrisis = isShali && (isFamineNow || lowFoodWarning || n.underSiege);
+        const shaliRearBoost = isShali && !n.underSiege && p.crimeanDirective === 'shali_fortress_rear';
+        const isDissentNaib =
+          !isImpHeld &&
+          (Boolean(n.estranged) ||
+            (typeof n.loyalty === 'number' && n.loyalty < 45) ||
+            (ottomanFrictionNow > 0 && (n.traits?.pride ?? 0) >= 82 && (n.traits?.iman ?? 100) < 82));
+
         if (isCapital || isSel || n.underSiege || isImpHeld) {
           const haloMat = new THREE.MeshBasicMaterial({
             color:
@@ -1986,21 +2025,90 @@ export default function CaucasusTable3DViewport({
           halo.position.set(wx, wy + 0.08, wz);
           staticLayer.add(halo);
         }
+
+        // Стратегические 3D-маркеры на столе: угроза голода в житнице Шали и очаги трений наибов
+        if (shaliGranaryCrisis || shaliRearBoost) {
+          const granaryMat = new THREE.MeshBasicMaterial({
+            color: isFamineNow ? '#fb7185' : shaliGranaryCrisis ? '#f59e0b' : '#34d399',
+            transparent: true,
+            opacity: isFamineNow ? 0.86 : 0.72,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          });
+          staticDisposableMats.push(granaryMat);
+          const granaryRing = new THREE.Mesh(sharedCapitalHaloGeo, granaryMat);
+          granaryRing.rotation.x = -Math.PI / 2;
+          granaryRing.scale.setScalar(1.22);
+          granaryRing.position.set(wx, wy + 0.11, wz);
+          granaryRing.userData.excludeFromGtao = true;
+          staticLayer.add(granaryRing);
+        }
+        if (isDissentNaib) {
+          const dissentMat = new THREE.MeshBasicMaterial({
+            color: n.estranged ? '#f97316' : '#c084fc',
+            transparent: true,
+            opacity: 0.76,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          });
+          staticDisposableMats.push(dissentMat);
+          const dissentRing = new THREE.Mesh(sharedCapitalHaloGeo, dissentMat);
+          dissentRing.rotation.x = -Math.PI / 2;
+          dissentRing.scale.setScalar(1.16);
+          dissentRing.position.set(wx, wy + 0.10, wz);
+          dissentRing.userData.excludeFromGtao = true;
+          staticLayer.add(dissentRing);
+        }
+
         staticLayer.add(inst);
-        const priority = isCapital || isSel || n.underSiege || isImpHeld ? 1 : 2;
+        const priority =
+          isCapital || isSel || n.underSiege || isImpHeld || shaliGranaryCrisis || isDissentNaib
+            ? 1
+            : 2;
+        const extraTagRu = isShali
+          ? isFamineNow
+            ? ' • 🌾 ГОЛОД'
+            : n.underSiege
+            ? ' • 🌾 Житница!'
+            : shaliRearBoost
+            ? ' • 🌾 +85'
+            : ''
+          : isDissentNaib
+          ? n.estranged
+            ? ' • ⚠ Разлад'
+            : ' • ⚡ Трение'
+          : '';
+        const extraTagEn = isShali
+          ? isFamineNow
+            ? ' • 🌾 FAMINE'
+            : n.underSiege
+            ? ' • 🌾 Granary!'
+            : shaliRearBoost
+            ? ' • 🌾 +85'
+            : ''
+          : isDissentNaib
+          ? n.estranged
+            ? ' • ⚠ Dissent'
+            : ' • ⚡ Friction'
+          : '';
         staticLabels.push({
           key: `nb-${n.id}`,
           wx,
           wy: wy + (isCapital ? 3.55 : 3.18),
           wz,
           priority,
-          tone: isImpHeld || n.underSiege ? 'siege' : isSel || isCapital ? 'selected' : 'naib',
+          tone:
+            isImpHeld || n.underSiege || (isShali && isFamineNow)
+              ? 'siege'
+              : isSel || isCapital || shaliGranaryCrisis || isDissentNaib
+              ? 'selected'
+              : 'naib',
           textRu: `${
             isImpHeld ? '🦅 Гарнизон РИ: ' : n.underSiege ? '🔥 ' : isCapital ? '★ ' : n.snowbound ? '❄ ' : ''
-          }${isCapital ? p.capitalLabelRu || 'Дарго-Ведено' : n.name.split(' ')[0]}`,
+          }${isCapital ? p.capitalLabelRu || 'Дарго-Ведено' : n.name.split(' ')[0]}${extraTagRu}`,
           textEn: `${
             isImpHeld ? '🦅 Imp. Fort: ' : n.underSiege ? '🔥 ' : isCapital ? '★ ' : n.snowbound ? '❄ ' : ''
-          }${isCapital ? p.capitalLabelEn || 'Dargo-Vedeno' : (n.nameEn || n.name).split(' ')[0]}`,
+          }${isCapital ? p.capitalLabelEn || 'Dargo-Vedeno' : (n.nameEn || n.name).split(' ')[0]}${extraTagEn}`,
           onClick: () => p.setSelectedNaibateId && p.setSelectedNaibateId(n.id)
         });
       });
@@ -4373,8 +4481,50 @@ export default function CaucasusTable3DViewport({
           </div>
         )}
 
-        {/* Правый угол: компактная всплывающая кнопка «Разведка» (освещение и 3D-залп перенесены в всплывающие панели) */}
-        <div className="pointer-events-auto relative flex items-center gap-1.5">
+        {/* Правый угол: компактные стратегические индикаторы (Голод / Крымское окно) и всплывающая кнопка «Разведка» */}
+        <div className="pointer-events-auto relative flex flex-wrap items-center justify-end gap-1.5">
+          {leaderStressData?.isFamine && (
+            <button
+              type="button"
+              onClick={() => {
+                if (setSelectedNaibateId) setSelectedNaibateId('shali');
+                const shali = (naibates || []).find((n) => n.id === 'shali');
+                if (shali?.coords) {
+                  const sw = mapToWorld(shali.coords.x, shali.coords.y);
+                  orbitRef.current.targetX = Math.max(-24, Math.min(24, sw.wx));
+                  orbitRef.current.targetZ = Math.max(-18, Math.min(18, sw.wz));
+                  orbitRef.current.radius = Math.min(orbitRef.current.radius, 28);
+                }
+              }}
+              className="px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg bg-rose-950/92 hover:bg-rose-900 text-rose-100 border-rose-400/75 animate-pulse"
+              title={t(
+                'Голод в горах (<250 мер): нажмите, чтобы перейти к житнице Шали',
+                'Mountain famine (<250 m): click to focus Shali Granary'
+              )}
+            >
+              🌾 {t('Голод!', 'Famine!')}
+            </button>
+          )}
+          {ottomanLogistics?.isCrimeanWindow && (
+            <button
+              type="button"
+              onClick={() => setActiveTab && setActiveTab('diplomacy')}
+              className={`px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg ${
+                ottomanLogistics.activeDirective
+                  ? 'bg-emerald-950/90 hover:bg-emerald-900 text-emerald-200 border-emerald-400/65'
+                  : 'bg-amber-950/92 hover:bg-amber-900 text-amber-200 border-amber-400/75'
+              }`}
+              title={t(
+                'Крымское окно (1853–1856): открыть вкладку дипломатии для выбора стратегического курса',
+                'Crimean War Window (1853–1856): open Diplomacy to seal your strategic directive'
+              )}
+            >
+              ⚓{' '}
+              {ottomanLogistics.activeDirective
+                ? t(ottomanLogistics.activeDirective.shortRu, ottomanLogistics.activeDirective.shortEn)
+                : t('Крым 1853!', 'Crimea 1853!')}
+            </button>
+          )}
           {reconIntel && (
             <button
               type="button"

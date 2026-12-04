@@ -1134,6 +1134,7 @@ function MapTab({
   capitalNaibateId = 'vedeno',
   commandDockTab,
   cordonFortresses,
+  crimeanDirective = null,
   crises = [],
   deepRaidTargets,
   delayedConsequences = [],
@@ -1235,6 +1236,7 @@ function MapTab({
   naibates,
   nizams = [],
   orderExecutionCalc,
+  ottomanLogistics = null,
   powderMills,
   prologueRewardClaimed = false,
   radialWheelTarget,
@@ -2891,6 +2893,11 @@ function MapTab({
                     reconIntel={reconIntel}
                     reconSources={reconSources}
                     cordonFortresses={cordonFortresses}
+                    crimeanDirective={crimeanDirective}
+                    leaderStressData={leaderStressData}
+                    ottomanLogistics={ottomanLogistics}
+                    resources={resources}
+                    setActiveTab={setActiveTab}
                     riverBridges={riverBridges}
                     signalBeacons={signalBeacons}
                     battleMemorials={battleMemorials}

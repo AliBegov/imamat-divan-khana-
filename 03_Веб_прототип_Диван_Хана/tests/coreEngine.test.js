@@ -44,6 +44,7 @@ import {
 } from '../src/data/theaterEntities.js';
 import { SEASONS, SEASONS_EN } from '../src/data/appContent.js';
 import {
+  CRIMEAN_WINDOW_DIRECTIVES,
   computeBaseTurnEconomy,
   computeCampaignAudit,
   computeLeaderStress,
@@ -2123,4 +2124,62 @@ test('100. computeNextNaibatesState applies Ottoman second-front strike relief a
   const pFamineGunib = famineStep.nextNaibates.find((n) => n.id === 'gunib').imperialPressure;
   assert.ok(pRelievedKarata < pBaseKarata);
   assert.ok(pFamineGunib > pBaseGunib);
+});
+
+test('101. Crimean Window opens on Turns 7-8 (March-September 1855) in 1845 campaign and closes on Turn 9 after Treaty of Paris', () => {
+  const t1 = computeOttomanLogisticsBreakdown({ ottomanSupport: 65, activeScenarioId: 'camp_1845', turn: 1, naibates: INITIAL_NAIBATES });
+  const t6 = computeOttomanLogisticsBreakdown({ ottomanSupport: 65, activeScenarioId: 'camp_1845', turn: 6, naibates: INITIAL_NAIBATES });
+  const t7 = computeOttomanLogisticsBreakdown({ ottomanSupport: 65, activeScenarioId: 'camp_1845', turn: 7, naibates: INITIAL_NAIBATES });
+  const t8 = computeOttomanLogisticsBreakdown({ ottomanSupport: 65, activeScenarioId: 'camp_1845', turn: 8, naibates: INITIAL_NAIBATES });
+  const t9 = computeOttomanLogisticsBreakdown({ ottomanSupport: 65, activeScenarioId: 'camp_1845', turn: 9, naibates: INITIAL_NAIBATES });
+  assert.equal(t1.isCrimeanWindow, false);
+  assert.equal(t6.isCrimeanWindow, false);
+  assert.equal(t7.isCrimeanWindow, true);
+  assert.equal(t8.isCrimeanWindow, true);
+  assert.equal(t9.isCrimeanWindow, false);
+  assert.ok(t7.munitionsDeliveryPct > t1.munitionsDeliveryPct);
+});
+
+test('102. All 3 Crimean Window directives enforce authentic gains and trade-offs with 100% bilingual coverage', () => {
+  assert.equal(CRIMEAN_WINDOW_DIRECTIVES.length, 3);
+  const enAudit = auditBilingualDataCatalog(CRIMEAN_WINDOW_DIRECTIVES, [
+    ['titleRu', 'titleEn'],
+    ['shortRu', 'shortEn'],
+    ['descRu', 'descEn'],
+    ['prosRu', 'prosEn'],
+    ['consRu', 'consEn']
+  ]);
+  assert.equal(enAudit.ok, true, `Crimean directives EN issues: ${JSON.stringify(enAudit)}`);
+
+  const heldNaibates = INITIAL_NAIBATES.map((n) => (n.id === 'shali' ? { ...n, underSiege: false } : n));
+  const base = computeOttomanLogisticsBreakdown({ ottomanSupport: 72, activeScenarioId: 'camp_1845', turn: 7, naibates: heldNaibates });
+  const corridor = computeOttomanLogisticsBreakdown({ ottomanSupport: 72, activeScenarioId: 'camp_1845', turn: 7, crimeanDirective: 'black_sea_corridor', naibates: heldNaibates });
+  const kakheti = computeOttomanLogisticsBreakdown({ ottomanSupport: 72, activeScenarioId: 'camp_1845', turn: 7, crimeanDirective: 'kakheti_tiflis_thrust', naibates: heldNaibates });
+  const shali = computeOttomanLogisticsBreakdown({ ottomanSupport: 72, activeScenarioId: 'camp_1845', turn: 7, crimeanDirective: 'shali_fortress_rear', naibates: heldNaibates });
+
+  assert.ok(corridor.munitionsDeliveryPct > base.munitionsDeliveryPct);
+  assert.ok(corridor.politicalFrictionStress > base.politicalFrictionStress);
+  assert.ok(kakheti.secondFrontReliefPct > base.secondFrontReliefPct);
+  assert.equal(kakheti.directivePowderDelta, -18);
+  assert.equal(kakheti.directiveProvisionsDelta, -45);
+  assert.equal(shali.directiveProvisionsDelta, 85);
+  assert.equal(shali.directiveStressDelta, -5);
+  assert.ok(shali.secondFrontReliefPct < base.secondFrontReliefPct);
+});
+
+test('103. Save payload round-trips crimeanDirective cleanly across serialize and validate', () => {
+  const payload = buildCampaignSavePayload({
+    turn: 7,
+    activeScenarioId: 'camp_1845',
+    resources: { gunpowder: 180, provisions: 900, silver: 500, authority: 82, ottomanSupport: 64 },
+    naibates: INITIAL_NAIBATES,
+    nizams: [],
+    courtCases: [],
+    crises: [],
+    crimeanDirective: 'shali_fortress_rear'
+  });
+  const json = serializeImamatSaveFile(payload);
+  const migrated = validateAndMigrateSavePayload(json);
+  assert.equal(migrated.ok, true);
+  assert.equal(migrated.data.crimeanDirective, 'shali_fortress_rear');
 });

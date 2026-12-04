@@ -2,6 +2,7 @@
 // и Наградная палата всех 25 подлинных кубачинских орденов Шамиля (Спринт 7 — Фаза 3 / Gate 3)
 import { useMemo, useState } from 'react';
 import { OTTOMAN_OPTIONS } from '../../data/campaignData.js';
+import { CRIMEAN_WINDOW_DIRECTIVES } from '../../game/turnEngine.js';
 import { resolveMediaAsset } from '../../data/embeddedMediaAssets.js';
 import {
   FELT_SHAME_BADGE,
@@ -20,9 +21,12 @@ import {
 } from '../shared/ShamilOrdersSvg.jsx';
 
 export default function DiplomacyTab({
+  activeEpisodeId = 'ep_1845_dargo',
+  crimeanDirective = null,
   delayedConsequences = [],
   handleAwardOrder,
   handleOttomanDiplomacy,
+  handleSelectCrimeanDirective,
   handleSummonDivanPacket,
   leaderStressData = null,
   naibRivalries = [],
@@ -31,6 +35,7 @@ export default function DiplomacyTab({
   resolvedPacketIds = [],
   resources,
   selectedNaibate,
+  setActiveEpisodeId,
   setActiveTab,
   setSelectedNaibateId,
   t,
@@ -221,6 +226,126 @@ export default function DiplomacyTab({
                   </div>
                 )}
               </div>
+            )}
+          </div>
+
+          {/* Интерактивное «Крымское окно (1853–1856)»: выбор стратегического направления кампании */}
+          <div
+            className={`rounded-xl border p-3 space-y-2 ${
+              ottomanLogistics?.isCrimeanWindow
+                ? 'bg-emerald-950/25 border-emerald-500/45 shadow-lg'
+                : 'bg-[#0e1116]/80 border-amber-500/20'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="text-[11px] font-serif font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                <span>⚓</span>
+                <span>{t('Крымское окно (1853–1856): Выбор курса', 'Crimean War Window (1853–1856): Strategy')}</span>
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                  ottomanLogistics?.isCrimeanWindow
+                    ? 'bg-emerald-900/70 border-emerald-400/60 text-emerald-200'
+                    : turn > 8
+                    ? 'bg-stone-900 border-stone-700 text-stone-400'
+                    : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                }`}
+              >
+                {ottomanLogistics?.isCrimeanWindow
+                  ? t('ОКНО ОТКРЫТО', 'WINDOW OPEN')
+                  : turn > 8
+                  ? t('ЗАКРЫТО (ПАРИЖСКИЙ МИР)', 'CLOSED (TREATY OF PARIS)')
+                  : t('ХОДЫ 7–8 / ЭПИЗОД IV', 'TURNS 7–8 / EPISODE IV')}
+              </span>
+            </div>
+
+            {ottomanLogistics?.isCrimeanWindow ? (
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-stone-300 leading-snug">
+                  {t(
+                    'Восточная война ослабила Черноморскую блокаду. Утвердите стратегическую директиву Диван-ханы — каждая даёт сильный рычаг и честную цену:',
+                    'The Eastern War has loosened the Black Sea blockade. Seal one strategic directive — each carries a decisive gain and a real cost:'
+                  )}
+                </p>
+                <div className="space-y-1.5">
+                  {CRIMEAN_WINDOW_DIRECTIVES.map((dir) => {
+                    const isSelected = crimeanDirective === dir.id;
+                    return (
+                      <button
+                        key={dir.id}
+                        type="button"
+                        onClick={() => handleSelectCrimeanDirective && handleSelectCrimeanDirective(dir.id)}
+                        className={`w-full text-left rounded-lg border p-2.5 transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-emerald-950/65 border-emerald-400/80 shadow-md'
+                            : 'bg-stone-950/75 border-stone-800 hover:border-amber-500/50'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="text-xs font-serif font-bold text-amber-100">
+                            {dir.icon} {t(dir.titleRu, dir.titleEn)}
+                          </span>
+                          <span
+                            className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                              isSelected
+                                ? 'bg-emerald-500 text-stone-950'
+                                : 'bg-stone-800 text-stone-300'
+                            }`}
+                          >
+                            {isSelected ? t('Утверждено', 'Active') : t('Выбрать', 'Select')}
+                          </span>
+                        </div>
+                        <p className="text-[10.5px] text-stone-400 mt-1 leading-snug">
+                          {t(dir.descRu, dir.descEn)}
+                        </p>
+                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 text-[10px] font-mono">
+                          <span className="text-emerald-300">▲ {t(dir.prosRu, dir.prosEn)}</span>
+                          <span className="text-rose-300">▼ {t(dir.consRu, dir.consEn)}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <details className="text-[11px] text-stone-400">
+                <summary className="cursor-pointer text-amber-200/90 hover:text-amber-200 font-serif select-none">
+                  {turn > 8
+                    ? t(
+                        'Показать три исторических курса Крымской кампании (1853–1856)',
+                        'View the 3 Crimean War Strategic Directives (1853–1856)'
+                      )
+                    : t(
+                        'Предпросмотр 3 директив Крымского окна (откроется на Ходе 7)',
+                        'Preview 3 Crimean Window Directives (opens on Turn 7)'
+                      )}
+                </summary>
+                <div className="mt-2 space-y-1.5">
+                  {CRIMEAN_WINDOW_DIRECTIVES.map((dir) => (
+                    <div
+                      key={dir.id}
+                      className="rounded-lg bg-stone-950/70 border border-stone-800/80 px-2.5 py-1.5 text-[10.5px]"
+                    >
+                      <div className="font-serif font-bold text-stone-200">
+                        {dir.icon} {t(dir.titleRu, dir.titleEn)}
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5 text-[10px] font-mono">
+                        <span className="text-emerald-400/90">▲ {t(dir.prosRu, dir.prosEn)}</span>
+                        <span className="text-rose-400/90">▼ {t(dir.consRu, dir.consEn)}</span>
+                      </div>
+                    </div>
+                  ))}
+                  {turn < 7 && setActiveEpisodeId && activeEpisodeId !== 'ep_1853_crimean_michik' && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveEpisodeId('ep_1853_crimean_michik')}
+                      className="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/75 border border-emerald-500/45 text-emerald-200 text-[11px] font-serif font-bold cursor-pointer transition"
+                    >
+                      ⚓ {t('Перейти к Эпизоду IV: Крымский шанс (1853–1856)', 'Enter Episode IV: Crimean Window (1853–1856)')}
+                    </button>
+                  )}
+                </div>
+              </details>
             )}
           </div>
 

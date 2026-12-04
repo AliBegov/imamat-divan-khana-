@@ -37,6 +37,7 @@ import {
 } from './game/playtestFeedbackEngine.js';
 import { clientToMapPoint } from './game/mapProjection.js';
 import {
+  CRIMEAN_WINDOW_DIRECTIVES,
   computeBaseTurnEconomy,
   computeCampaignAudit,
   computeLeaderStress,
@@ -303,6 +304,7 @@ export default function App() {
   const [activeHeroArcModal, setActiveHeroArcModal] = useState(null);
   const [episodesState, setEpisodesState] = useState(() => createInitialEpisodesState());
   const [activeEpisodeId, setActiveEpisodeId] = useState('ep_1845_dargo');
+  const [crimeanDirective, setCrimeanDirective] = useState(null);
   const [activeEpisodeModal, setActiveEpisodeModal] = useState(false);
   const [capitalNaibateId, setCapitalNaibateId] = useState('vedeno');
   const [capitalLabelRu, setCapitalLabelRu] = useState('Дарго-Ведено');
@@ -2474,6 +2476,7 @@ export default function App() {
     const initHeldIds = epObj.initialImperialHeldIds || [];
     setEpisodesState(createInitialEpisodesState());
     setActiveEpisodeId(epObj.id);
+    setCrimeanDirective(null);
     setActiveEpisodeModal(false);
     setCapitalNaibateId(epObj.capitalNaibateId || 'vedeno');
     setCapitalLabelRu(epObj.capitalLabelRu || 'Дарго-Ведено');
@@ -2600,26 +2603,7 @@ export default function App() {
   // Суммарные модификаторы от принятых Низамов Шамиля (чистый движок src/game/turnEngine.js)
   const nizamModifiers = useMemo(() => computeNizamModifiers(nizams), [nizams]);
 
-  // Математическая модель давления и нагрузки на лидера (Шамиля), включая флаг Зульмата (>=80%) и дефицит продовольствия
-  const leaderStressData = useMemo(
-    () =>
-      computeLeaderStress({
-        naibates,
-        ottomanSupport: resources.ottomanSupport,
-        stressReduction: nizamModifiers.stressReduction,
-        zulmatClearedCount,
-        provisions: resources.provisions
-      }),
-    [
-      naibates,
-      resources.ottomanSupport,
-      nizamModifiers.stressReduction,
-      zulmatClearedCount,
-      resources.provisions
-    ]
-  );
-
-  // Объективная физическая модель османской логистики и Черноморской блокады
+  // Объективная физическая модель османской логистики, Черноморской блокады и Крымского окна (1853–1856)
   const ottomanLogistics = useMemo(() => {
     const curClim = SEASON_CLIMATE_MODIFIERS[(turn - 1) % SEASON_CLIMATE_MODIFIERS.length] || {};
     const winterNow = (curClim.imperialPressureMod || 0) < 0 || (curClim.provisionsMod || 0) < -25;
@@ -2627,10 +2611,65 @@ export default function App() {
       ottomanSupport: resources.ottomanSupport,
       activeScenarioId,
       activeEpisodeId,
+      turn,
+      crimeanDirective,
       isWinterClimate: winterNow,
       naibates
     });
-  }, [resources.ottomanSupport, activeScenarioId, activeEpisodeId, turn, naibates]);
+  }, [resources.ottomanSupport, activeScenarioId, activeEpisodeId, turn, crimeanDirective, naibates]);
+
+  // Математическая модель давления и нагрузки на лидера (Шамиля), включая флаг Зульмата (>=80%), голод и Крымскую директиву
+  const leaderStressData = useMemo(
+    () =>
+      computeLeaderStress({
+        naibates,
+        ottomanSupport: resources.ottomanSupport,
+        stressReduction: nizamModifiers.stressReduction,
+        zulmatClearedCount,
+        provisions: resources.provisions,
+        crimeanStressDelta: ottomanLogistics.directiveStressDelta,
+        crimeanFrictionDelta: ottomanLogistics.directiveFrictionDelta
+      }),
+    [
+      naibates,
+      resources.ottomanSupport,
+      nizamModifiers.stressReduction,
+      zulmatClearedCount,
+      resources.provisions,
+      ottomanLogistics.directiveStressDelta,
+      ottomanLogistics.directiveFrictionDelta
+    ]
+  );
+
+  // Выбор стратегического направления кампании в Крымское окно (1853–1856)
+  const handleSelectCrimeanDirective = useCallback(
+    (directiveId) => {
+      const dir = CRIMEAN_WINDOW_DIRECTIVES.find((d) => d.id === directiveId);
+      if (!dir) return;
+      playHistoricalSound('seal', soundEnabled);
+      setCrimeanDirective(dir.id);
+      setChronicle((prev) => [
+        {
+          id: `log-crimean-dir-${Date.now()}`,
+          turn,
+          category: 'diplomacy',
+          sender: 'Диван-хана (Крымский совет)',
+          senderEn: 'Divan-Khana (Crimean War Council)',
+          title: `Директива Крымского окна: ${dir.titleRu}`,
+          titleEn: `Crimean Window Directive: ${dir.titleEn}`,
+          text: `${dir.descRu} Эффект: ${dir.prosRu}. Цена: ${dir.consRu}.`,
+          textEn: `${dir.descEn} Gain: ${dir.prosEn}. Cost: ${dir.consEn}.`
+        },
+        ...prev
+      ]);
+      showNotice(
+        lang === 'en'
+          ? `${dir.icon} Crimean Directive sealed: ${dir.titleEn}`
+          : `${dir.icon} Директива Крымского окна утверждена: ${dir.titleRu}`
+      );
+    },
+    [soundEnabled, turn, lang]
+  );
 
   // Интегральный индекс военной устойчивости и прогресса кампании 1845 года
   const campaignAudit = useMemo(
@@ -7934,7 +7973,8 @@ export default function App() {
       naibates,
       ottomanSupport: resources.ottomanSupport,
       activeScenarioId,
-      activeEpisodeId
+      activeEpisodeId,
+      crimeanDirective
     });
     let powderDelta = baseEco.powderDelta;
     let provisionsDelta = baseEco.provisionsDelta;
@@ -7956,6 +7996,21 @@ export default function App() {
         titleEn: `Ottoman Channel: +${ol.deliveredSilver}r, +${ol.deliveredPowder}p (blockade: ${ol.goldDeliveryPct}%/${ol.munitionsDeliveryPct}%)`,
         text: `Сквозь Черноморскую блокаду и горные кордоны дошло ${ol.deliveredSilver} руб. серебром и ${ol.deliveredPowder} пуд. пороха/капсюлей${ol.deliveredGrain > 0 ? ` (+${ol.deliveredGrain} мер провианта)` : ''}. Отвлечение сил РИ: −${ol.secondFrontReliefPct}% натиска.`,
         textEn: `Through the Black Sea blockade & mountain cordons arrived ${ol.deliveredSilver} silver rubles and ${ol.deliveredPowder} poods of powder/caps${ol.deliveredGrain > 0 ? ` (+${ol.deliveredGrain} provisions)` : ''}. Imperial pressure relief: −${ol.secondFrontReliefPct}%.`
+      });
+    }
+
+    // Объявление открытия «Крымского окна (1853–1856)» на 7-м ходу (Март 1855 г.) большой кампании 1845 года
+    if (activeScenarioId === 'camp_1845' && nextTurnNum === 7) {
+      newLogs.push({
+        id: `log-crimean-open-${nextTurnNum}`,
+        turn: nextTurnNum,
+        category: 'diplomacy',
+        sender: 'Стамбульская миссия (Восточная война)',
+        senderEn: 'Istanbul Mission (Crimean War)',
+        title: '⚓ Открылось Крымское окно (1853–1856): выберите стратегическую директиву!',
+        titleEn: '⚓ Crimean War Window (1853–1856) Opened: Choose Strategic Directive!',
+        text: 'Началась Восточная война: Черноморская блокада ослабла. Во вкладке «3. Стамбул и Ордена» утвердите курс — прорыв снабжения к морю, удар на Кахетию и Тифлис или укрепление житницы Шали.',
+        textEn: 'The Crimean War has begun, weakening the Black Sea blockade. In “3. Istanbul & Medals”, seal your strategic directive: Black Sea Corridor, Kakheti–Tiflis Offensive, or Fortify Rear & Shali Granary.'
       });
     }
 
@@ -8211,6 +8266,7 @@ export default function App() {
         heroArcsState,
         episodesState,
         activeEpisodeId,
+        crimeanDirective,
         capitalNaibateId,
         capitalLabelRu,
         capitalLabelEn,
@@ -11044,6 +11100,7 @@ struct FImamatCampaignSnapshot
         heroArcsState,
         episodesState,
         activeEpisodeId,
+        crimeanDirective,
         capitalNaibateId,
         capitalLabelRu,
         capitalLabelEn,
@@ -11100,6 +11157,7 @@ struct FImamatCampaignSnapshot
       setEpisodesState(data.episodesState);
     }
     if (typeof data.activeEpisodeId === 'string') setActiveEpisodeId(data.activeEpisodeId);
+    setCrimeanDirective(typeof data.crimeanDirective === 'string' ? data.crimeanDirective : null);
     if (typeof data.capitalNaibateId === 'string') setCapitalNaibateId(data.capitalNaibateId);
     if (typeof data.capitalLabelRu === 'string') setCapitalLabelRu(data.capitalLabelRu);
     if (typeof data.capitalLabelEn === 'string') setCapitalLabelEn(data.capitalLabelEn);
@@ -13266,13 +13324,13 @@ struct FImamatCampaignSnapshot
       {/* ОСНОВНОЙ КОНТЕЙНЕР ВКЛАДОК */}
       <main className="max-w-[1640px] 2xl:max-w-[1880px] mx-auto px-2.5 mt-1.5">
         {/* ---------------- ВКЛАДКА 1: СТРАТЕГИЧЕСКАЯ КАРТА КАВКАЗА И УПРАВЛЕНИЕ НАИБАМИ ---------------- */}
-        {activeTab === 'map' && <MapTab {...{ activeDivanPacket, activeEnvoys, activeEpisodeId, activeEpisodeModal, activeHeroArcModal, activeRelicIds, activeScenarioId, activeTacticalEncounter, animatedBattleVfx, arsenalItems, attachedPowder, attachedSilver, battleMemorials, capitalLabelEn, capitalLabelRu, capitalNaibateId, commandDockTab, cordonFortresses, crises, deepRaidTargets, delayedConsequences, dioramaTimeOfDay, episodesState, eraObjectivesProgress, fieldHospitals, first5TurnsFunnel, floatingCombatPopups, forestClearings, fortBuildMode, fullScreenTableMode, gameCameraTilt, handleActivateKunakSpyNetwork, handleActivateSingleKunakRing, handleArmSapperMine, handleAutoResolveEncounter, handleAwardOrder, handleBlowBridgesAheadOfColumns, handleBoostPowderMill, handleBuildFortificationAheadOfColumn, handleClaimPrologueReward, handleCommandUnitMoveToPoint, handleConcentrateArtilleryFire, handleCraftArsenalItem, handleCycleTimeOfDay, handleDefendForestClearing, handleDeployBatteryToRidge, handleDetonateAllSapperMines, handleDispatchAllUnitsDemo, handleDispatchMuhtasibToNaibate, handleDispatchPrisonerExchange, handleDisruptImperialColumn, handleEnactNizam, handleEnterTacticalDiorama, handleEnterTacticalEncounter, handleEscortDiplomaticMission, handleEscortMuhajirCaravan, handleEscortSupplyCaravan, handleEvacuateWoundedToHospitals, handleExecuteMichikGrandExchange, handleExecuteRadialCommand, handleFocusThreatHotspot, handleIgniteAllSignalBeacons, handleInterceptImperialColumn, handleInterceptImperialCourier, handleLaunchDeepCavalryRaid, handleLaunchGeneralCordonAssault, handleLaunchGeneralForestAmbush, handleLaunchNightSortie, handleMediateNaibRivalry, handleNextTurn, handleOpenBattlePrelude, handleOpenHeroArcModal, handleOrganizeMuhajirRelief, handleOttomanDiplomacy, handleOverdriveAllPowderMills, handleProclaimEraTriumph, handleProtectTranshumanceFlock, handleResolveDivanPacket, handleResolveEpisodePhase, handleResolveHeroArcChoice, handleResolveHistoricalCrisis, handleRetreatFromEncounter, handleSendEnvoy, handleSeverColumnSupplyLine, handleStrategicMapClick, handleStrategicMapMouseMove, handleSummonDivanPacket, handleToggleActiveRelic, handleToggleRiverBridge, handleToggleSignalBeacon, handleTriggerArtillerySmokeVfx, handleUpgradeFieldHospital, hapticsEnabled: audioMixerConfig.hapticsEnabled, heroArcsState, hoveredMapInfo, imperialAi, imperialHeldIds, kunakSpyRings, lastBattleAfterActionReport, leaderStressData, liveCannonSmokePlumes, liveDiplomaticMissions, liveFieldUnits: enrichedLiveFieldUnits, liveImperialColumns: enrichedImperialColumns, liveImperialCouriers, liveMapFortifications, liveMountainBatteries, liveMuhajirCaravans, liveMuhtasibPatrols, livePrisonerConvoys, liveSkirmishBursts, liveSupplyCaravans, liveTranshumanceFlocks, liveWeatherFronts, mapLayer, naibRivalries, naibates, nizams, orderExecutionCalc, powderMills, prologueRewardClaimed, radialWheelTarget, real3DTableMode, reconIntel, reconSources, resources, riverBridges, routeMode, sapperMines, selectedFieldUnit, selectedFortBlueprintId, selectedNaibate, selectedNaibateId, selectedOrderType, selectedUnitId, setActiveDivanPacket, setActiveEpisodeId, setActiveEpisodeModal, setActiveHeroArcModal, setActiveTab, setActiveTacticalEncounter, setAnimatedBattleVfx, setAttachedPowder, setAttachedSilver, setCommandDockTab, setFortBuildMode, setFullScreenTableMode, setGameCameraTilt, setHoveredMapInfo, setImperialAi, setLastBattleAfterActionReport, setMapLayer, setRadialWheelTarget, setReal3DTableMode, setRouteMode, setSelectedFortBlueprintId, setSelectedNaibateId, setSelectedOrderType, setSelectedUnitId, setShowPlaytestFeedbackModal, setShowSchematicLabels, setShowThreatRadarOverlay, setTableQuickDrawer, setTerrainSimSpeed, setWeatherOverlayEnabled, showSchematicLabels, showThreatRadarOverlay, signalBeacons, soundEnabled, t, tableQuickDrawer, tactileFeedback, terrainProbe, terrainSimSpeed, totalBatterySalvos, totalCaravansDelivered, totalCouriersIntercepted, totalDeepRaidsCompleted, totalDiplomaticMissionsArrived, totalFlockMigrations, totalForestAmbushesTriggered, totalFortressesStormed, totalMapInterceptions, totalMillBatchesProduced, totalMinesDetonatedOnMap, totalMuhajirCaravansSaved, totalMuhtasibInspections, totalPrisonerExchangesCompleted, totalWoundedRecoveredOnMap, triggerTactileCue, turn, turnActionQuota, turnFocusEvent, unitMovementLog, unlockedRelicIds, weatherOverlayEnabled }} />}
+        {activeTab === 'map' && <MapTab {...{ activeDivanPacket, activeEnvoys, activeEpisodeId, activeEpisodeModal, activeHeroArcModal, activeRelicIds, activeScenarioId, activeTacticalEncounter, animatedBattleVfx, arsenalItems, attachedPowder, attachedSilver, battleMemorials, capitalLabelEn, capitalLabelRu, capitalNaibateId, commandDockTab, cordonFortresses, crimeanDirective, crises, deepRaidTargets, delayedConsequences, dioramaTimeOfDay, episodesState, eraObjectivesProgress, fieldHospitals, first5TurnsFunnel, floatingCombatPopups, forestClearings, fortBuildMode, fullScreenTableMode, gameCameraTilt, handleActivateKunakSpyNetwork, handleActivateSingleKunakRing, handleArmSapperMine, handleAutoResolveEncounter, handleAwardOrder, handleBlowBridgesAheadOfColumns, handleBoostPowderMill, handleBuildFortificationAheadOfColumn, handleClaimPrologueReward, handleCommandUnitMoveToPoint, handleConcentrateArtilleryFire, handleCraftArsenalItem, handleCycleTimeOfDay, handleDefendForestClearing, handleDeployBatteryToRidge, handleDetonateAllSapperMines, handleDispatchAllUnitsDemo, handleDispatchMuhtasibToNaibate, handleDispatchPrisonerExchange, handleDisruptImperialColumn, handleEnactNizam, handleEnterTacticalDiorama, handleEnterTacticalEncounter, handleEscortDiplomaticMission, handleEscortMuhajirCaravan, handleEscortSupplyCaravan, handleEvacuateWoundedToHospitals, handleExecuteMichikGrandExchange, handleExecuteRadialCommand, handleFocusThreatHotspot, handleIgniteAllSignalBeacons, handleInterceptImperialColumn, handleInterceptImperialCourier, handleLaunchDeepCavalryRaid, handleLaunchGeneralCordonAssault, handleLaunchGeneralForestAmbush, handleLaunchNightSortie, handleMediateNaibRivalry, handleNextTurn, handleOpenBattlePrelude, handleOpenHeroArcModal, handleOrganizeMuhajirRelief, handleOttomanDiplomacy, handleOverdriveAllPowderMills, handleProclaimEraTriumph, handleProtectTranshumanceFlock, handleResolveDivanPacket, handleResolveEpisodePhase, handleResolveHeroArcChoice, handleResolveHistoricalCrisis, handleRetreatFromEncounter, handleSendEnvoy, handleSeverColumnSupplyLine, handleStrategicMapClick, handleStrategicMapMouseMove, handleSummonDivanPacket, handleToggleActiveRelic, handleToggleRiverBridge, handleToggleSignalBeacon, handleTriggerArtillerySmokeVfx, handleUpgradeFieldHospital, hapticsEnabled: audioMixerConfig.hapticsEnabled, heroArcsState, hoveredMapInfo, imperialAi, imperialHeldIds, kunakSpyRings, lastBattleAfterActionReport, leaderStressData, liveCannonSmokePlumes, liveDiplomaticMissions, liveFieldUnits: enrichedLiveFieldUnits, liveImperialColumns: enrichedImperialColumns, liveImperialCouriers, liveMapFortifications, liveMountainBatteries, liveMuhajirCaravans, liveMuhtasibPatrols, livePrisonerConvoys, liveSkirmishBursts, liveSupplyCaravans, liveTranshumanceFlocks, liveWeatherFronts, mapLayer, naibRivalries, naibates, nizams, orderExecutionCalc, ottomanLogistics, powderMills, prologueRewardClaimed, radialWheelTarget, real3DTableMode, reconIntel, reconSources, resources, riverBridges, routeMode, sapperMines, selectedFieldUnit, selectedFortBlueprintId, selectedNaibate, selectedNaibateId, selectedOrderType, selectedUnitId, setActiveDivanPacket, setActiveEpisodeId, setActiveEpisodeModal, setActiveHeroArcModal, setActiveTab, setActiveTacticalEncounter, setAnimatedBattleVfx, setAttachedPowder, setAttachedSilver, setCommandDockTab, setFortBuildMode, setFullScreenTableMode, setGameCameraTilt, setHoveredMapInfo, setImperialAi, setLastBattleAfterActionReport, setMapLayer, setRadialWheelTarget, setReal3DTableMode, setRouteMode, setSelectedFortBlueprintId, setSelectedNaibateId, setSelectedOrderType, setSelectedUnitId, setShowPlaytestFeedbackModal, setShowSchematicLabels, setShowThreatRadarOverlay, setTableQuickDrawer, setTerrainSimSpeed, setWeatherOverlayEnabled, showSchematicLabels, showThreatRadarOverlay, signalBeacons, soundEnabled, t, tableQuickDrawer, tactileFeedback, terrainProbe, terrainSimSpeed, totalBatterySalvos, totalCaravansDelivered, totalCouriersIntercepted, totalDeepRaidsCompleted, totalDiplomaticMissionsArrived, totalFlockMigrations, totalForestAmbushesTriggered, totalFortressesStormed, totalMapInterceptions, totalMillBatchesProduced, totalMinesDetonatedOnMap, totalMuhajirCaravansSaved, totalMuhtasibInspections, totalPrisonerExchangesCompleted, totalWoundedRecoveredOnMap, triggerTactileCue, turn, turnActionQuota, turnFocusEvent, unitMovementLog, unlockedRelicIds, weatherOverlayEnabled }} />}
 
         {/* ---------------- ВКЛАДКА 2: КОДЕКС НИЗАМОВ ИМАМА ШАМИЛЯ ---------------- */}
         {activeTab === 'nizams' && <NizamsTab {...{ courtCases, filteredNizams, handleEnactNizam, handleMediateNaibRivalry, handleResolveCourtCase, naibRivalries, selectedPillar, setSelectedPillar, t, turn, turnActionQuota }} />}
 
         {/* ---------------- ВКЛАДКА 3: ДИПЛОМАТИЯ СО СТАМБУЛОМ И СЕРЕБРЯНЫЕ ОРДЕНА ШАМИЛЯ ---------------- */}
-        {activeTab === 'diplomacy' && <DiplomacyTab {...{ delayedConsequences, handleAwardOrder, handleOttomanDiplomacy, handleSummonDivanPacket, leaderStressData, naibRivalries, naibates, ottomanLogistics, resolvedPacketIds, resources, selectedNaibate, setActiveTab, setSelectedNaibateId, t, turn }} />}
+        {activeTab === 'diplomacy' && <DiplomacyTab {...{ activeEpisodeId, crimeanDirective, delayedConsequences, handleAwardOrder, handleOttomanDiplomacy, handleSelectCrimeanDirective, handleSummonDivanPacket, leaderStressData, naibRivalries, naibates, ottomanLogistics, resolvedPacketIds, resources, selectedNaibate, setActiveEpisodeId, setActiveTab, setSelectedNaibateId, t, turn }} />}
 
         {/* ---------------- ВКЛАДКА 4: БЕЗСЕТОЧНЫЙ ТАКТИЧЕСКИЙ СИМУЛЯТОР (ОСАДА МИЛЮТИНА + ЛЕСНОЙ СПЛАЙН) ---------------- */}
         {activeTab === 'siege' && <SiegeTab {...{ active3DTerrain, activeTacticalEncounter, activeTacticalNaibate, ambushLog, ambushStep, autoResolveForecast, cam3D, canvas3DRef, convoyStruckInBattle, deployedSector, deploymentStance, enemyAssaultVector, forestStealthPct, handleApplyTacticalBattleResult, handleAutoResolveTacticalBattle, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, handleChangeDeploymentStance, handleEnterTacticalDiorama, handleLaunch3DProjectile, handleReloadGazyrs, handleResetSplineAmbush, handleSplineAmbushAction, handleTacticalAction, liveImperialColumns: enrichedImperialColumns, mortarAngle3D, naibates, selectedSiegeZone, selectedSplineIdx, setActiveTab, setCam3D, setDeployedSector, setMortarAngle3D, setSelectedSiegeZone, setSelectedSplineIdx, setTacticalMode, setTacticalPaused, setUnicornAngle3D, siegeInline3D, setSiegeInline3D, siegeState, soundEnabled, splineEchelons, splineSegments, stats3D, t, tacticalBattleSession, tacticalMode, tacticalModifiers, tacticalPaused, turnActionQuota, unicornAngle3D }} />}
