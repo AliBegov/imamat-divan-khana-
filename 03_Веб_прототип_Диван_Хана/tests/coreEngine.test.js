@@ -44,10 +44,14 @@ import {
 } from '../src/data/theaterEntities.js';
 import { SEASONS, SEASONS_EN } from '../src/data/appContent.js';
 import {
+  CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859,
   CRIMEAN_WINDOW_DIRECTIVES,
   POST_CRIMEAN_LEGACIES,
+  buildAlQarakhiAarJson,
+  buildAlQarakhiAarMarkdown,
   computeBaseTurnEconomy,
   computeCampaignAudit,
+  computeCrimeanBranchVerdictBridge,
   computeLeaderStress,
   computeNextNaibatesState,
   computeNizamModifiers,
@@ -2332,4 +2336,124 @@ test('108. evaluateCampaignClimax tailors 1856-1859 Triumph and Gunib Last Stand
   assert.ok(lastStandShali.summaryRu.includes('Шали'));
   assert.ok(lastStandShali.summaryEn.includes('Shali'));
   assert.equal(detectCyrillicLeaksInEnglishText(lastStandShali.summaryEn).leakCount, 0);
+});
+
+test('109. CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859 holds 4 canonical Baryatinsky branches with 100% EN coverage and authentic ordering', () => {
+  assert.equal(CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859.length, 4);
+  const enAudit = auditBilingualDataCatalog(CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859, [
+    ['labelRu', 'labelEn'],
+    ['shortRu', 'shortEn'],
+    ['roleRu', 'roleEn']
+  ]);
+  assert.equal(enAudit.ok, true, `Benchmark EN issues: ${JSON.stringify(enAudit)}`);
+
+  const byId = Object.fromEntries(CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859.map((b) => [b.id, b]));
+  assert.ok(byId.black_sea_corridor.masterPowderT20 > byId.historical_missed.masterPowderT20);
+  assert.ok(byId.kakheti_tiflis_thrust.masterSurvivalPct > byId.historical_missed.masterSurvivalPct);
+  assert.ok(byId.kakheti_tiflis_thrust.masterSiegesT20 < byId.historical_missed.masterSiegesT20);
+  assert.ok(byId.shali_fortress_rear.militaryZulmatPct < byId.historical_missed.militaryZulmatPct);
+  assert.ok(byId.shali_fortress_rear.militaryStressT20 < byId.kakheti_tiflis_thrust.militaryStressT20);
+});
+
+test('110. computeCrimeanBranchVerdictBridge maps live campaign phase, directive, legacy, and bifurcations accurately', () => {
+  const pre = computeCrimeanBranchVerdictBridge({ crimeanDirective: null, turn: 3, activeScenarioId: 'camp_1845' });
+  assert.equal(pre.branchId, 'historical_missed');
+  assert.equal(pre.isCrimeanWindow, false);
+  assert.equal(pre.isPostCrimeanEra, false);
+
+  const openCorridor = computeCrimeanBranchVerdictBridge({ crimeanDirective: 'black_sea_corridor', turn: 7, activeScenarioId: 'camp_1845' });
+  assert.equal(openCorridor.branchId, 'black_sea_corridor');
+  assert.equal(openCorridor.isDirectiveSealed, true);
+  assert.equal(openCorridor.isCrimeanWindow, true);
+  assert.equal(openCorridor.recommendedBifurcations.cf_ottoman_crimea, true);
+
+  const postShali = computeCrimeanBranchVerdictBridge({ crimeanDirective: 'shali_fortress_rear', turn: 10, activeScenarioId: 'camp_1845' });
+  assert.equal(postShali.isPostCrimeanEra, true);
+  assert.equal(postShali.legacy.id, 'shali_fortress_rear');
+  assert.equal(postShali.recommendedBifurcations.cf_shali_granary, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(postShali.phaseStatusEn).leakCount, 0);
+});
+
+test('111. buildAlQarakhiAarMarkdown generates complete RU and EN AAR reports with 1853-1859 matrix and 0 EN Cyrillic leaks', () => {
+  const sampleHistory = [
+    {
+      turn: 1,
+      seasonRu: SEASONS[0],
+      seasonEn: SEASONS_EN[0],
+      generalNameRu: 'Кн. М. С. Воронцов',
+      generalNameEn: 'Prince M. S. Vorontsov',
+      vedenoPowder: 195,
+      regionalPowder: 495,
+      silver: 680,
+      provisions: 1420,
+      totalGarrison: 19820,
+      totalStress: 29,
+      victoryScore: 78,
+      siegesCount: 1,
+      eventRu: 'Созыв Государственного Совета Диван-хана',
+      eventEn: 'State Council Divan-Khana convened'
+    },
+    {
+      turn: 9,
+      seasonRu: SEASONS[8],
+      seasonEn: SEASONS_EN[8],
+      generalNameRu: 'Кн. А. И. Барятинский',
+      generalNameEn: 'Prince A. I. Baryatinsky',
+      vedenoPowder: 240,
+      regionalPowder: 520,
+      silver: 950,
+      provisions: 1120,
+      totalGarrison: 19400,
+      totalStress: 34,
+      victoryScore: 81,
+      siegesCount: 2,
+      eventRu: 'Парижский мир 1856 г.: Алазанский шок Тифлиса',
+      eventEn: '1856 Treaty of Paris: Alazani Shock in Tiflis'
+    }
+  ];
+  const seal = { rankRu: 'Сердар-ы Экрем', rankEn: 'Serdar-i Ekrem', sealHash: 'SHM-1856-A9' };
+
+  const mdRu = buildAlQarakhiAarMarkdown({
+    activeScenarioId: 'camp_1845',
+    campaignHistoryLog: sampleHistory,
+    crimeanDirective: 'kakheti_tiflis_thrust',
+    turn: 9,
+    sealSummary: seal,
+    lang: 'ru',
+    exportedAtIso: '2026-12-04T17:00:00Z'
+  });
+  const mdEn = buildAlQarakhiAarMarkdown({
+    activeScenarioId: 'camp_1845',
+    campaignHistoryLog: sampleHistory,
+    crimeanDirective: 'kakheti_tiflis_thrust',
+    turn: 9,
+    sealSummary: seal,
+    lang: 'en',
+    exportedAtIso: '2026-12-04T17:00:00Z'
+  });
+
+  assert.ok(mdRu.includes('ХРОНОГРАФ АЛЬ-КАРАХИ'));
+  assert.ok(mdRu.includes('Удар на Кахетию и Тифлис'));
+  assert.ok(mdRu.includes('70.4%'));
+  assert.ok(mdEn.includes('AL-QARAKHI CHRONOGRAPH'));
+  assert.ok(mdEn.includes('Kakheti–Tiflis Offensive'));
+  assert.ok(mdEn.includes('70.4%'));
+  assert.equal(detectCyrillicLeaksInEnglishText(mdEn).leakCount, 0, `EN AAR Markdown Cyrillic leaks: ${JSON.stringify(detectCyrillicLeaksInEnglishText(mdEn).leakedLines)}`);
+});
+
+test('112. buildAlQarakhiAarJson emits canonical ImamatCampaignReplay_v2.0 schema with 4-branch 1853-1859 benchmark metadata', () => {
+  const jsonObj = buildAlQarakhiAarJson({
+    activeScenarioId: 'camp_1845',
+    campaignHistoryLog: [{ turn: 9, victoryScore: 81 }],
+    crimeanDirective: 'black_sea_corridor',
+    turn: 9,
+    sealSummary: { sealHash: 'SHM-TEST' },
+    exportedAtIso: '2026-12-04T17:00:00Z'
+  });
+  assert.equal(jsonObj.schemaVersion, 'ImamatCampaignReplay_v2.0');
+  assert.equal(jsonObj.crimeanWindow1853_1859.activeBranchId, 'black_sea_corridor');
+  assert.equal(jsonObj.crimeanWindow1853_1859.isPostCrimeanEra, true);
+  assert.equal(jsonObj.crimeanWindow1853_1859.activeBenchmark.masterPowderT20, 230.2);
+  assert.equal(jsonObj.crimeanWindow1853_1859.allFourBranchesBenchmark.length, 4);
+  assert.equal(jsonObj.commanderSeal.sealHash, 'SHM-TEST');
 });

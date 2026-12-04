@@ -38,6 +38,8 @@ import {
 import { clientToMapPoint } from './game/mapProjection.js';
 import {
   CRIMEAN_WINDOW_DIRECTIVES,
+  buildAlQarakhiAarJson,
+  buildAlQarakhiAarMarkdown,
   computeBaseTurnEconomy,
   computeCampaignAudit,
   computeLeaderStress,
@@ -8416,20 +8418,17 @@ export default function App() {
   };
 
   const handleExportReplayMarkdown = () => {
-    const lines = [
-      `# 📜 ХРОНОГРАФ АЛЬ-КАРАХИ — AFTER-ACTION REPORT (AAR)`,
-      `- **Сценарий / Кампания:** ${activeScenarioId}`,
-      `- **Пройдено ходов в летописи:** ${campaignHistoryLog.length}`,
-      `- **Дата выгрузки:** ${new Date().toISOString()}`,
-      ``,
-      `| Ход | Сезон | Командующий РИ | Порох Ведено | Порох Округов | Казна (руб.) | Войско | Стресс | Устойчивость | Ключевое событие |`,
-      `| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |`,
-      ...campaignHistoryLog.map(
-        (h) =>
-          `| **${h.turn}** | ${lang === 'en' ? h.seasonEn : h.seasonRu} | ${lang === 'en' ? h.generalNameEn : h.generalNameRu} | ${h.vedenoPowder} п. | ${h.regionalPowder} п. | ${h.silver} | ${h.totalGarrison} | ${h.totalStress}% | **${h.victoryScore}%** | ${lang === 'en' ? h.eventEn : h.eventRu} |`
-      )
-    ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const mdText = buildAlQarakhiAarMarkdown({
+      activeScenarioId,
+      campaignHistoryLog,
+      crimeanDirective,
+      turn,
+      activeEpisodeId,
+      shaliHeld: ottomanLogistics?.shaliHeld ?? true,
+      sealSummary: getCommanderSealSummary(),
+      lang
+    });
+    const blob = new Blob([mdText], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -8441,12 +8440,15 @@ export default function App() {
   };
 
   const handleExportReplayJson = () => {
-    const payload = {
-      schemaVersion: 'ImamatCampaignReplay_v1.5',
-      exportedAtUtc: new Date().toISOString(),
-      totalTurnsRecorded: campaignHistoryLog.length,
-      snapshots: campaignHistoryLog
-    };
+    const payload = buildAlQarakhiAarJson({
+      activeScenarioId,
+      campaignHistoryLog,
+      crimeanDirective,
+      turn,
+      activeEpisodeId,
+      shaliHeld: ottomanLogistics?.shaliHeld ?? true,
+      sealSummary: getCommanderSealSummary()
+    });
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -13252,7 +13254,7 @@ struct FImamatCampaignSnapshot
       {showModBuilderModal && <ModBuilderModal {...{ activeModNaibate, handleApplyCustomModScenario, handleApplyModPreset, handleExportCustomModJson, handleImportCustomModJson, handleUpdateModNaibate, modDraft, modImportJsonText, modSelectedNaibateId, setModDraft, setModImportJsonText, setModSelectedNaibateId, setShowModBuilderModal, t }} />}
 
       {/* МОДАЛЬНОЕ ОКНО: ХРОНОГРАФ АЛЬ-КАРАХИ — ПОКАДРОВЫЙ РЕПЛЕЙ КАМПАНИИ И AFTER-ACTION REPORT (M13) */}
-      {showReplayModal && <ReplayModal {...{ campaignHistoryLog, getCommanderSealSummary, handleAutoSimulate20TurnsReplay, handleExportCommanderSealHtml, handleExportReplayJson, handleExportReplayMarkdown, replaySelectedTurnIdx, setReplaySelectedTurnIdx, setShowReplayBenchmarkOverlay, setShowReplayModal, showReplayBenchmarkOverlay, t }} />}
+      {showReplayModal && <ReplayModal {...{ activeEpisodeId, activeScenarioId, campaignHistoryLog, crimeanDirective, getCommanderSealSummary, handleAutoSimulate20TurnsReplay, handleExportCommanderSealHtml, handleExportReplayJson, handleExportReplayMarkdown, replaySelectedTurnIdx, setReplaySelectedTurnIdx, setShowReplayBenchmarkOverlay, setShowReplayModal, shaliHeld: ottomanLogistics?.shaliHeld ?? true, showReplayBenchmarkOverlay, t, turn }} />}
 
       {/* МОДАЛЬНОЕ ОКНО: ПОЛЕВОЙ УСТАВ МУДИРА И КАНОНИРА (MICROPROSE / SLITHERINE FIELD MANUAL — M14/M15) */}
       {showFieldManualModal && <FieldManualModal {...{ activeIronmanChallengeId, fieldManualSection, handleLaunchIronmanChallenge, naibates, setFieldManualSection, setShowFieldManualModal, t }} />}
@@ -13404,19 +13406,24 @@ struct FImamatCampaignSnapshot
           <VerdictTab
             {...{
               activatedFigurePerks,
+              activeEpisodeId,
               activeScenarioId,
               arsenalBatchesCount: arsenalItems.reduce((s, a) => s + (a.completedCount || 0), 0),
               battleMemorialsCount: battleMemorials.length,
               campaignAudit,
+              crimeanDirective,
               epilogueDecisionsMade,
               handleApplyCounterfactualModel,
               handleLoadCampaignState,
               handlePerformTarikatPractice,
               handleSaveCampaignState,
               handleSelectScenario,
+              naibates,
               setActiveTab,
+              setShowReplayModal,
               studioMode,
               t,
+              turn,
               veteranSquadronsCount: liveFieldUnits.filter((u) => (u.vetXp ?? 0) >= 2).length
             }}
           />

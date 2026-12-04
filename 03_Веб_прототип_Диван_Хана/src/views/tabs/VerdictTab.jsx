@@ -1,6 +1,10 @@
 // Вкладка «VerdictTab» — Выбор исторических кампаний (1839–1859), Совет Учёных Диван-ханы, Математическая модель альтернативной истории и Вердикт Истории
 import { useMemo, useState } from 'react';
 import { CAMPAIGN_SCENARIOS, EPILOGUE_CHAPTERS, HISTORICAL_FIGURES_ARCHIVE, TARIKAT_PRACTICES, UE5_ASSET_PIPELINE } from '../../data/campaignData.js';
+import {
+  CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859,
+  computeCrimeanBranchVerdictBridge
+} from '../../game/turnEngine.js';
 import { resolveMediaAsset } from '../../data/embeddedMediaAssets.js';
 import { PortraitMedallion, RichText, TabHeroBanner, findPortrait } from '../hud/GameHUD.jsx';
 import { CompassRoseIcon, HighlandEagleIcon, WaxSealIcon } from '../hud/PeriodIcons.jsx';
@@ -281,23 +285,52 @@ const BIFURCATION_SYNERGIES = [
 
 export default function VerdictTab({
   activatedFigurePerks,
+  activeEpisodeId = 'ep_1845_dargo',
   activeScenarioId,
   arsenalBatchesCount = 0,
   battleMemorialsCount = 1,
   campaignAudit,
+  crimeanDirective = null,
   epilogueDecisionsMade,
   handleApplyCounterfactualModel,
   handleLoadCampaignState,
   handlePerformTarikatPractice,
   handleSaveCampaignState,
   handleSelectScenario,
+  naibates = [],
   setActiveTab,
+  setShowReplayModal,
   studioMode,
   t,
+  turn = 1,
   veteranSquadronsCount = 0
 }) {
   const activeScen = CAMPAIGN_SCENARIOS.find((s) => s.id === activeScenarioId);
   const [verdictSubTab, setVerdictSubTab] = useState('campaigns');
+  const shaliNaib = (naibates || []).find((n) => n && n.id === 'shali');
+  const shaliHeld = Boolean(!shaliNaib || !shaliNaib.underSiege);
+
+  const liveCrimeanBridge = useMemo(
+    () =>
+      computeCrimeanBranchVerdictBridge({
+        crimeanDirective,
+        turn,
+        activeScenarioId,
+        activeEpisodeId,
+        shaliHeld
+      }),
+    [crimeanDirective, turn, activeScenarioId, activeEpisodeId, shaliHeld]
+  );
+
+  // Выбранная ветвь Крымского окна в математической лаборатории (null = следует за живой кампанией)
+  const [labCrimeanBranchOverride, setLabCrimeanBranchOverride] = useState(null);
+  const activeLabCrimeanId = labCrimeanBranchOverride || liveCrimeanBridge.branchId;
+  const activeLabCrimeanBenchmark = useMemo(
+    () =>
+      CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859.find((b) => b.id === activeLabCrimeanId) ||
+      CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859[0],
+    [activeLabCrimeanId]
+  );
 
   // Состояние выбранных альтернативных решений (по умолчанию включены Хаджи-Мурат, Османский мост и Оборона Чечни для демонстрации)
   const [activeBifurcations, setActiveBifurcations] = useState({
@@ -319,7 +352,11 @@ export default function VerdictTab({
   };
 
   const applyPreset = (presetKey) => {
-    if (presetKey === 'historical_1859') {
+    if (presetKey === 'live_campaign') {
+      setLabCrimeanBranchOverride(null);
+      setActiveBifurcations({ ...liveCrimeanBridge.recommendedBifurcations });
+    } else if (presetKey === 'historical_1859') {
+      setLabCrimeanBranchOverride('historical_missed');
       setActiveBifurcations({
         cf_hadji_murad: false,
         cf_ottoman_crimea: false,
@@ -331,6 +368,7 @@ export default function VerdictTab({
         cf_jamaluddin_diplomacy: false
       });
     } else if (presetKey === 'internal_reform') {
+      setLabCrimeanBranchOverride('shali_fortress_rear');
       setActiveBifurcations({
         cf_hadji_murad: true,
         cf_ottoman_crimea: false,
@@ -342,6 +380,7 @@ export default function VerdictTab({
         cf_jamaluddin_diplomacy: false
       });
     } else if (presetKey === 'crimean_window') {
+      setLabCrimeanBranchOverride('kakheti_tiflis_thrust');
       setActiveBifurcations({
         cf_hadji_murad: true,
         cf_ottoman_crimea: true,
@@ -353,6 +392,7 @@ export default function VerdictTab({
         cf_jamaluddin_diplomacy: true
       });
     } else if (presetKey === 'full_synthesis') {
+      setLabCrimeanBranchOverride('kakheti_tiflis_thrust');
       setActiveBifurcations({
         cf_hadji_murad: true,
         cf_ottoman_crimea: true,
@@ -409,14 +449,17 @@ export default function VerdictTab({
       }
     });
 
-    const totalLogit = +(beta0 + linearSum + synergySum).toFixed(2);
+    const crimeanLogitDelta = +(activeLabCrimeanBenchmark?.logitDelta || 0).toFixed(2);
+    const crimeanTreatyDelta = +(activeLabCrimeanBenchmark?.treatyDelta || 0).toFixed(2);
+    const totalLogit = +(beta0 + linearSum + synergySum + crimeanLogitDelta).toFixed(2);
     const survivalProb = +((1 / (1 + Math.exp(-totalLogit))) * 100).toFixed(1);
 
     // Вероятность официального мирного трактата о признании внутренней автономии (Парижский конгресс / Мичикский мир 1856 г.)
     const diplomacyBoost =
       (activeBifurcations.cf_jamaluddin_diplomacy ? 0.85 : 0) +
       (activeBifurcations.cf_ottoman_crimea ? 0.65 : 0) +
-      (activeBifurcations.cf_hadji_murad ? 0.35 : 0);
+      (activeBifurcations.cf_hadji_murad ? 0.35 : 0) +
+      crimeanTreatyDelta;
     const treatyLogit = +(beta0 - 0.32 + linearSum * 0.82 + synergySum + diplomacyBoost).toFixed(2);
     const treatyProb = +((1 / (1 + Math.exp(-treatyLogit))) * 100).toFixed(1);
 
@@ -467,6 +510,7 @@ export default function VerdictTab({
       beta0,
       linearSum: +linearSum.toFixed(2),
       synergySum: +synergySum.toFixed(2),
+      crimeanLogitDelta,
       totalLogit,
       survivalProb,
       treatyProb,
@@ -495,7 +539,7 @@ export default function VerdictTab({
       verdictDescEn,
       verdictBadgeColor
     };
-  }, [activeBifurcations]);
+  }, [activeBifurcations, activeLabCrimeanBenchmark]);
 
   return (
     <div className="space-y-4">
@@ -628,6 +672,16 @@ export default function VerdictTab({
 
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
             <button
+              onClick={() => applyPreset('live_campaign')}
+              className="px-2.5 py-1.5 rounded-lg bg-indigo-950/70 hover:bg-indigo-900/80 border border-indigo-400/60 text-indigo-200 font-bold cursor-pointer transition"
+            >
+              {liveCrimeanBridge.benchmark.icon}{' '}
+              {t(
+                `Синхронизировать с партией (${liveCrimeanBridge.benchmark.shortRu})`,
+                `Sync Live Campaign (${liveCrimeanBridge.benchmark.shortEn})`
+              )}
+            </button>
+            <button
               onClick={() => applyPreset('historical_1859')}
               className="px-2.5 py-1.5 rounded-lg bg-red-950/50 hover:bg-red-900/60 border border-red-500/40 text-red-200 font-bold cursor-pointer transition"
             >
@@ -661,7 +715,11 @@ export default function VerdictTab({
               <div className="flex items-center justify-between text-[11px] font-mono text-stone-400">
                 <span>{t('УРАВНЕНИЕ ВЫЖИВАЕМОСТИ ГОСУДАРСТВА (1859)', 'STATE SURVIVAL LOGISTIC EQUATION (1859)')}</span>
                 <span className="text-amber-300 font-bold">
-                  L(x) = {counterfactualCalc.beta0} + {counterfactualCalc.linearSum} + {counterfactualCalc.synergySum} = {counterfactualCalc.totalLogit >= 0 ? `+${counterfactualCalc.totalLogit}` : counterfactualCalc.totalLogit}
+                  L(x) = {counterfactualCalc.beta0} + {counterfactualCalc.linearSum} + {counterfactualCalc.synergySum}
+                  {counterfactualCalc.crimeanLogitDelta !== 0
+                    ? ` ${counterfactualCalc.crimeanLogitDelta > 0 ? '+' : '−'} ${Math.abs(counterfactualCalc.crimeanLogitDelta)}`
+                    : ''}{' '}
+                  = {counterfactualCalc.totalLogit >= 0 ? `+${counterfactualCalc.totalLogit}` : counterfactualCalc.totalLogit}
                 </span>
               </div>
 
@@ -816,6 +874,94 @@ export default function VerdictTab({
                 </button>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Живая 4-ветвевая матрица Крымского окна (1853–1859) против доктрины кн. Барятинского */}
+        <div className="bg-[#0e1218] border border-sky-500/35 rounded-xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 pb-2">
+            <div>
+              <h3 className="text-xs sm:text-sm font-bold font-serif text-sky-200 uppercase flex items-center gap-2">
+                <span>⚓ {t('4 ветви Крымского окна (1853–1859) против кн. Барятинского — Монте-Карло (4 × 1 000 партий)', '4 Crimean Window Branches (1853–1859) vs. Prince Baryatinsky — Monte Carlo (4 × 1,000 runs)')}</span>
+              </h3>
+              <p className="text-[11px] text-stone-400">
+                {t(
+                  `В живой кампании: ${liveCrimeanBridge.benchmark.icon} ${liveCrimeanBridge.benchmark.labelRu} (${liveCrimeanBridge.phaseStatusRu}). Нажмите любую ветвь, чтобы пересчитать логистическую модель 1859 г.`,
+                  `Active in live campaign: ${liveCrimeanBridge.benchmark.icon} ${liveCrimeanBridge.benchmark.labelEn} (${liveCrimeanBridge.phaseStatusEn}). Click any branch to recalculate the 1859 logistic model.`
+                )}
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded bg-sky-950/80 border border-sky-500/45 text-[10px] font-mono font-bold text-sky-200">
+              {t(
+                `Выбрано в модели: ${activeLabCrimeanBenchmark.icon} ${activeLabCrimeanBenchmark.shortRu} (${activeLabCrimeanBenchmark.logitDelta >= 0 ? '+' : ''}${activeLabCrimeanBenchmark.logitDelta})`,
+                `Model Branch: ${activeLabCrimeanBenchmark.icon} ${activeLabCrimeanBenchmark.shortEn} (${activeLabCrimeanBenchmark.logitDelta >= 0 ? '+' : ''}${activeLabCrimeanBenchmark.logitDelta})`
+              )}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left border-collapse text-[11px] font-mono">
+              <thead>
+                <tr className="border-b border-stone-800 text-stone-400 text-[10px] uppercase">
+                  <th className="py-1.5 pr-2">{t('Ветвь 1853–1856 гг.', '1853–1856 Branch')}</th>
+                  <th className="py-1.5 px-2 text-center">{t('Master', 'Master')}</th>
+                  <th className="py-1.5 px-2 text-center">{t('Military', 'Military')}</th>
+                  <th className="py-1.5 px-2 text-center">{t('Зульмат', 'Zulmat')}</th>
+                  <th className="py-1.5 px-2 text-center">{t('Порох T20', 'T20 Powder')}</th>
+                  <th className="py-1.5 px-2 text-center">{t('Осад T20', 'T20 Sieges')}</th>
+                  <th className="py-1.5 pl-2">{t('Профиль и честная цена', 'Strategic Profile & Trade-Off')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-800/70">
+                {CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859.map((row) => {
+                  const isLive = row.id === liveCrimeanBridge.branchId;
+                  const isSelected = row.id === activeLabCrimeanId;
+                  return (
+                    <tr
+                      key={row.id}
+                      onClick={() => {
+                        setLabCrimeanBranchOverride(row.id);
+                        setActiveBifurcations({ ...row.recommendedBifurcations });
+                      }}
+                      className={`cursor-pointer transition ${
+                        isSelected
+                          ? 'bg-emerald-950/45 text-stone-100'
+                          : 'hover:bg-stone-900/70 text-stone-300'
+                      }`}
+                    >
+                      <td className="py-2 pr-2 font-serif font-bold">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{row.icon} {t(row.labelRu, row.labelEn)}</span>
+                          {isLive && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[9px] font-mono uppercase">
+                              {t('В партии', 'In Game')}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2 px-2 text-center font-bold text-emerald-300">
+                        {row.masterSurvivalPct.toFixed(1)}%
+                      </td>
+                      <td className="py-2 px-2 text-center text-sky-300">
+                        {row.militarySurvivalPct.toFixed(1)}%
+                      </td>
+                      <td className={`py-2 px-2 text-center font-bold ${row.militaryZulmatPct <= 1 ? 'text-emerald-400' : 'text-amber-300'}`}>
+                        {row.militaryZulmatPct.toFixed(1)}%
+                      </td>
+                      <td className="py-2 px-2 text-center text-amber-200">
+                        {row.masterPowderT20.toFixed(1)} {t('п.', 'p.')}
+                      </td>
+                      <td className="py-2 px-2 text-center text-rose-200">
+                        {row.masterSiegesT20.toFixed(2)}/10
+                      </td>
+                      <td className="py-2 pl-2 text-[10.5px] text-stone-300 font-sans">
+                        {t(row.roleRu, row.roleEn)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -1383,6 +1529,55 @@ export default function VerdictTab({
               <span className="text-amber-200 font-bold">
                 ⚔️ {battleMemorialsCount} • ★ {veteranSquadronsCount} • ⚙️ {arsenalBatchesCount}
               </span>
+            </div>
+          </div>
+
+          {/* Живая карточка курса 1853–1859 гг. и ссылка на 4-ветвевой баланс и Хронограф AAR */}
+          <div className="rounded-xl bg-[#0e131a] border border-sky-500/35 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="text-[10.5px] font-serif font-bold uppercase text-sky-200">
+                {liveCrimeanBridge.benchmark.icon}{' '}
+                {t('Курс 1853–1859 гг.:', '1853–1859 Course:')}{' '}
+                {t(liveCrimeanBridge.benchmark.shortRu, liveCrimeanBridge.benchmark.shortEn)}
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-sky-950/80 border border-sky-500/40 text-[9.5px] font-mono text-sky-300">
+                {t(liveCrimeanBridge.phaseStatusRu, liveCrimeanBridge.phaseStatusEn)}
+              </span>
+            </div>
+            <div className="text-[10.5px] font-mono text-stone-300 flex flex-wrap gap-x-3 gap-y-0.5">
+              <span className="text-emerald-300">
+                ▲ {t(liveCrimeanBridge.legacy.prosRu, liveCrimeanBridge.legacy.prosEn)}
+              </span>
+              <span className="text-rose-300">
+                ▼ {t(liveCrimeanBridge.legacy.consRu, liveCrimeanBridge.legacy.consEn)}
+              </span>
+            </div>
+            <div className="text-[10px] font-mono text-stone-400">
+              {t(
+                `Эталон против Барятинского: Master ${liveCrimeanBridge.benchmark.masterSurvivalPct}% • Mil ${liveCrimeanBridge.benchmark.militarySurvivalPct}% • Зульмат ${liveCrimeanBridge.benchmark.militaryZulmatPct}% • Порох T20 ${liveCrimeanBridge.benchmark.masterPowderT20} п.`,
+                `Baryatinsky Benchmark: Master ${liveCrimeanBridge.benchmark.masterSurvivalPct}% • Mil ${liveCrimeanBridge.benchmark.militarySurvivalPct}% • Zulmat ${liveCrimeanBridge.benchmark.militaryZulmatPct}% • T20 Powder ${liveCrimeanBridge.benchmark.masterPowderT20} p.`
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  applyPreset('live_campaign');
+                  setVerdictSubTab('math');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-sky-200 font-mono text-[10.5px] font-bold cursor-pointer transition"
+              >
+                📐 {t('4 ветви 1853–1859 в модели', '4 Branches in Math Model')}
+              </button>
+              {setShowReplayModal && (
+                <button
+                  type="button"
+                  onClick={() => setShowReplayModal(true)}
+                  className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/45 text-rose-200 font-mono text-[10.5px] font-bold cursor-pointer transition"
+                >
+                  📈 {t('Хронограф и экспорт AAR', 'Chronograph & AAR Export')}
+                </button>
+              )}
             </div>
           </div>
         </div>

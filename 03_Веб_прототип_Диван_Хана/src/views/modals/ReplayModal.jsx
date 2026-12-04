@@ -1,7 +1,11 @@
 // Окно «ReplayModal» — вынесено из App.jsx; все значения состояния и обработчики приходят через props
+import { computeCrimeanBranchVerdictBridge } from '../../game/turnEngine.js';
 
 export default function ReplayModal({
+  activeEpisodeId = 'ep_1845_dargo',
+  activeScenarioId = 'camp_1845',
   campaignHistoryLog,
+  crimeanDirective = null,
   getCommanderSealSummary,
   handleAutoSimulate20TurnsReplay,
   handleExportCommanderSealHtml,
@@ -11,8 +15,10 @@ export default function ReplayModal({
   setReplaySelectedTurnIdx,
   setShowReplayBenchmarkOverlay,
   setShowReplayModal,
+  shaliHeld = true,
   showReplayBenchmarkOverlay,
-  t
+  t,
+  turn = 1
 }) {
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -39,15 +45,24 @@ export default function ReplayModal({
             const stressSeries = campaignHistoryLog.map((h) => h.totalStress);
             const totalPowderSeries = campaignHistoryLog.map((h) => h.vedenoPowder + h.regionalPowder);
 
-            // Эталонная траектория Мастер-стратегии Монте-Карло (4_Divan_Khana_Master_Strategy, 1 000 партий)
+            // Эталонная траектория Мастер-стратегии Монте-Карло (4_Divan_Khana_Master_Strategy, 20 000+ партий Итерации #8)
             const getMcBenchmarkAtTurn = (turnNum) => {
               const tNorm = Math.min(20, Math.max(1, turnNum));
               const ratio = (tNorm - 1) / 19;
-              const mcResilience = Math.round(76 + ratio * 22); // 76% -> 98%
-              const mcStress = Math.round(29 - ratio * 16.7);   // 29% -> 12.3%
-              const mcPowder = Math.round(690 + ratio * 227);   // 690 п. -> 917 п.
+              const mcResilience = Math.round(76 + ratio * 21); // 76% -> 97%
+              const mcStress = Math.round(29 - ratio * 16.0);   // 29% -> 13.0%
+              const mcPowder = Math.round(690 + ratio * 176);   // 690 п. -> 866 п. (234 Ведено + 632 округа)
               return { mcResilience, mcStress, mcPowder };
             };
+            const crimeanBridge = computeCrimeanBranchVerdictBridge({
+              crimeanDirective,
+              turn: Math.max(Number(turn) || 1, campaignHistoryLog.length || 1),
+              activeScenarioId,
+              activeEpisodeId,
+              shaliHeld
+            });
+            const turn7Idx = campaignHistoryLog.findIndex((h) => h.turn === 7);
+            const turn9Idx = campaignHistoryLog.findIndex((h) => h.turn === 9);
 
             const mcScoreSeries = campaignHistoryLog.map((h) => getMcBenchmarkAtTurn(h.turn).mcResilience);
             const mcStressSeries = campaignHistoryLog.map((h) => getMcBenchmarkAtTurn(h.turn).mcStress);
@@ -148,6 +163,45 @@ export default function ReplayModal({
                         strokeDasharray="2,3"
                         opacity="0.55"
                       />
+                      {/* Исторические вехи: Ход 7 (Крымское окно 1855) и Ход 9 (Парижский мир / Барятинский 1856) */}
+                      {turn7Idx >= 0 && (() => {
+                        const x7 = toX(turn7Idx);
+                        const alignLeft7 = x7 > W - padR - 52;
+                        return (
+                          <g>
+                            <line x1={x7} y1={padT} x2={x7} y2={H - padB} stroke="#38bdf8" strokeWidth="1.2" strokeDasharray="3,2" opacity="0.7" />
+                            <text
+                              x={alignLeft7 ? x7 - 4 : x7 + 4}
+                              y={padT + 10}
+                              textAnchor={alignLeft7 ? 'end' : 'start'}
+                              fontSize="8.5"
+                              fill="#7dd3fc"
+                              fontFamily="monospace"
+                            >
+                              ⚓ 1855
+                            </text>
+                          </g>
+                        );
+                      })()}
+                      {turn9Idx >= 0 && (() => {
+                        const x9 = toX(turn9Idx);
+                        const alignLeft9 = x9 > W - padR - 56;
+                        return (
+                          <g>
+                            <line x1={x9} y1={padT} x2={x9} y2={H - padB} stroke="#f59e0b" strokeWidth="1.2" strokeDasharray="3,2" opacity="0.7" />
+                            <text
+                              x={alignLeft9 ? x9 - 4 : x9 + 4}
+                              y={padT + 10}
+                              textAnchor={alignLeft9 ? 'end' : 'start'}
+                              fontSize="8.5"
+                              fill="#fcd34d"
+                              fontFamily="monospace"
+                            >
+                              🏛️ 1856
+                            </text>
+                          </g>
+                        );
+                      })()}
                       {campaignHistoryLog.length > 1 && showReplayBenchmarkOverlay && (
                         <>
                           <path
@@ -235,7 +289,7 @@ export default function ReplayModal({
                       <div className="p-2.5 rounded-lg bg-[#0c0f14] border border-stone-800">
                         <span className="text-[10px] text-stone-400 block">{t('Казна / Провиант', 'Silver / Provisions')}</span>
                         <span className="text-sm font-bold text-sky-300">
-                          {snap.silver}р. / {snap.provisions}м.
+                          {snap.silver}{t('р.', 'r.')} / {snap.provisions}{t('м.', 'm.')}
                         </span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-[#0c0f14] border border-stone-800">
@@ -279,6 +333,38 @@ export default function ReplayModal({
                       </div>
                       <div className="text-stone-200 font-serif font-bold">
                         📜 {t(snap.eventRu, snap.eventEn)}
+                      </div>
+                    </div>
+
+                    {/* Курс Крымского окна (1853–1859) и эталон Монте-Карло против кн. Барятинского (включается в AAR .md / .json) */}
+                    <div className="p-3 rounded-xl bg-[#0e141d] border border-sky-500/40 space-y-1.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-serif font-bold text-sky-200">
+                          {crimeanBridge.benchmark.icon}{' '}
+                          {t('Курс 1853–1859 гг.:', '1853–1859 Strategic Course:')}{' '}
+                          {t(crimeanBridge.benchmark.labelRu, crimeanBridge.benchmark.labelEn)}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-sky-950/90 border border-sky-500/45 text-[10px] font-mono text-sky-200">
+                          {t(crimeanBridge.phaseStatusRu, crimeanBridge.phaseStatusEn)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] font-mono">
+                        <span className="text-emerald-300">
+                          ▲ {t(crimeanBridge.legacy.prosRu, crimeanBridge.legacy.prosEn)}
+                        </span>
+                        <span className="text-rose-300">
+                          ▼ {t(crimeanBridge.legacy.consRu, crimeanBridge.legacy.consEn)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10.5px] font-mono text-stone-300 pt-1 border-t border-sky-500/20">
+                        <span className="text-sky-300 font-bold">
+                          {t('Эталон МК против Барятинского:', 'MC Benchmark vs. Baryatinsky:')}
+                        </span>
+                        <span>Master {crimeanBridge.benchmark.masterSurvivalPct.toFixed(1)}%</span>
+                        <span>Military {crimeanBridge.benchmark.militarySurvivalPct.toFixed(1)}%</span>
+                        <span>{t('Зульмат', 'Zulmat')} {crimeanBridge.benchmark.militaryZulmatPct.toFixed(1)}%</span>
+                        <span>{t('Порох T20', 'T20 Powder')} {crimeanBridge.benchmark.masterPowderT20.toFixed(1)} {t('п.', 'p.')}</span>
+                        <span>{t('Осад T20', 'T20 Sieges')} {crimeanBridge.benchmark.masterSiegesT20.toFixed(2)}/10</span>
                       </div>
                     </div>
 

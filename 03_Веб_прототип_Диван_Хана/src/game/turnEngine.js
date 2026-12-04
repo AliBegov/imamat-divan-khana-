@@ -1128,3 +1128,296 @@ export function getSeasonMixValue(seasonPhase = 'summer') {
   if (seasonPhase === 'winter') return 2.0;
   return 0.0;
 }
+
+// ============================================================================
+// ЭТАЛОННЫЙ БАЛАНС 4 ВЕТВЕЙ КРЫМСКОГО ОКНА (1853–1859) ПРОТИВ БАРЯТИНСКОГО
+// (4 × 1 000 кампаний из headless_balance_sim.py: 500 Master + 500 Military на ветвь)
+// ============================================================================
+export const CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859 = [
+  {
+    id: 'historical_missed',
+    icon: '📜',
+    labelRu: 'Исторический путь (окно не использовано)',
+    labelEn: 'Historical Path (Unseized Window)',
+    shortRu: 'Исторический путь',
+    shortEn: 'Historical Path',
+    roleRu: 'Базовая линия 1856 г. без бонусов и перекосов',
+    roleEn: '1856 baseline with no bonuses or extra trade-offs',
+    masterSurvivalPct: 64.0,
+    militarySurvivalPct: 32.4,
+    militaryZulmatPct: 2.4,
+    masterPowderT20: 206.3,
+    masterSiegesT20: 2.87,
+    militaryStressT20: 46.7,
+    logitDelta: 0.0,
+    treatyDelta: 0.0,
+    recommendedBifurcations: {
+      cf_hadji_murad: false,
+      cf_ottoman_crimea: false,
+      cf_kabarda_circassia: false,
+      cf_shali_granary: false,
+      cf_safarov_rifles: false,
+      cf_muhtasib_justice: false,
+      cf_daniyal_samur: false,
+      cf_jamaluddin_diplomacy: false
+    }
+  },
+  {
+    id: 'black_sea_corridor',
+    icon: '⛵',
+    labelRu: 'Прорыв блокады к Черноморью (Трабзон)',
+    labelEn: 'Black Sea Corridor (Trabzon–Circassia)',
+    shortRu: 'Арсеналы Трабзона',
+    shortEn: 'Trabzon Arsenals',
+    roleRu: 'Рекордный арсенал пороха (230.2 п.), но +4 трений наибов',
+    roleEn: 'Highest T20 powder arsenal (230.2 p.), at +4 Naib friction',
+    masterSurvivalPct: 67.2,
+    militarySurvivalPct: 34.0,
+    militaryZulmatPct: 2.8,
+    masterPowderT20: 230.2,
+    masterSiegesT20: 2.66,
+    militaryStressT20: 46.1,
+    logitDelta: 0.15,
+    treatyDelta: 0.08,
+    recommendedBifurcations: {
+      cf_hadji_murad: true,
+      cf_ottoman_crimea: true,
+      cf_kabarda_circassia: true,
+      cf_shali_granary: false,
+      cf_safarov_rifles: true,
+      cf_muhtasib_justice: false,
+      cf_daniyal_samur: false,
+      cf_jamaluddin_diplomacy: false
+    }
+  },
+  {
+    id: 'kakheti_tiflis_thrust',
+    icon: '⚔️',
+    labelRu: 'Удар на Кахетию и Тифлис (Алазань)',
+    labelEn: 'Kakheti–Tiflis Offensive (Alazani)',
+    shortRu: 'Алазанский заслон',
+    shortEn: 'Alazani Deterrent',
+    roleRu: 'Минимум осад (2.47) и высшее выживание, но пик стресса (49.6%)',
+    roleEn: 'Lowest sieges (2.47) & peak survival, yet highest strain (49.6%)',
+    masterSurvivalPct: 70.4,
+    militarySurvivalPct: 42.0,
+    militaryZulmatPct: 3.2,
+    masterPowderT20: 201.5,
+    masterSiegesT20: 2.47,
+    militaryStressT20: 49.6,
+    logitDelta: 0.28,
+    treatyDelta: 0.18,
+    recommendedBifurcations: {
+      cf_hadji_murad: true,
+      cf_ottoman_crimea: true,
+      cf_kabarda_circassia: false,
+      cf_shali_granary: false,
+      cf_safarov_rifles: false,
+      cf_muhtasib_justice: false,
+      cf_daniyal_samur: true,
+      cf_jamaluddin_diplomacy: true
+    }
+  },
+  {
+    id: 'shali_fortress_rear',
+    icon: '🌾',
+    labelRu: 'Укрепление тыла и житницы Шали',
+    labelEn: 'Fortify Rear & Shali Granary',
+    shortRu: 'Житницы Шали',
+    shortEn: 'Shali Granaries',
+    roleRu: 'В 4× ниже риск Зульмата (0.6%) и минимум стресса, но плотнее осады (3.03)',
+    roleEn: '4× lower Zulmat risk (0.6%) & lowest stress, yet heavier sieges (3.03)',
+    masterSurvivalPct: 61.6,
+    militarySurvivalPct: 30.0,
+    militaryZulmatPct: 0.6,
+    masterPowderT20: 191.9,
+    masterSiegesT20: 3.03,
+    militaryStressT20: 43.3,
+    logitDelta: -0.06,
+    treatyDelta: 0.0,
+    recommendedBifurcations: {
+      cf_hadji_murad: true,
+      cf_ottoman_crimea: false,
+      cf_kabarda_circassia: false,
+      cf_shali_granary: true,
+      cf_safarov_rifles: false,
+      cf_muhtasib_justice: true,
+      cf_daniyal_samur: false,
+      cf_jamaluddin_diplomacy: false
+    }
+  }
+];
+
+export function computeCrimeanBranchVerdictBridge({
+  crimeanDirective = null,
+  turn = 1,
+  activeScenarioId = 'camp_1845',
+  activeEpisodeId = 'ep_1845_dargo',
+  shaliHeld = true
+} = {}) {
+  const branchId =
+    crimeanDirective && POST_CRIMEAN_LEGACIES[crimeanDirective]
+      ? crimeanDirective
+      : 'historical_missed';
+  const benchmark =
+    CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859.find((b) => b.id === branchId) ||
+    CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859[0];
+  const directive = CRIMEAN_WINDOW_DIRECTIVES.find((d) => d.id === branchId) || null;
+  const legacy = POST_CRIMEAN_LEGACIES[branchId] || POST_CRIMEAN_LEGACIES.historical_missed;
+  const aftermath = computePostCrimeanAftermath({
+    turn,
+    activeScenarioId,
+    activeEpisodeId,
+    crimeanDirective,
+    shaliHeld
+  });
+  const isCrimeanWindow =
+    activeEpisodeId === 'ep_1853_crimean_michik' ||
+    activeScenarioId === 'camp_1853' ||
+    (activeScenarioId === 'camp_1845' && Number(turn) >= 7 && Number(turn) <= 8);
+
+  const phaseStatusRu = aftermath.isPostCrimeanEra
+    ? 'Наследие 1856–1859 активно (эпоха Барятинского)'
+    : isCrimeanWindow
+    ? 'Крымское окно открыто (1853–1856)'
+    : 'До открытия Крымского окна (Ход 7)';
+  const phaseStatusEn = aftermath.isPostCrimeanEra
+    ? '1856–1859 Legacy Active (Baryatinsky Era)'
+    : isCrimeanWindow
+    ? 'Crimean Window Open (1853–1856)'
+    : 'Before Crimean Window (Opens Turn 7)';
+
+  return {
+    branchId,
+    isDirectiveSealed: Boolean(directive),
+    isCrimeanWindow,
+    isPostCrimeanEra: aftermath.isPostCrimeanEra,
+    phaseStatusRu,
+    phaseStatusEn,
+    directive,
+    legacy,
+    benchmark,
+    aftermath,
+    recommendedBifurcations: { ...benchmark.recommendedBifurcations }
+  };
+}
+
+export function buildAlQarakhiAarMarkdown({
+  activeScenarioId = 'camp_1845',
+  campaignHistoryLog = [],
+  crimeanDirective = null,
+  turn = 1,
+  activeEpisodeId = 'ep_1845_dargo',
+  shaliHeld = true,
+  sealSummary = null,
+  lang = 'ru',
+  exportedAtIso = new Date().toISOString()
+} = {}) {
+  const isEn = lang === 'en';
+  const bridge = computeCrimeanBranchVerdictBridge({
+    crimeanDirective,
+    turn: Math.max(Number(turn) || 1, campaignHistoryLog.length || 1),
+    activeScenarioId,
+    activeEpisodeId,
+    shaliHeld
+  });
+  const bm = bridge.benchmark;
+  const leg = bridge.legacy;
+
+  const lines = isEn
+    ? [
+        `# 📜 AL-QARAKHI CHRONOGRAPH — AFTER-ACTION REPORT (AAR)`,
+        `- **Scenario / Campaign:** ${activeScenarioId}`,
+        `- **Recorded Turns:** ${campaignHistoryLog.length}`,
+        `- **Exported (UTC):** ${exportedAtIso}`,
+        ...(sealSummary
+          ? [`- **Commander Seal:** ${sealSummary.rankEn || sealSummary.rankRu} (${sealSummary.sealHash || 'SEAL'})`]
+          : []),
+        `- **Crimean Window (1853–1856) Course:** ${bm.icon} ${bm.labelEn} (${bridge.phaseStatusEn})`,
+        `- **1856–1859 Post-Crimean Legacy:** ${leg.titleEn} — ▲ ${leg.prosEn} | ▼ ${leg.consEn}`,
+        `- **Monte Carlo Baryatinsky Benchmark (this branch):** Master ${bm.masterSurvivalPct}% | Military ${bm.militarySurvivalPct}% | Zulmat ${bm.militaryZulmatPct}% | T20 Powder ${bm.masterPowderT20} p. | T20 Sieges ${bm.masterSiegesT20}/10`,
+        ``,
+        `## ⚓ 1853–1859 Crimean Window 4-Branch Monte Carlo Reference (vs. Prince Baryatinsky, 4 × 1,000 runs)`,
+        `| Branch (1853–1856) | Master Survival | Military Survival | Zulmat (Mil.) | T20 Powder | T20 Sieges | Strategic Trade-Off |`,
+        `| :--- | :---: | :---: | :---: | :---: | :---: | :--- |`,
+        ...CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859.map(
+          (row) =>
+            `| ${row.id === bridge.branchId ? '**' : ''}${row.icon} ${row.labelEn}${row.id === bridge.branchId ? ' (Active)**' : ''} | ${row.masterSurvivalPct.toFixed(1)}% | ${row.militarySurvivalPct.toFixed(1)}% | ${row.militaryZulmatPct.toFixed(1)}% | ${row.masterPowderT20.toFixed(1)} p. | ${row.masterSiegesT20.toFixed(2)}/10 | ${row.roleEn} |`
+        ),
+        ``,
+        `## 📈 Turn-by-Turn Campaign Trajectory`,
+        `| Turn | Season | Imperial Commander | Vedeno Powder | Regional Powder | Treasury (rub.) | Army | Strain | Resilience | Key Chronicle Event |`,
+        `| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |`,
+        ...campaignHistoryLog.map(
+          (h) =>
+            `| **${h.turn}** | ${h.seasonEn || h.seasonRu} | ${h.generalNameEn || h.generalNameRu} | ${h.vedenoPowder} p. | ${h.regionalPowder} p. | ${h.silver} | ${h.totalGarrison} | ${h.totalStress}% | **${h.victoryScore}%** | ${h.eventEn || h.eventRu} |`
+        )
+      ]
+    : [
+        `# 📜 ХРОНОГРАФ АЛЬ-КАРАХИ — AFTER-ACTION REPORT (AAR)`,
+        `- **Сценарий / Кампания:** ${activeScenarioId}`,
+        `- **Пройдено ходов в летописи:** ${campaignHistoryLog.length}`,
+        `- **Дата выгрузки (UTC):** ${exportedAtIso}`,
+        ...(sealSummary
+          ? [`- **Грамота Диван-ханы:** ${sealSummary.rankRu} (${sealSummary.sealHash || 'SEAL'})`]
+          : []),
+        `- **Курс Крымского окна (1853–1856):** ${bm.icon} ${bm.labelRu} (${bridge.phaseStatusRu})`,
+        `- **Наследие 1856–1859 гг.:** ${leg.titleRu} — ▲ ${leg.prosRu} | ▼ ${leg.consRu}`,
+        `- **Эталон Монте-Карло против кн. Барятинского (эта ветвь):** Master ${bm.masterSurvivalPct}% | Military ${bm.militarySurvivalPct}% | Зульмат ${bm.militaryZulmatPct}% | Порох T20 ${bm.masterPowderT20} п. | Осад T20 ${bm.masterSiegesT20}/10`,
+        ``,
+        `## ⚓ Сравнительная таблица 4 ветвей Крымского окна (1853–1859) против кн. Барятинского (4 × 1 000 партий)`,
+        `| Ветвь (1853–1856) | Выживание (Master) | Выживание (Mil.) | Зульмат (Mil.) | Порох T20 | Осад T20 | Профиль и цена выбора |`,
+        `| :--- | :---: | :---: | :---: | :---: | :---: | :--- |`,
+        ...CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859.map(
+          (row) =>
+            `| ${row.id === bridge.branchId ? '**' : ''}${row.icon} ${row.labelRu}${row.id === bridge.branchId ? ' (Активна)**' : ''} | ${row.masterSurvivalPct.toFixed(1)}% | ${row.militarySurvivalPct.toFixed(1)}% | ${row.militaryZulmatPct.toFixed(1)}% | ${row.masterPowderT20.toFixed(1)} п. | ${row.masterSiegesT20.toFixed(2)}/10 | ${row.roleRu} |`
+        ),
+        ``,
+        `## 📈 Пошаговая траектория кампании`,
+        `| Ход | Сезон | Командующий РИ | Порох Ведено | Порох Округов | Казна (руб.) | Войско | Стресс | Устойчивость | Ключевое событие |`,
+        `| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |`,
+        ...campaignHistoryLog.map(
+          (h) =>
+            `| **${h.turn}** | ${h.seasonRu} | ${h.generalNameRu} | ${h.vedenoPowder} п. | ${h.regionalPowder} п. | ${h.silver} | ${h.totalGarrison} | ${h.totalStress}% | **${h.victoryScore}%** | ${h.eventRu} |`
+        )
+      ];
+  return lines.join('\n');
+}
+
+export function buildAlQarakhiAarJson({
+  activeScenarioId = 'camp_1845',
+  campaignHistoryLog = [],
+  crimeanDirective = null,
+  turn = 1,
+  activeEpisodeId = 'ep_1845_dargo',
+  shaliHeld = true,
+  sealSummary = null,
+  exportedAtIso = new Date().toISOString()
+} = {}) {
+  const bridge = computeCrimeanBranchVerdictBridge({
+    crimeanDirective,
+    turn: Math.max(Number(turn) || 1, campaignHistoryLog.length || 1),
+    activeScenarioId,
+    activeEpisodeId,
+    shaliHeld
+  });
+  return {
+    schemaVersion: 'ImamatCampaignReplay_v2.0',
+    exportedAtUtc: exportedAtIso,
+    activeScenarioId,
+    totalTurnsRecorded: campaignHistoryLog.length,
+    commanderSeal: sealSummary || null,
+    crimeanWindow1853_1859: {
+      activeBranchId: bridge.branchId,
+      isDirectiveSealed: bridge.isDirectiveSealed,
+      isCrimeanWindow: bridge.isCrimeanWindow,
+      isPostCrimeanEra: bridge.isPostCrimeanEra,
+      legacyId: bridge.legacy.id,
+      legacyTitleRu: bridge.legacy.titleRu,
+      legacyTitleEn: bridge.legacy.titleEn,
+      activeBenchmark: bridge.benchmark,
+      allFourBranchesBenchmark: CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859
+    },
+    snapshots: campaignHistoryLog
+  };
+}
