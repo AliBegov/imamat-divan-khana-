@@ -29,7 +29,7 @@ export function computeNizamModifiers(nizams = []) {
     .filter((n) => n && n.enacted)
     .reduce(
       (acc, n) => ({
-        stressReduction: acc.stressReduction + (n.modifiers?.stressReduction || 0),
+        stressReduction: Math.min(24, acc.stressReduction + (n.modifiers?.stressReduction || 0)),
         globalImanBonus: acc.globalImanBonus + (n.modifiers?.globalImanBonus || 0),
         greedPenaltyReduction: Math.min(
           70,
@@ -56,12 +56,86 @@ export function computeNizamModifiers(nizams = []) {
     );
 }
 
-// Математическая модель давления и нагрузки на Имама (включая флаг кризиса «Зульмат» >= 80%)
+// Объективная физическая модель османской логистики и Черноморской блокады (1845–1859):
+// - Золото/серебро компактно (1 пуд золота ~13 000 руб.): сквозь блокаду проходит 58–70% (до 85% в Крымскую войну).
+// - Порох, капсюли, свинец и штуцеры (фелюги Трабзона + 500 км вьючных троп): 26–35% в блокаде, до ~63% в Крымскую войну.
+// - Зерно вьюками через горы армию не прокормит — провиант на ~95% зависит от удержания житницы Шали и горных террас.
+export function computeOttomanLogisticsBreakdown({
+  ottomanSupport = 0,
+  activeScenarioId = 'camp_1845',
+  activeEpisodeId = 'ep_1845_dargo',
+  isWinterClimate = false,
+  naibates = []
+} = {}) {
+  const support = Math.max(0, Math.min(100, Number(ottomanSupport) || 0));
+  const isCrimeanWindow =
+    activeEpisodeId === 'ep_1853_crimean_michik' || activeScenarioId === 'camp_1853';
+  const shaliNaibate = (naibates || []).find((n) => n && n.id === 'shali');
+  const shaliHeld = Boolean(shaliNaibate && !shaliNaibate.underSiege);
+
+  const goldDeliveryPct = Math.max(
+    40,
+    Math.min(
+      88,
+      58 + (support >= 60 ? 12 : 0) + (isCrimeanWindow ? 15 : 0) - (isWinterClimate ? 12 : 0)
+    )
+  );
+  const munitionsDeliveryPct = Math.max(
+    16,
+    Math.min(
+      70,
+      26 +
+        (support >= 65 ? 9 : Math.round(support * 0.1)) +
+        (isCrimeanWindow ? 28 : 0) -
+        (isWinterClimate ? 10 : 0)
+    )
+  );
+
+  const supportTier = support >= 25 ? Math.min(1, (support - 25) / 75) : 0;
+  const winterMult = isWinterClimate ? 0.65 : 1.0;
+
+  const shippedSilver = Math.round(supportTier * (isCrimeanWindow ? 220 : 175));
+  const shippedPowder = Math.round(supportTier * (isCrimeanWindow ? 62 : 44));
+  const shippedGrain = support >= 55 ? Math.round(supportTier * (isCrimeanWindow ? 55 : 28)) : 0;
+
+  const deliveredSilver = Math.round(shippedSilver * (goldDeliveryPct / 100) * winterMult);
+  const deliveredPowder = Math.round(shippedPowder * (munitionsDeliveryPct / 100) * winterMult);
+  const deliveredGrain = Math.round(shippedGrain * (munitionsDeliveryPct / 100) * winterMult);
+
+  const secondFrontReliefPct =
+    support >= 50
+      ? Math.min(
+          isCrimeanWindow ? 30 : 14,
+          Math.round((support - 45) * 0.32 + (isCrimeanWindow ? 14 : 0))
+        )
+      : 0;
+  const politicalFrictionStress = support >= 85 ? 4 : support >= 68 ? 2 : 0;
+
+  return {
+    support,
+    isCrimeanWindow,
+    isWinterClimate: Boolean(isWinterClimate),
+    shaliHeld,
+    goldDeliveryPct,
+    munitionsDeliveryPct,
+    shippedSilver,
+    shippedPowder,
+    shippedGrain,
+    deliveredSilver,
+    deliveredPowder,
+    deliveredGrain,
+    secondFrontReliefPct,
+    politicalFrictionStress
+  };
+}
+
+// Математическая модель давления и нагрузки на Имама (включая флаг кризиса «Зульмат» >= 80%, голод и расколы)
 export function computeLeaderStress({
   naibates = [],
   ottomanSupport = 0,
   stressReduction = 0,
-  zulmatClearedCount = 0
+  zulmatClearedCount = 0,
+  provisions = null
 }) {
   const count = Math.max(1, naibates.length);
   const avgPressure =
@@ -70,10 +144,18 @@ export function computeLeaderStress({
   const highPrideCount = naibates.filter(
     (n) => (n.traits?.pride ?? 0) > 80 && (n.traits?.iman ?? 100) < 75
   ).length;
+  const estrangedCount = naibates.filter((n) => Boolean(n.estranged)).length;
+  const isFamine = provisions !== null && provisions !== undefined && Number(provisions) < 250;
+  const famineStressPenalty = isFamine ? 12 : 0;
+  const ottomanFriction = ottomanSupport >= 85 ? 4 : ottomanSupport >= 68 ? 2 : 0;
+
   const rawStress =
     avgPressure * 0.55 +
     lowPowderCount * 7.5 +
-    highPrideCount * 8 -
+    highPrideCount * 8 +
+    estrangedCount * 5 +
+    famineStressPenalty +
+    ottomanFriction -
     ottomanSupport * 0.22 -
     stressReduction -
     zulmatClearedCount * 9;
@@ -83,7 +165,11 @@ export function computeLeaderStress({
     isZulmat: totalStress >= 80,
     avgPressure: Math.round(avgPressure),
     lowPowderCount,
-    highPrideCount
+    highPrideCount,
+    estrangedCount,
+    isFamine,
+    famineStressPenalty,
+    ottomanFriction
   };
 }
 
@@ -139,7 +225,8 @@ export function computeOrderExecutionBreakdown({
   totalStress = 30,
   generalMod = { interceptRiskBonus: 0 },
   relicObedienceBonus = 0,
-  naibMemory = { obedienceMod: 0 }
+  naibMemory = { obedienceMod: 0 },
+  isFamine = false
 }) {
   const traits = naibate?.traits || { iman: 60, courage: 60, greed: 30, pride: 40 };
   const mods = nizamModifiers || {
@@ -163,6 +250,7 @@ export function computeOrderExecutionBreakdown({
     (orderType === 'zakat' ? 1.2 : 0.75);
   const supplyBonus = Math.min(22, attachedPowder * 0.42 + attachedSilver * 0.12);
   const stressPenalty = totalStress > 75 ? 8 : 0;
+  const faminePenalty = isFamine ? 10 : 0;
   const memoryMod = naibMemory?.obedienceMod || 0;
 
   const chance = Math.round(
@@ -176,7 +264,8 @@ export function computeOrderExecutionBreakdown({
           relicObedienceBonus -
           greedFactor -
           prideFactor -
-          stressPenalty
+          stressPenalty -
+          faminePenalty
       )
     )
   );
@@ -208,19 +297,23 @@ export function computeOrderExecutionBreakdown({
     pridePenalty: +prideFactor.toFixed(1),
     supplyBonus: +supplyBonus.toFixed(1),
     stressPenalty,
+    faminePenalty,
     memoryMod,
     relicBonus: relicObedienceBonus,
     estimatedTravelTurns
   };
 }
 
-// Расчёт базовой экономики хода (сезоны, низамы, содержание войска и просеки на поздних ходах 7–16)
+// Расчёт базовой экономики хода (сезоны, низамы, содержание войска, расход зерна армией, просеки и османская логистика)
 export function computeBaseTurnEconomy({
   nextTurnNum,
   nizamModifiers,
   seasonClimate,
   doctrineModifiers = { provisionsModPerTurn: 0 },
-  naibates = []
+  naibates = [],
+  ottomanSupport = 0,
+  activeScenarioId = 'camp_1845',
+  activeEpisodeId = 'ep_1845_dargo'
 }) {
   const mods = nizamModifiers || {
     powderPerTurnBonus: 0,
@@ -232,15 +325,36 @@ export function computeBaseTurnEconomy({
     provisionsMod: 0,
     imperialPressureMod: 0
   };
-  let powderDelta = 8 + (mods.powderPerTurnBonus || 0) + (climate.powderMod || 0);
+  const isWinterClimate =
+    (climate.imperialPressureMod || 0) < 0 || (climate.provisionsMod || 0) < -25;
+
+  const ottomanLogistics = computeOttomanLogisticsBreakdown({
+    ottomanSupport,
+    activeScenarioId,
+    activeEpisodeId,
+    isWinterClimate,
+    naibates
+  });
+
+  const totalMurtazeksUpkeepPool = naibates.reduce((s, n) => s + (n.murtazeks || 0), 0);
+  const totalArmyPool = naibates.reduce((s, n) => s + (n.garrison || 0) + (n.murtazeks || 0), 0);
+  // Реальное потребление продовольствия полевыми частями и осадными гарнизонами (~20 тыс. бойцов)
+  const armyProvisionsConsumption = Math.round(totalArmyPool * 0.0078);
+
+  let powderDelta =
+    8 +
+    (mods.powderPerTurnBonus || 0) +
+    (climate.powderMod || 0) +
+    ottomanLogistics.deliveredPowder;
   let provisionsDelta =
     110 +
     (mods.provisionsPerTurnBonus || 0) +
     (climate.provisionsMod || 0) +
-    (doctrineModifiers.provisionsModPerTurn || 0);
-  let silverDelta = 52 + (mods.silverPerTurnBonus || 0);
+    (doctrineModifiers.provisionsModPerTurn || 0) +
+    ottomanLogistics.deliveredGrain -
+    armyProvisionsConsumption;
+  let silverDelta = 52 + (mods.silverPerTurnBonus || 0) + ottomanLogistics.deliveredSilver;
 
-  const totalMurtazeksUpkeepPool = naibates.reduce((s, n) => s + (n.murtazeks || 0), 0);
   const lateWarTurnOffset = Math.max(0, nextTurnNum - 6);
   let lateWarSilverUpkeep = 0;
   let lateWarPowderUpkeep = 0;
@@ -252,14 +366,15 @@ export function computeBaseTurnEconomy({
       Math.round(totalMurtazeksUpkeepPool * 0.011 + lateWarTurnOffset * 4.5)
     );
     lateWarPowderUpkeep = Math.min(18, 3 + Math.floor(lateWarTurnOffset * 1.4));
-    clearingGrainPenalty = nextTurnNum >= 8 ? Math.min(95, 28 + (nextTurnNum - 7) * 7) : 0;
+    // Удержание житницы Большой Чечни (Шали без осады) снижает потери зерна от вырубки на 45%
+    const rawClearingPenalty = nextTurnNum >= 8 ? Math.min(95, 28 + (nextTurnNum - 7) * 7) : 0;
+    clearingGrainPenalty = ottomanLogistics.shaliHeld
+      ? Math.round(rawClearingPenalty * 0.55)
+      : rawClearingPenalty;
     powderDelta -= lateWarPowderUpkeep;
     provisionsDelta -= clearingGrainPenalty;
     silverDelta -= lateWarSilverUpkeep;
   }
-
-  const isWinterClimate =
-    (climate.imperialPressureMod || 0) < 0 || (climate.provisionsMod || 0) < -25;
 
   return {
     powderDelta,
@@ -268,7 +383,10 @@ export function computeBaseTurnEconomy({
     isWinterClimate,
     lateWarSilverUpkeep,
     lateWarPowderUpkeep,
-    clearingGrainPenalty
+    clearingGrainPenalty,
+    armyProvisionsConsumption,
+    shaliBreadbasketHeld: ottomanLogistics.shaliHeld,
+    ottomanLogistics
   };
 }
 
@@ -421,7 +539,7 @@ export function resolveEnvoysForTurn({ activeEnvoys = [], nextTurnNum = 2, rng =
   };
 }
 
-// Пересчёт состояния всех наибств на новый ход (осады, перевалы в снегу, раскол, пороховой резерв)
+// Пересчёт состояния всех наибств на новый ход (осады, перевалы в снегу, раскол, пороховой резерв, голод и 2-й фронт)
 export function computeNextNaibatesState({
   naibates = [],
   updatedNaibatesMap = {},
@@ -435,20 +553,31 @@ export function computeNextNaibatesState({
   activeRelicBonuses = {},
   availableCentralPowder = 200,
   nextTurnNum = 2,
+  isFamine = false,
+  secondFrontReliefPct = 0,
   rng = Math.random
 }) {
   let emergencyPowderSupport = 0;
   let authorityDelta = 0;
   const logs = [];
+  const reliefFactor = Math.max(0, Math.min(0.4, (secondFrontReliefPct || 0) / 100));
+  // Поздняя эскалация Кавказской армии на ходах 9–20 (рост группировки со 100 тыс. к 250 тыс. штыков)
+  const lateEscalationDrift = nextTurnNum >= 9 ? Math.min(2.2, (nextTurnNum - 8) * 0.24) : 0;
 
   const nextNaibates = naibates.map((n) => {
     const mod = updatedNaibatesMap[n.id] || {};
-    const aiStrikeBonus = n.id === aiStrikeTargetId ? scaledStrikePressure : 0;
+    const aiStrikeBonus =
+      n.id === aiStrikeTargetId ? Math.round(scaledStrikePressure * (1 - reliefFactor)) : 0;
     const regionalAiPowderDrain = n.id === aiStrikeTargetId ? aiPowderDrain : 0;
     const isResolvedHere = resolvedRegionsThisTurn.has(n.id);
     const passiveDrift =
       !isResolvedHere && n.id !== aiStrikeTargetId
-        ? rng() * 3.7 - 0.5 + (seasonClimate.imperialPressureMod || 0) * 0.45
+        ? (rng() * 3.7 -
+            0.5 +
+            (seasonClimate.imperialPressureMod || 0) * 0.45 +
+            lateEscalationDrift) *
+            (1 - reliefFactor * 0.6) +
+          (isFamine ? 2.2 : 0)
         : 0;
     const nextPressure = Math.max(
       15,

@@ -50,6 +50,7 @@ import {
   computeNextNaibatesState,
   computeNizamModifiers,
   computeOrderExecutionBreakdown,
+  computeOttomanLogisticsBreakdown,
   createFreshTurnActionQuota,
   cycleSeasonPhase,
   evaluateCampaignClimax,
@@ -1993,4 +1994,133 @@ test('96. Next Fest Demo bilingual labels and Gate 6 check items contain zero Cy
   ].join('\n');
   const audit = detectCyrillicLeaksInEnglishText(enBundle);
   assert.equal(audit.ok, true, `EN leaks in Next Fest Demo: ${JSON.stringify(audit.leakedLines)}`);
+});
+
+test('97. computeOttomanLogisticsBreakdown models blockade asymmetry (gold > munitions), Crimean War window and political friction', () => {
+  const blockade = computeOttomanLogisticsBreakdown({
+    ottomanSupport: 78,
+    activeScenarioId: 'camp_1845',
+    activeEpisodeId: 'ep_1845_dargo',
+    isWinterClimate: false,
+    naibates: INITIAL_NAIBATES
+  });
+  const crimean = computeOttomanLogisticsBreakdown({
+    ottomanSupport: 92,
+    activeScenarioId: 'camp_1853',
+    activeEpisodeId: 'ep_1853_crimean_michik',
+    isWinterClimate: false,
+    naibates: INITIAL_NAIBATES
+  });
+  const winter = computeOttomanLogisticsBreakdown({
+    ottomanSupport: 78,
+    activeScenarioId: 'camp_1845',
+    activeEpisodeId: 'ep_1845_dargo',
+    isWinterClimate: true,
+    naibates: INITIAL_NAIBATES
+  });
+  assert.ok(blockade.goldDeliveryPct > blockade.munitionsDeliveryPct);
+  assert.ok(blockade.munitionsDeliveryPct <= 40);
+  assert.ok(blockade.secondFrontReliefPct <= 14);
+  assert.equal(blockade.politicalFrictionStress, 2);
+  assert.ok(crimean.munitionsDeliveryPct > blockade.munitionsDeliveryPct + 15);
+  assert.ok(crimean.secondFrontReliefPct >= 25);
+  assert.equal(crimean.politicalFrictionStress, 4);
+  assert.ok(winter.deliveredPowder < blockade.deliveredPowder);
+});
+
+test('98. computeBaseTurnEconomy accounts for army grain consumption, Ottoman deliveries and Shali breadbasket mitigation', () => {
+  const shaliBesieged = INITIAL_NAIBATES.map((n) => (n.id === 'shali' ? { ...n, underSiege: true } : n));
+  const shaliHeld = INITIAL_NAIBATES.map((n) => (n.id === 'shali' ? { ...n, underSiege: false } : n));
+  const ecoBesieged = computeBaseTurnEconomy({
+    nextTurnNum: 12,
+    nizamModifiers: computeNizamModifiers([]),
+    seasonClimate: { powderMod: 0, provisionsMod: 0, imperialPressureMod: 0 },
+    naibates: shaliBesieged,
+    ottomanSupport: 0
+  });
+  const ecoHeldOttoman = computeBaseTurnEconomy({
+    nextTurnNum: 12,
+    nizamModifiers: computeNizamModifiers([]),
+    seasonClimate: { powderMod: 0, provisionsMod: 0, imperialPressureMod: 0 },
+    naibates: shaliHeld,
+    ottomanSupport: 80
+  });
+  assert.ok(ecoBesieged.armyProvisionsConsumption > 100);
+  assert.equal(ecoBesieged.shaliBreadbasketHeld, false);
+  assert.equal(ecoHeldOttoman.shaliBreadbasketHeld, true);
+  assert.ok(ecoHeldOttoman.clearingGrainPenalty < ecoBesieged.clearingGrainPenalty);
+  assert.ok(ecoHeldOttoman.silverDelta > ecoBesieged.silverDelta);
+  assert.ok(ecoHeldOttoman.powderDelta > ecoBesieged.powderDelta);
+});
+
+test('99. Famine (<250 provisions) raises leader stress by +12 and reduces Naib order execution by -10%', () => {
+  const fedStress = computeLeaderStress({
+    naibates: INITIAL_NAIBATES,
+    ottomanSupport: 40,
+    stressReduction: 10,
+    provisions: 900
+  });
+  const famineStress = computeLeaderStress({
+    naibates: INITIAL_NAIBATES,
+    ottomanSupport: 40,
+    stressReduction: 10,
+    provisions: 120
+  });
+  assert.equal(fedStress.isFamine, false);
+  assert.equal(famineStress.isFamine, true);
+  assert.equal(famineStress.famineStressPenalty, 12);
+  assert.equal(famineStress.totalStress - fedStress.totalStress, 12);
+
+  const fedOrder = computeOrderExecutionBreakdown({
+    naibate: INITIAL_NAIBATES[0],
+    nizamModifiers: computeNizamModifiers([]),
+    attachedSilver: 30,
+    attachedPowder: 15,
+    isFamine: false
+  });
+  const famineOrder = computeOrderExecutionBreakdown({
+    naibate: INITIAL_NAIBATES[0],
+    nizamModifiers: computeNizamModifiers([]),
+    attachedSilver: 30,
+    attachedPowder: 15,
+    isFamine: true
+  });
+  assert.equal(famineOrder.faminePenalty, 10);
+  assert.equal(fedOrder.chance - famineOrder.chance, 10);
+});
+
+test('100. computeNextNaibatesState applies Ottoman second-front strike relief and famine pressure drift', () => {
+  const baseStep = computeNextNaibatesState({
+    naibates: INITIAL_NAIBATES,
+    aiStrikeTargetId: 'karata',
+    scaledStrikePressure: 20,
+    nextTurnNum: 5,
+    isFamine: false,
+    secondFrontReliefPct: 0,
+    rng: () => 0.5
+  });
+  const relievedStep = computeNextNaibatesState({
+    naibates: INITIAL_NAIBATES,
+    aiStrikeTargetId: 'karata',
+    scaledStrikePressure: 20,
+    nextTurnNum: 5,
+    isFamine: false,
+    secondFrontReliefPct: 30,
+    rng: () => 0.5
+  });
+  const famineStep = computeNextNaibatesState({
+    naibates: INITIAL_NAIBATES,
+    aiStrikeTargetId: 'karata',
+    scaledStrikePressure: 20,
+    nextTurnNum: 5,
+    isFamine: true,
+    secondFrontReliefPct: 0,
+    rng: () => 0.5
+  });
+  const pBaseKarata = baseStep.nextNaibates.find((n) => n.id === 'karata').imperialPressure;
+  const pRelievedKarata = relievedStep.nextNaibates.find((n) => n.id === 'karata').imperialPressure;
+  const pBaseGunib = baseStep.nextNaibates.find((n) => n.id === 'gunib').imperialPressure;
+  const pFamineGunib = famineStep.nextNaibates.find((n) => n.id === 'gunib').imperialPressure;
+  assert.ok(pRelievedKarata < pBaseKarata);
+  assert.ok(pFamineGunib > pBaseGunib);
 });

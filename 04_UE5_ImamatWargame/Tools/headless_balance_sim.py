@@ -117,6 +117,9 @@ class HeadlessStrategicSubsystem:
         self.naibates: Dict[str, dict] = {
             row["NaibateID"]: copy.deepcopy(row) for row in naibates_raw
         }
+        for reg in self.naibates.values():
+            reg["SiegeTurns"] = 1 if reg.get("bUnderSiege") else 0
+            reg["bEstranged"] = False
         self.nizams: Dict[str, dict] = {
             row["NizamID"]: copy.deepcopy(row) for row in nizams_raw
         }
@@ -133,7 +136,12 @@ class HeadlessStrategicSubsystem:
         self.orders_executed = 0
         self.orders_sabotaged = 0
         self.zulmat_turns = 0
+        self.famine_turns = 0
+        self.schism_events = 0
         self.powder_shortage_turns = 0
+        self.ottoman_silver_total = 0.0
+        self.ottoman_powder_total = 0.0
+        self.ottoman_grain_total = 0.0
 
     def get_aggregated_nizam_modifiers(self) -> Tuple[float, float, float, float, int, int, int]:
         stress_red = 0.0
@@ -146,7 +154,7 @@ class HeadlessStrategicSubsystem:
 
         for niz in self.nizams.values():
             if niz["bEnacted"]:
-                stress_red += niz["StressReduction"]
+                stress_red = min(24.0, stress_red + niz["StressReduction"])
                 iman_bon += niz["GlobalImanBonus"]
                 greed_red = min(70.0, greed_red + niz["GreedPenaltyReductionPercent"])
                 pride_red = min(70.0, pride_red + niz["PridePenaltyReductionPercent"])
@@ -155,6 +163,52 @@ class HeadlessStrategicSubsystem:
                 silv_bon += niz["SilverPerTurnBonus"]
 
         return stress_red, iman_bon, greed_red, pride_red, pow_bon, prov_bon, silv_bon
+
+    def compute_ottoman_logistics(self, is_winter: bool = False, is_crimean_window: bool = False) -> dict:
+        """1-в-1 с computeOttomanLogisticsBreakdown из src/game/turnEngine.js."""
+        support = clamp(float(self.ottoman_support), 0.0, 100.0)
+        shali = self.naibates.get("shali")
+        shali_held = bool(shali and not shali.get("bUnderSiege"))
+
+        gold_pct = clamp(
+            58 + (12 if support >= 60 else 0) + (15 if is_crimean_window else 0) - (12 if is_winter else 0),
+            40,
+            88,
+        )
+        munitions_pct = clamp(
+            26
+            + (9 if support >= 65 else round(support * 0.1))
+            + (28 if is_crimean_window else 0)
+            - (10 if is_winter else 0),
+            16,
+            70,
+        )
+        support_tier = min(1.0, (support - 25.0) / 75.0) if support >= 25.0 else 0.0
+        winter_mult = 0.65 if is_winter else 1.0
+
+        shipped_silver = round(support_tier * (220 if is_crimean_window else 175))
+        shipped_powder = round(support_tier * (62 if is_crimean_window else 44))
+        shipped_grain = round(support_tier * (55 if is_crimean_window else 28)) if support >= 55.0 else 0
+
+        delivered_silver = round(shipped_silver * (gold_pct / 100.0) * winter_mult)
+        delivered_powder = round(shipped_powder * (munitions_pct / 100.0) * winter_mult)
+        delivered_grain = round(shipped_grain * (munitions_pct / 100.0) * winter_mult)
+        second_front_relief = (
+            min(30 if is_crimean_window else 14, round((support - 45.0) * 0.32 + (14 if is_crimean_window else 0)))
+            if support >= 50.0
+            else 0
+        )
+        friction = 4 if support >= 85.0 else (2 if support >= 68.0 else 0)
+        return {
+            "shaliHeld": shali_held,
+            "goldDeliveryPct": gold_pct,
+            "munitionsDeliveryPct": munitions_pct,
+            "deliveredSilver": delivered_silver,
+            "deliveredPowder": delivered_powder,
+            "deliveredGrain": delivered_grain,
+            "secondFrontReliefPct": second_front_relief,
+            "politicalFrictionStress": friction,
+        }
 
     def calculate_leader_stress(self) -> Tuple[float, bool]:
         if not self.naibates:
@@ -165,6 +219,7 @@ class HeadlessStrategicSubsystem:
         total_pressure = 0.0
         low_powder_regions = 0
         proud_unruly_naibs = 0
+        estranged_regions = 0
 
         for reg in self.naibates.values():
             total_pressure += reg["ImperialPressure"]
@@ -172,12 +227,19 @@ class HeadlessStrategicSubsystem:
                 low_powder_regions += 1
             if reg["Traits"]["Pride"] > 80.0 and reg["Traits"]["Iman"] < 75.0:
                 proud_unruly_naibs += 1
+            if reg.get("bEstranged"):
+                estranged_regions += 1
 
         avg_pressure = total_pressure / float(len(self.naibates))
+        famine_pen = 12.0 if self.central_provisions < 250 else 0.0
+        ott_friction = 4.0 if self.ottoman_support >= 85.0 else (2.0 if self.ottoman_support >= 68.0 else 0.0)
         raw_stress = (
             (avg_pressure * 0.55)
             + (low_powder_regions * 7.5)
             + (proud_unruly_naibs * 8.0)
+            + (estranged_regions * 5.0)
+            + famine_pen
+            + ott_friction
             - (self.ottoman_support * 0.22)
             - stress_red
             - (self.completed_khalwat_sessions * 9.0)
@@ -213,9 +275,10 @@ class HeadlessStrategicSubsystem:
         supply_bonus = min(22.0, (attached_powder * 0.42) + (attached_silver * 0.12))
         leader_stress, _ = self.calculate_leader_stress()
         stress_pen = 8.0 if leader_stress > 75.0 else 0.0
+        famine_pen = 10.0 if self.central_provisions < 250 else 0.0
 
         exec_chance = clamp(
-            round(base_iman + base_courage + supply_bonus - greed_pen - pride_pen - stress_pen),
+            round(base_iman + base_courage + supply_bonus - greed_pen - pride_pen - stress_pen - famine_pen),
             25.0,
             98.0,
         )
@@ -312,18 +375,48 @@ class HeadlessStrategicSubsystem:
         _, _, _, _, pow_bon, prov_bon, silv_bon = self.get_aggregated_nizam_modifiers()
         doc_spec = DOCTRINE_SPECS.get(self.active_doctrine, DOCTRINE_SPECS[2])
         use_doc_mods = self.locked_doctrine is not None
+        is_winter = press_mod < 0 or prov_mod < -25
+        ott = self.compute_ottoman_logistics(is_winter=is_winter)
+        self.ottoman_silver_total += ott["deliveredSilver"]
+        self.ottoman_powder_total += ott["deliveredPowder"]
+        self.ottoman_grain_total += ott["deliveredGrain"]
 
-        turn_powder_delta = 8 + pow_bon + pow_mod
-        turn_prov_delta = 110 + prov_bon + prov_mod + (doc_spec["provisions_mod_per_turn"] if use_doc_mods else 0)
-        turn_silver_delta = 52 + silv_bon
+        total_murtazeks = sum(r["MurtazekCavalry"] for r in self.naibates.values())
+        total_army_pool = sum(r["GarrisonInfantry"] + r["MurtazekCavalry"] for r in self.naibates.values())
+        army_prov_consumption = round(total_army_pool * 0.0078)
 
-        # 1. Удар колонны Кавказского корпуса
+        turn_powder_delta = 8 + pow_bon + pow_mod + ott["deliveredPowder"]
+        turn_prov_delta = (
+            110
+            + prov_bon
+            + prov_mod
+            + (doc_spec["provisions_mod_per_turn"] if use_doc_mods else 0)
+            + ott["deliveredGrain"]
+            - army_prov_consumption
+        )
+        turn_silver_delta = 52 + silv_bon + ott["deliveredSilver"]
+
+        # Поздний военный износ и вырубка просек Шали (1-в-1 с computeBaseTurnEconomy из turnEngine.js)
+        late_off = max(0, self.current_turn - 6)
+        if late_off > 0:
+            late_silv = min(88, round(total_murtazeks * 0.011 + late_off * 4.5))
+            late_pow = min(18, 3 + int(late_off * 1.4))
+            raw_clear = min(95, 28 + (self.current_turn - 7) * 7) if self.current_turn >= 8 else 0
+            clearing_grain = round(raw_clear * 0.55) if ott["shaliHeld"] else raw_clear
+            turn_powder_delta -= late_pow
+            turn_prov_delta -= clearing_grain
+            turn_silver_delta -= late_silv
+
+        relief = min(0.4, ott["secondFrontReliefPct"] / 100.0)
+
+        # 1. Удар колонны Кавказского корпуса (смягчённый отвлечением сил РИ на 2-й фронт)
         struck_region = None
         if self.turns_until_strike <= 1:
             struck_region = self.imperial_target_id
             attacked = self.naibates.get(self.imperial_target_id)
             if attacked:
-                strike_press = 18.0 + (doc_spec["strike_pressure_bonus"] if use_doc_mods else 0.0)
+                raw_strike_press = 18.0 + (doc_spec["strike_pressure_bonus"] if use_doc_mods else 0.0)
+                strike_press = round(raw_strike_press * (1.0 - relief))
                 strike_drain = doc_spec["strike_powder_drain"] if use_doc_mods else 10
                 attacked["ImperialPressure"] = min(96.0, attacked["ImperialPressure"] + strike_press)
                 attacked["GunpowderPoods"] = max(4, attacked["GunpowderPoods"] - strike_drain)
@@ -374,13 +467,25 @@ class HeadlessStrategicSubsystem:
                             self.shamil_authority = max(15.0, self.shamil_authority - 3.0)
                 self.active_envoys.pop(i)
 
-        # 3. Естественный дрейф натиска и расход пороха в 10 наибствах
+        # 2.5. Продовольственный баланс ДО дрейфа (проверка голода < 250 мер)
+        projected_prov = max(0, self.central_provisions + turn_prov_delta)
+        famine_now = projected_prov < 250
+        if famine_now:
+            self.famine_turns += 1
+
+        # 3. Естественный дрейф натиска, поздняя эскалация ходов 9–20, расход пороха и раскол наибств (1-в-1 с computeNextNaibatesState)
         doc_drift_bonus = doc_spec["drift_bonus"] if use_doc_mods else 0.0
+        late_escalation_drift = min(2.2, (self.current_turn - 8) * 0.24) if self.current_turn >= 9 else 0.0
         for key, reg in self.naibates.items():
             if key != struck_region and key not in resolved_regions_this_turn:
-                drift = self.rng.uniform(-0.5, 3.2) + (press_mod * 0.45) + doc_drift_bonus
+                drift = (
+                    (self.rng.uniform(-0.5, 3.2) + (press_mod * 0.45) + doc_drift_bonus + late_escalation_drift)
+                    * (1.0 - relief * 0.6)
+                    + (2.2 if famine_now else 0.0)
+                )
                 reg["ImperialPressure"] = clamp(reg["ImperialPressure"] + drift, 15.0, 96.0)
             reg["bUnderSiege"] = reg["ImperialPressure"] >= 80.0
+            reg["SiegeTurns"] = (reg.get("SiegeTurns", 0) + 1) if reg["bUnderSiege"] else 0
 
             powder_burn = 6 if reg["bUnderSiege"] else 3
             reg["GunpowderPoods"] = max(4, reg["GunpowderPoods"] - powder_burn)
@@ -395,6 +500,18 @@ class HeadlessStrategicSubsystem:
                 reg["ProvisionsMeasures"] + round(reg["TerraceYieldPercent"] * 0.4) + pasture_delta - 20,
             )
 
+            if reg["bUnderSiege"] and key not in resolved_regions_this_turn:
+                reg["Traits"]["Pride"] = min(100.0, reg["Traits"]["Pride"] + 3.0)
+            is_estranged = (key not in resolved_regions_this_turn) and (
+                (reg["bUnderSiege"] and reg["SiegeTurns"] >= 2 and reg["GunpowderPoods"] <= 14)
+                or (reg["Traits"]["Pride"] >= 84.0 and reg["Traits"]["Iman"] <= 48.0)
+            )
+            reg["bEstranged"] = is_estranged
+            if is_estranged and self.current_turn >= 4:
+                self.schism_events += 1
+                reg["MurtazekCavalry"] = max(100, reg["MurtazekCavalry"] - 80)
+                self.shamil_authority = max(15.0, self.shamil_authority - 3.0)
+
         self.central_gunpowder = max(0, self.central_gunpowder + turn_powder_delta)
         self.central_provisions = max(0, self.central_provisions + turn_prov_delta)
         self.bait_al_mal_silver = max(0, self.bait_al_mal_silver + turn_silver_delta)
@@ -407,39 +524,34 @@ class HeadlessStrategicSubsystem:
 
 
 def apply_player_strategy(sim: HeadlessStrategicSubsystem, strategy_name: str, turn_idx: int) -> None:
-    """Моделирует действия игрока в фазу указов Диван-ханы перед завершением хода."""
+    """Моделирует 4 объективных стратегических профиля игрока в фазу указов Диван-ханы."""
     if strategy_name == "1_Passive_Adat_Baseline":
-        # Игрок не принимает Низамов и раз в 2 хода шлёт гонца без серебра
+        # Изоляция без реформ и без Стамбула (исторический крах при пассивной обороне)
+        sim.ottoman_support = max(24.0, sim.ottoman_support - 2.0)
         if turn_idx % 2 == 0:
             most_pressured = max(sim.naibates.values(), key=lambda r: r["ImperialPressure"])
             sim.send_envoy_with_order(most_pressured["NaibateID"], "RaidSupplyLine", "SecretMountainPath", 10, 0)
 
     elif strategy_name == "2_Greedy_Zakat_No_Muhtasibs":
-        # Игрок спамит сбор закята без судебной реформы и без субсидий серебром
+        # Ставка ТОЛЬКО на внешние субсидии Стамбула + жёсткий сбор зейката БЕЗ Низамов и защиты Шали
+        if turn_idx % 3 == 1 and sim.bait_al_mal_silver >= 90 and sim.ottoman_support < 76.0:
+            sim.bait_al_mal_silver -= 90
+            sim.ottoman_support = min(78.0, sim.ottoman_support + 10.0)
         targets = sorted(sim.naibates.values(), key=lambda r: r["TerraceYieldPercent"], reverse=True)
         pick = targets[turn_idx % len(targets)]
         sim.send_envoy_with_order(pick["NaibateID"], "CollectZakat", "FastImperialRoad", 5, 0)
 
     elif strategy_name == "3_Military_Powder_And_Fortify":
-        # Приоритет на пороховые мельницы и строительство подземных блиндажей Сафарова
-        if not sim.nizams["nizam_powder_mills"]["bEnacted"]:
-            sim.enact_shamil_nizam("nizam_powder_mills")
-        elif not sim.nizams["nizam_orders_statute"]["bEnacted"]:
-            sim.enact_shamil_nizam("nizam_orders_statute")
-
-        besieged = [r for r in sim.naibates.values() if r["bUnderSiege"] or r["ImperialPressure"] >= 70.0]
-        convoy_tier = 45 if sim.central_gunpowder >= 260 else (30 if sim.central_gunpowder >= 160 else 15)
-        if besieged:
-            target = max(besieged, key=lambda r: r["ImperialPressure"])
-            sim.send_envoy_with_order(target["NaibateID"], "FortifyBlindages", "SecretMountainPath", convoy_tier, 30)
-        else:
-            low_pow = min(sim.naibates.values(), key=lambda r: r["GunpowderPoods"])
-            sim.send_envoy_with_order(low_pow["NaibateID"], "RaidSupplyLine", "SecretMountainPath", convoy_tier, 30)
-
-    elif strategy_name == "4_Divan_Khana_Master_Strategy":
-        # Комбинированная стратегия: Мухтасибы + Пороховые мельницы + Халват при высоком стрессе + 3-уровневые караваны (15/30/45 пуд.)
-        for niz_id in ["nizam_powder_mills", "nizam_muhtasibs", "nizam_supreme_court", "nizam_shahid_widows"]:
-            if not sim.nizams[niz_id]["bEnacted"] and sim.shamil_authority >= 62.0:
+        # ТОЛЬКО внутренние реформы (Низамы, мельницы, террасы, защита Шали, 2 гонца) БЕЗ опоры на Стамбул
+        sim.ottoman_support = max(26.0, sim.ottoman_support - 2.0)
+        for niz_id in [
+            "nizam_powder_mills",
+            "nizam_terraces_pastures",
+            "nizam_muhtasibs",
+            "nizam_supreme_court",
+            "nizam_shahid_widows",
+        ]:
+            if not sim.nizams[niz_id]["bEnacted"] and sim.shamil_authority >= 58.0:
                 if sim.enact_shamil_nizam(niz_id):
                     break
 
@@ -448,26 +560,94 @@ def apply_player_strategy(sim: HeadlessStrategicSubsystem, strategy_name: str, t
             sim.completed_khalwat_sessions += 1
             sim.shamil_authority = min(100.0, sim.shamil_authority + 7.0)
 
-        # Отправка 1-2 гонцов в ход: снятие осады + переброска пороховых обозов (15/30/45 пуд.)
+        sent_targets = set()
+        shali = sim.naibates.get("shali")
+        if shali and (shali["bUnderSiege"] or shali["ImperialPressure"] >= 65.0):
+            convoy_s = 30 if (shali["GunpowderPoods"] < 35 and sim.central_gunpowder >= 160) else 15
+            if sim.send_envoy_with_order("shali", "FortifyBlindages", "SecretMountainPath", convoy_s, 35):
+                sent_targets.add("shali")
+
         besieged = sorted(
-            [r for r in sim.naibates.values() if r["bUnderSiege"] or r["ImperialPressure"] >= 68.0],
+            [
+                r
+                for r in sim.naibates.values()
+                if r["NaibateID"] not in sent_targets and (r["bUnderSiege"] or r["ImperialPressure"] >= 68.0)
+            ],
             key=lambda r: r["ImperialPressure"],
             reverse=True,
         )
-        if besieged:
+        if besieged and len(sent_targets) < 2:
             t1 = besieged[0]
             silver_sub = 40 if t1["Traits"]["Greed"] >= 40 else 30
             convoy_t1 = 30 if (t1["GunpowderPoods"] < 35 and sim.central_gunpowder >= 180) else 15
-            sim.send_envoy_with_order(t1["NaibateID"], "FortifyBlindages", "SecretMountainPath", convoy_t1, silver_sub)
+            if sim.send_envoy_with_order(t1["NaibateID"], "FortifyBlindages", "SecretMountainPath", convoy_t1, silver_sub):
+                sent_targets.add(t1["NaibateID"])
 
-        # Второй гонец в наибство с низким порохом (30 или 45 пудов при избытке в Ведено) или для сбора закята
-        low_pow = min(sim.naibates.values(), key=lambda r: r["GunpowderPoods"])
-        if low_pow["GunpowderPoods"] < 42:
-            convoy_t2 = 45 if sim.central_gunpowder >= 260 else (30 if sim.central_gunpowder >= 160 else 15)
-            sim.send_envoy_with_order(low_pow["NaibateID"], "RaidSupplyLine", "SecretMountainPath", convoy_t2, 30)
-        elif sim.bait_al_mal_silver < 260:
-            loyal = max(sim.naibates.values(), key=lambda r: r["Traits"]["Iman"] - r["Traits"]["Pride"] * 0.5)
-            sim.send_envoy_with_order(loyal["NaibateID"], "CollectZakat", "SecretMountainPath", 0, 30)
+        if len(sent_targets) < 2:
+            low_pow = min(sim.naibates.values(), key=lambda r: r["GunpowderPoods"])
+            if sim.central_provisions < 520 or sim.bait_al_mal_silver < 240:
+                loyal = max(sim.naibates.values(), key=lambda r: r["Traits"]["Iman"] - r["Traits"]["Pride"] * 0.5)
+                sim.send_envoy_with_order(loyal["NaibateID"], "CollectZakat", "SecretMountainPath", 0, 30)
+            elif low_pow["GunpowderPoods"] < 42:
+                convoy_t2 = 45 if sim.central_gunpowder >= 260 else (30 if sim.central_gunpowder >= 160 else 15)
+                sim.send_envoy_with_order(low_pow["NaibateID"], "RaidSupplyLine", "SecretMountainPath", convoy_t2, 30)
+
+    elif strategy_name == "4_Divan_Khana_Master_Strategy":
+        # Реалистичный синтез: Низамы + житница Шали + Халват + тесная дипломатия со Стамбулом сквозь блокаду
+        for niz_id in [
+            "nizam_powder_mills",
+            "nizam_terraces_pastures",
+            "nizam_muhtasibs",
+            "nizam_supreme_court",
+            "nizam_shahid_widows",
+        ]:
+            if not sim.nizams[niz_id]["bEnacted"] and sim.shamil_authority >= 58.0:
+                if sim.enact_shamil_nizam(niz_id):
+                    break
+
+        # Дипломатическая миссия в Стамбул раз в 3 хода (с реальной ценой серебра и авторитета)
+        if turn_idx % 3 == 1 and sim.bait_al_mal_silver >= 110 and sim.ottoman_support < 80.0:
+            sim.bait_al_mal_silver -= 110
+            sim.ottoman_support = min(82.0, sim.ottoman_support + 11.0)
+            sim.shamil_authority = min(100.0, sim.shamil_authority + 3.0)
+
+        stress, _ = sim.calculate_leader_stress()
+        if stress >= 62.0 and sim.completed_khalwat_sessions < 3:
+            sim.completed_khalwat_sessions += 1
+            sim.shamil_authority = min(100.0, sim.shamil_authority + 7.0)
+
+        # Защита житницы Шали в приоритете + 2-й гонец по кризисным округам/закяту
+        sent_targets = set()
+        shali = sim.naibates.get("shali")
+        if shali and (shali["bUnderSiege"] or shali["ImperialPressure"] >= 65.0):
+            convoy_s = 30 if (shali["GunpowderPoods"] < 35 and sim.central_gunpowder >= 160) else 15
+            if sim.send_envoy_with_order("shali", "FortifyBlindages", "SecretMountainPath", convoy_s, 35):
+                sent_targets.add("shali")
+
+        besieged = sorted(
+            [
+                r
+                for r in sim.naibates.values()
+                if r["NaibateID"] not in sent_targets and (r["bUnderSiege"] or r["ImperialPressure"] >= 68.0)
+            ],
+            key=lambda r: r["ImperialPressure"],
+            reverse=True,
+        )
+        if besieged and len(sent_targets) < 2:
+            t1 = besieged[0]
+            silver_sub = 40 if t1["Traits"]["Greed"] >= 40 else 30
+            convoy_t1 = 30 if (t1["GunpowderPoods"] < 35 and sim.central_gunpowder >= 180) else 15
+            if sim.send_envoy_with_order(t1["NaibateID"], "FortifyBlindages", "SecretMountainPath", convoy_t1, silver_sub):
+                sent_targets.add(t1["NaibateID"])
+
+        if len(sent_targets) < 2:
+            low_pow = min(sim.naibates.values(), key=lambda r: r["GunpowderPoods"])
+            if sim.central_provisions < 520 or sim.bait_al_mal_silver < 240:
+                loyal = max(sim.naibates.values(), key=lambda r: r["Traits"]["Iman"] - r["Traits"]["Pride"] * 0.5)
+                sim.send_envoy_with_order(loyal["NaibateID"], "CollectZakat", "SecretMountainPath", 0, 30)
+            elif low_pow["GunpowderPoods"] < 42:
+                convoy_t2 = 45 if sim.central_gunpowder >= 260 else (30 if sim.central_gunpowder >= 160 else 15)
+                sim.send_envoy_with_order(low_pow["NaibateID"], "RaidSupplyLine", "SecretMountainPath", convoy_t2, 30)
 
 
 def simulate_cohort(
@@ -486,12 +666,16 @@ def simulate_cohort(
     survived_campaigns = 0
     campaigns_with_zulmat = 0
     total_zulmat_turns = 0
+    total_famine_turns = 0
     total_envoys = 0
     total_intercepted = 0
     total_executed = 0
     total_sabotaged = 0
     final_besieged_sum = 0
     final_stress_sum = 0.0
+    total_ott_silver = 0.0
+    total_ott_powder = 0.0
+    total_ott_grain = 0.0
 
     for run_idx in range(num_campaigns):
         seed = 18450706 + run_idx * 97 + (locked_doctrine * 1009 if locked_doctrine is not None else 0)
@@ -522,12 +706,16 @@ def simulate_cohort(
         besieged_cnt = sum(1 for r in sim.naibates.values() if r["bUnderSiege"])
         final_besieged_sum += besieged_cnt
 
-        if besieged_cnt <= 4 and final_stress < 85.0:
+        if besieged_cnt <= 4 and final_stress < 82.0 and sim.shamil_authority > 25.0 and sim.famine_turns <= 8:
             survived_campaigns += 1
 
         if sim.zulmat_turns > 0:
             campaigns_with_zulmat += 1
         total_zulmat_turns += sim.zulmat_turns
+        total_famine_turns += sim.famine_turns
+        total_ott_silver += sim.ottoman_silver_total / num_turns
+        total_ott_powder += sim.ottoman_powder_total / num_turns
+        total_ott_grain += sim.ottoman_grain_total / num_turns
         total_envoys += sim.envoys_sent
         total_intercepted += sim.envoys_intercepted
         total_executed += sim.orders_executed
@@ -552,6 +740,12 @@ def simulate_cohort(
         "survivalRatePercent": survival_rate,
         "zulmatCrisisProbabilityPercent": zulmat_prob,
         "avgZulmatTurnsPerCampaign": round(total_zulmat_turns / num_campaigns, 2),
+        "avgFamineTurnsPerCampaign": round(total_famine_turns / num_campaigns, 2),
+        "avgOttomanDeliveredPerTurn": {
+            "silver": round(total_ott_silver / num_campaigns, 1),
+            "powder": round(total_ott_powder / num_campaigns, 1),
+            "grain": round(total_ott_grain / num_campaigns, 1),
+        },
         "envoyInterceptionRatePercent": intercept_rate,
         "naibObedienceRatePercent": obedience_rate,
         "avgFinalBesiegedNaibatesOf10": avg_besieged,

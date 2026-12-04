@@ -24,8 +24,10 @@ export default function DiplomacyTab({
   handleAwardOrder,
   handleOttomanDiplomacy,
   handleSummonDivanPacket,
+  leaderStressData = null,
   naibRivalries = [],
   naibates = [],
+  ottomanLogistics = null,
   resolvedPacketIds = [],
   resources,
   selectedNaibate,
@@ -150,8 +152,8 @@ export default function DiplomacyTab({
             </div>
           </div>
 
-          {/* Шкала влияния в Стамбуле */}
-          <div className="bg-[#0e1116]/90 border border-amber-500/25 rounded-xl p-3 space-y-1.5">
+          {/* Шкала влияния в Стамбуле + Объективная математика логистики и Черноморской блокады */}
+          <div className="bg-[#0e1116]/90 border border-amber-500/25 rounded-xl p-3 space-y-2">
             <div className="flex items-center justify-between text-xs font-mono">
               <span className="text-stone-300">{t('Благосклонность двора султана', 'Favour of the Sultan’s Court')}</span>
               <span className="text-amber-300 font-bold">{resources.ottomanSupport}%</span>
@@ -162,6 +164,64 @@ export default function DiplomacyTab({
                 style={{ width: `${Math.min(100, Math.max(0, resources.ottomanSupport))}%` }}
               />
             </div>
+            {ottomanLogistics && (
+              <div className="pt-2 border-t border-amber-500/20 space-y-1.5 text-[11px] font-mono">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                  <span className="text-amber-300/90 uppercase font-bold">
+                    {t('Канал снабжения (за ход)', 'Supply Channel (per turn)')}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded border ${
+                      ottomanLogistics.isCrimeanWindow
+                        ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                        : 'bg-stone-900 border-amber-500/30 text-stone-300'
+                    }`}
+                  >
+                    {ottomanLogistics.isCrimeanWindow
+                      ? t('Крымское окно: прорыв блокады', 'Crimean Window: Blockade Broken')
+                      : t('Черноморская блокада РИ', 'Imperial Black Sea Blockade')}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 text-center">
+                  <div className="rounded bg-stone-950/80 border border-stone-800 px-1.5 py-1">
+                    <div className="text-[10px] text-stone-400">{t('Золото', 'Gold')} ({ottomanLogistics.goldDeliveryPct}%)</div>
+                    <div className="text-amber-300 font-bold">+{ottomanLogistics.deliveredSilver} {t('₽', 'r')}</div>
+                  </div>
+                  <div className="rounded bg-stone-950/80 border border-stone-800 px-1.5 py-1">
+                    <div className="text-[10px] text-stone-400">{t('Порох/штуц.', 'Powder/Arms')} ({ottomanLogistics.munitionsDeliveryPct}%)</div>
+                    <div className="text-emerald-300 font-bold">+{ottomanLogistics.deliveredPowder} {t('п.', 'p')}</div>
+                  </div>
+                  <div className="rounded bg-stone-950/80 border border-stone-800 px-1.5 py-1">
+                    <div className="text-[10px] text-stone-400">{t('2-й фронт', '2nd Front')}</div>
+                    <div className="text-sky-300 font-bold">−{ottomanLogistics.secondFrontReliefPct}%</div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-stone-400 leading-snug">
+                  <span>
+                    {t(
+                      `Хлеб вьюками: +${ottomanLogistics.deliveredGrain} м. • Житница Шали: ${ottomanLogistics.shaliHeld ? 'удержана (−45% потерь)' : 'под осадой!'}`,
+                      `Mule grain: +${ottomanLogistics.deliveredGrain} m • Shali Granary: ${ottomanLogistics.shaliHeld ? 'held (−45% drain)' : 'besieged!'}`
+                    )}
+                  </span>
+                  {ottomanLogistics.politicalFrictionStress > 0 && (
+                    <span className="text-amber-400">
+                      {t(
+                        `Трение с наибами: +${ottomanLogistics.politicalFrictionStress} стр.`,
+                        `Naib friction: +${ottomanLogistics.politicalFrictionStress} stress`
+                      )}
+                    </span>
+                  )}
+                </div>
+                {leaderStressData?.isFamine && (
+                  <div className="rounded bg-rose-950/50 border border-rose-500/40 px-2 py-1 text-[10px] text-rose-200">
+                    {t(
+                      '⚠️ Голод в горах (<250 мер): стресс +12, повиновение наибов −10%. Нужны Шали, террасы и закят.',
+                      '⚠️ Mountain famine (<250 m): stress +12, Naib obedience −10%. Hold Shali, terraces & Zakat.'
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2.5">

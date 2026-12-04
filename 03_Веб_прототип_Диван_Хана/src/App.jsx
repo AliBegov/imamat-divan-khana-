@@ -43,6 +43,7 @@ import {
   computeNextNaibatesState,
   computeNizamModifiers,
   computeOrderExecutionBreakdown,
+  computeOttomanLogisticsBreakdown,
   createFreshTurnActionQuota,
   evaluateCampaignClimax,
   refreshFieldUnitsForNewTurn,
@@ -2599,17 +2600,37 @@ export default function App() {
   // Суммарные модификаторы от принятых Низамов Шамиля (чистый движок src/game/turnEngine.js)
   const nizamModifiers = useMemo(() => computeNizamModifiers(nizams), [nizams]);
 
-  // Математическая модель давления и нагрузки на лидера (Шамиля), включая флаг Зульмата (>=80%)
+  // Математическая модель давления и нагрузки на лидера (Шамиля), включая флаг Зульмата (>=80%) и дефицит продовольствия
   const leaderStressData = useMemo(
     () =>
       computeLeaderStress({
         naibates,
         ottomanSupport: resources.ottomanSupport,
         stressReduction: nizamModifiers.stressReduction,
-        zulmatClearedCount
+        zulmatClearedCount,
+        provisions: resources.provisions
       }),
-    [naibates, resources.ottomanSupport, nizamModifiers.stressReduction, zulmatClearedCount]
+    [
+      naibates,
+      resources.ottomanSupport,
+      nizamModifiers.stressReduction,
+      zulmatClearedCount,
+      resources.provisions
+    ]
   );
+
+  // Объективная физическая модель османской логистики и Черноморской блокады
+  const ottomanLogistics = useMemo(() => {
+    const curClim = SEASON_CLIMATE_MODIFIERS[(turn - 1) % SEASON_CLIMATE_MODIFIERS.length] || {};
+    const winterNow = (curClim.imperialPressureMod || 0) < 0 || (curClim.provisionsMod || 0) < -25;
+    return computeOttomanLogisticsBreakdown({
+      ottomanSupport: resources.ottomanSupport,
+      activeScenarioId,
+      activeEpisodeId,
+      isWinterClimate: winterNow,
+      naibates
+    });
+  }, [resources.ottomanSupport, activeScenarioId, activeEpisodeId, turn, naibates]);
 
   // Интегральный индекс военной устойчивости и прогресса кампании 1845 года
   const campaignAudit = useMemo(
@@ -2636,7 +2657,8 @@ export default function App() {
         totalStress: leaderStressData.totalStress,
         generalMod: IMPERIAL_GENERALS[imperialAi.generalIdx]?.doctrineModifiers,
         relicObedienceBonus: activeRelicBonuses.obedienceBonus || 0,
-        naibMemory: getNaibLoyaltyMemory(selectedNaibate)
+        naibMemory: getNaibLoyaltyMemory(selectedNaibate),
+        isFamine: leaderStressData.isFamine
       }),
     [
       selectedNaibate,
@@ -2646,6 +2668,7 @@ export default function App() {
       selectedOrderType,
       routeMode,
       leaderStressData.totalStress,
+      leaderStressData.isFamine,
       imperialAi.generalIdx,
       activeRelicBonuses.obedienceBonus
     ]
@@ -7908,12 +7931,33 @@ export default function App() {
       nizamModifiers,
       seasonClimate: nextSeasonClimate,
       doctrineModifiers: activeDocMod,
-      naibates
+      naibates,
+      ottomanSupport: resources.ottomanSupport,
+      activeScenarioId,
+      activeEpisodeId
     });
     let powderDelta = baseEco.powderDelta;
     let provisionsDelta = baseEco.provisionsDelta;
     let silverDelta = baseEco.silverDelta;
     let authorityDelta = 0;
+
+    if (
+      baseEco.ottomanLogistics &&
+      (baseEco.ottomanLogistics.deliveredSilver > 0 || baseEco.ottomanLogistics.deliveredPowder > 0)
+    ) {
+      const ol = baseEco.ottomanLogistics;
+      newLogs.push({
+        id: `log-ott-convoy-${nextTurnNum}`,
+        turn: nextTurnNum,
+        category: 'diplomacy',
+        sender: 'Тайная контора Трабзона (Порта)',
+        senderEn: 'Trabzon Covert Logistics (Porte)',
+        title: `Османский канал: +${ol.deliveredSilver}₽, +${ol.deliveredPowder} пуд. (блокада: ${ol.goldDeliveryPct}%/${ol.munitionsDeliveryPct}%)`,
+        titleEn: `Ottoman Channel: +${ol.deliveredSilver}r, +${ol.deliveredPowder}p (blockade: ${ol.goldDeliveryPct}%/${ol.munitionsDeliveryPct}%)`,
+        text: `Сквозь Черноморскую блокаду и горные кордоны дошло ${ol.deliveredSilver} руб. серебром и ${ol.deliveredPowder} пуд. пороха/капсюлей${ol.deliveredGrain > 0 ? ` (+${ol.deliveredGrain} мер провианта)` : ''}. Отвлечение сил РИ: −${ol.secondFrontReliefPct}% натиска.`,
+        textEn: `Through the Black Sea blockade & mountain cordons arrived ${ol.deliveredSilver} silver rubles and ${ol.deliveredPowder} poods of powder/caps${ol.deliveredGrain > 0 ? ` (+${ol.deliveredGrain} provisions)` : ''}. Imperial pressure relief: −${ol.secondFrontReliefPct}%.`
+      });
+    }
 
     // Автоматическое продвижение сквозной цепочки Эпизодов III → IV → V в большой кампании 1845 года
     if (activeScenarioId === 'camp_1845') {
@@ -7987,6 +8031,22 @@ export default function App() {
 
     setActiveEnvoys(remainingEnvoys);
 
+    const projectedProvisions = Math.max(0, resources.provisions + provisionsDelta);
+    const isFamineThisTurn = projectedProvisions < 250;
+    if (isFamineThisTurn) {
+      newLogs.push({
+        id: `log-famine-${nextTurnNum}`,
+        turn: nextTurnNum,
+        category: 'envoy',
+        sender: 'Казначей Хаджи-Яхья (Байт аль-маль)',
+        senderEn: 'Treasurer Hajji Yahya (Bayt al-Mal)',
+        title: `⚠️ Продовольственный голод в горах (${projectedProvisions} мер < 250)!`,
+        titleEn: `⚠️ Mountain Provisions Famine (${projectedProvisions} measures < 250)!`,
+        text: `Армия и осаждённые аулы расходуют ${baseEco.armyProvisionsConsumption} мер/ход, а вьюки из Турции не заменят житницу Большой Чечни (Шали). Растёт стресс (+12) и падает повиновение наибов (−10%).`,
+        textEn: `Garrisons & auls consume ${baseEco.armyProvisionsConsumption} measures/turn, and Ottoman mule convoys cannot replace Greater Chechnya’s granary (Shali). Leader stress +12, Naib obedience −10%.`
+      });
+    }
+
     // 3. Пересчёт всех наибств на новый ход (src/game/turnEngine.js)
     const naibatesStep = computeNextNaibatesState({
       naibates,
@@ -8000,7 +8060,9 @@ export default function App() {
       signalBeacons,
       activeRelicBonuses,
       availableCentralPowder: resources.gunpowder + powderDelta,
-      nextTurnNum
+      nextTurnNum,
+      isFamine: isFamineThisTurn,
+      secondFrontReliefPct: baseEco.ottomanLogistics?.secondFrontReliefPct || 0
     });
     const computedNextNaibates = naibatesStep.nextNaibates;
     const emergencyPowderSupport = naibatesStep.emergencyPowderSupport;
@@ -8836,23 +8898,31 @@ export default function App() {
   const handleRunMonteCarloSimulation = () => {
     playHistoricalSound('seal', soundEnabled);
 
-    const enactedBonus = campaignAudit.enactedNizamsCount * 3.2;
-    const powderReserveFactor = Math.min(22, resources.gunpowder * 0.08);
-    const difficultyPenalty = (simDifficultyWeight - 1.0) * 35;
+    const enactedBonus = campaignAudit.enactedNizamsCount * 2.8;
+    const powderReserveFactor = Math.min(18, resources.gunpowder * 0.07);
+    const foodSecurityFactor =
+      resources.provisions < 250 ? -18 : ottomanLogistics.shaliHeld ? 8 : -4;
+    const ottomanSynergyFactor =
+      campaignAudit.enactedNizamsCount >= 4
+        ? Math.round(ottomanLogistics.secondFrontReliefPct * 0.65 + ottomanLogistics.deliveredPowder * 0.25)
+        : Math.round(ottomanLogistics.deliveredPowder * 0.12);
+    const difficultyPenalty = (simDifficultyWeight - 1.0) * 38;
 
     let wins = 0;
     let stressAccum = 0;
     let powderShortages = 0;
 
     for (let i = 0; i < simRunsCount; i++) {
-      const randomVariance = (Math.random() - 0.48) * 26;
+      const randomVariance = (Math.random() - 0.5) * 28;
       const runScore =
         campaignAudit.victoryScore +
         enactedBonus +
-        powderReserveFactor -
+        powderReserveFactor +
+        foodSecurityFactor +
+        ottomanSynergyFactor -
         difficultyPenalty +
         randomVariance;
-      if (runScore >= 58) wins += 1;
+      if (runScore >= 64) wins += 1;
 
       const simStress = Math.max(
         18,
@@ -13202,7 +13272,7 @@ struct FImamatCampaignSnapshot
         {activeTab === 'nizams' && <NizamsTab {...{ courtCases, filteredNizams, handleEnactNizam, handleMediateNaibRivalry, handleResolveCourtCase, naibRivalries, selectedPillar, setSelectedPillar, t, turn, turnActionQuota }} />}
 
         {/* ---------------- ВКЛАДКА 3: ДИПЛОМАТИЯ СО СТАМБУЛОМ И СЕРЕБРЯНЫЕ ОРДЕНА ШАМИЛЯ ---------------- */}
-        {activeTab === 'diplomacy' && <DiplomacyTab {...{ delayedConsequences, handleAwardOrder, handleOttomanDiplomacy, handleSummonDivanPacket, naibRivalries, naibates, resolvedPacketIds, resources, selectedNaibate, setActiveTab, setSelectedNaibateId, t, turn }} />}
+        {activeTab === 'diplomacy' && <DiplomacyTab {...{ delayedConsequences, handleAwardOrder, handleOttomanDiplomacy, handleSummonDivanPacket, leaderStressData, naibRivalries, naibates, ottomanLogistics, resolvedPacketIds, resources, selectedNaibate, setActiveTab, setSelectedNaibateId, t, turn }} />}
 
         {/* ---------------- ВКЛАДКА 4: БЕЗСЕТОЧНЫЙ ТАКТИЧЕСКИЙ СИМУЛЯТОР (ОСАДА МИЛЮТИНА + ЛЕСНОЙ СПЛАЙН) ---------------- */}
         {activeTab === 'siege' && <SiegeTab {...{ active3DTerrain, activeTacticalEncounter, activeTacticalNaibate, ambushLog, ambushStep, autoResolveForecast, cam3D, canvas3DRef, convoyStruckInBattle, deployedSector, deploymentStance, enemyAssaultVector, forestStealthPct, handleApplyTacticalBattleResult, handleAutoResolveTacticalBattle, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, handleChangeDeploymentStance, handleEnterTacticalDiorama, handleLaunch3DProjectile, handleReloadGazyrs, handleResetSplineAmbush, handleSplineAmbushAction, handleTacticalAction, liveImperialColumns: enrichedImperialColumns, mortarAngle3D, naibates, selectedSiegeZone, selectedSplineIdx, setActiveTab, setCam3D, setDeployedSector, setMortarAngle3D, setSelectedSiegeZone, setSelectedSplineIdx, setTacticalMode, setTacticalPaused, setUnicornAngle3D, siegeInline3D, setSiegeInline3D, siegeState, soundEnabled, splineEchelons, splineSegments, stats3D, t, tacticalBattleSession, tacticalMode, tacticalModifiers, tacticalPaused, turnActionQuota, unicornAngle3D }} />}

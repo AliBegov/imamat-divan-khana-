@@ -181,81 +181,81 @@ export default function SimEpilogueTab({
                 const heavyConvoysSent =
                   playtestTelemetry.tier30_Reinforced + playtestTelemetry.tier45_HeavyTrain;
                 const playerArchetype =
-                  enactedCount >= 3 && heavyConvoysSent >= 1
+                  enactedCount >= 4 && resources.ottomanSupport >= 65 && heavyConvoysSent >= 1
                     ? t(
-                        '4_Divan_Khana_Master_Strategy (Эталон Диван-ханы — 100% выживаемость)',
-                        '4_Divan_Khana_Master_Strategy (Divan-Khana Gold Standard — 100% survival)'
+                        '4_Divan_Khana_Master_Strategy (Низамы + Шали + Стамбул — 96.5% / 62.5% против Барятинского)',
+                        '4_Divan_Khana_Master_Strategy (Nizams + Shali + Istanbul — 96.5% / 62.5% vs Baryatinsky)'
                       )
-                    : resources.gunpowder >= 160 && enactedCount >= 2
+                    : resources.gunpowder >= 160 && enactedCount >= 3
                     ? t(
-                        '3_Military_Powder_And_Fortify (Военно-пороховой упор — 94.3% выживаемость)',
-                        '3_Military_Powder_And_Fortify (Military & Powder Focus — 94.3% survival)'
+                        '3_Military_Powder_And_Fortify (Реформы без Стамбула — 73.3% / 33.9% против Барятинского)',
+                        '3_Military_Powder_And_Fortify (Reforms w/o Istanbul — 73.3% / 33.9% vs Baryatinsky)'
                       )
                     : enactedCount <= 1 && playtestTelemetry.totalEnvoysDispatched > 0
                     ? t(
-                        '2_Greedy_Zakat_No_Muhtasibs (Сбор зейката без реформ — риск Зульмата)',
-                        '2_Greedy_Zakat_No_Muhtasibs (Zakat Extraction w/o Reforms — Zulmat Risk)'
+                        '2_Greedy_Zakat_No_Muhtasibs (Стамбул/зейкат без реформ — 0% выживаемость, 100% Зульмат)',
+                        '2_Greedy_Zakat_No_Muhtasibs (Istanbul/Zakat w/o Reforms — 0% survival, 100% Zulmat)'
                       )
                     : t(
-                        '1_Passive_Adat_Baseline (Стартовый баланс до реформ Низама)',
-                        '1_Passive_Adat_Baseline (Pre-Nizam Starting Baseline)'
+                        '1_Passive_Adat_Baseline (Изоляция без реформ — 0% выживаемость)',
+                        '1_Passive_Adat_Baseline (Isolation w/o Reforms — 0% survival)'
                       );
 
                 const benchmarks = [
                   {
                     id: '1_Passive_Adat_Baseline',
                     title: t(
-                      '1. Пассивный Адат (Без Низамов и караванов)',
-                      '1. Passive Adat Baseline (No Nizams or Convoys)'
+                      '1. Пассивный Адат (Изоляция без Низамов и Стамбула)',
+                      '1. Passive Adat Baseline (Isolation w/o Nizams or Istanbul)'
                     ),
                     survival: '0.0%',
                     zulmat: '100.0%',
-                    obey: '67.7%',
-                    intercept: '9.8%',
-                    vedenoPowder: t('485.0 п.', '485.0 p.'),
-                    regPowder: t('9.3 п. (голод)', '9.3 p. (famine)'),
+                    obey: '63.8%',
+                    intercept: '10.3%',
+                    vedenoPowder: t('121.2 п.', '121.2 p.'),
+                    regPowder: t('6.8 п. (голод)', '6.8 p. (famine)'),
                     badgeColor: 'text-rose-400 border-rose-500/40 bg-rose-950/30'
                   },
                   {
                     id: '2_Greedy_Zakat_No_Muhtasibs',
                     title: t(
-                      '2. Жёсткий Зейкат без тайных мухтасибов',
-                      '2. Harsh Zakat Without Secret Muhtasibs'
+                      '2. Ставка на Стамбул + Зейкат без Низамов и Шали',
+                      '2. Istanbul Subsidies + Zakat w/o Nizams or Shali'
                     ),
                     survival: '0.0%',
                     zulmat: '100.0%',
-                    obey: '55.8%',
-                    intercept: '29.9%',
-                    vedenoPowder: t('292.9 п.', '292.9 p.'),
-                    regPowder: t('28.5 п.', '28.5 p.'),
+                    obey: '54.3%',
+                    intercept: '30.0%',
+                    vedenoPowder: t('273.7 п.', '273.7 p.'),
+                    regPowder: t('7.6 п. (голод)', '7.6 p. (famine)'),
                     badgeColor: 'text-orange-300 border-orange-500/40 bg-orange-950/30'
                   },
                   {
                     id: '3_Military_Powder_And_Fortify',
                     title: t(
-                      '3. Пороховые варницы + Караваны 30/45 пуд.',
-                      '3. Saltpeter Works + 30/45-Pood Convoys'
+                      '3. Внутренние реформы (Низамы + Шали) без Стамбула',
+                      '3. Internal Reforms (Nizams + Shali) w/o Istanbul'
                     ),
-                    survival: '94.3%',
-                    zulmat: '4.9%',
-                    obey: '84.5%',
-                    intercept: '23.7%',
-                    vedenoPowder: t('185.7 п.', '185.7 p.'),
-                    regPowder: t('54.2 п.', '54.2 p.'),
+                    survival: t('73.3% (33.9% Бар.)', '73.3% (33.9% Bar.)'),
+                    zulmat: '0.0%',
+                    obey: '85.3%',
+                    intercept: '13.3%',
+                    vedenoPowder: t('176.8 п.', '176.8 p.'),
+                    regPowder: t('55.4 п.', '55.4 p.'),
                     badgeColor: 'text-sky-300 border-sky-500/40 bg-sky-950/30'
                   },
                   {
                     id: '4_Divan_Khana_Master_Strategy',
                     title: t(
-                      '4. Эталон Диван-ханы (Низамы + Мухтасибы + Халват)',
-                      '4. Divan-Khana Master Strategy (Nizams + Muhtasibs + Khalwat)'
+                      '4. Синтез: Низамы + Шали + Халват + Стамбул сквозь блокаду',
+                      '4. Synthesis: Nizams + Shali + Khalwat + Blockade-Era Istanbul'
                     ),
-                    survival: '100.0%',
+                    survival: t('96.5% (62.5% Бар.)', '96.5% (62.5% Bar.)'),
                     zulmat: '0.0%',
                     obey: '86.4%',
-                    intercept: '15.2%',
-                    vedenoPowder: t('294.3 п.', '294.3 p.'),
-                    regPowder: t('62.3 п.', '62.3 p.'),
+                    intercept: '14.3%',
+                    vedenoPowder: t('230.5 п.', '230.5 p.'),
+                    regPowder: t('61.8 п.', '61.8 p.'),
                     badgeColor: 'text-emerald-300 border-emerald-500/40 bg-emerald-950/30'
                   }
                 ];
