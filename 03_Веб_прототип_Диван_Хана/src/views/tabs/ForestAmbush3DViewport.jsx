@@ -67,6 +67,8 @@ import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMe
 import {
   createOrnateBannerMesh,
   createRiverRapidsAndBoulders,
+  createSeasonalAtmosphereDriftSystem,
+  createSiegeBallisticArcSystem,
   createVolleyBurstSystem,
   scatterMossyScreeTalus,
   updateOrnateBanners
@@ -1336,6 +1338,21 @@ export default function ForestAmbush3DViewport({
       maxFlashes: 28,
       maxSparks: 130
     });
+    const forestArcSys = createSiegeBallisticArcSystem({
+      parentGroup: smokeGroup,
+      maxTransientArcs: 8,
+      maxShockwaves: 12,
+      maxAmbientArcs: 0
+    });
+    const forestAtmDrift = createSeasonalAtmosphereDriftSystem({
+      parentGroup: scene,
+      spanX: 34,
+      spanY: 10,
+      spanZ: 24,
+      baseY: 0.45,
+      count: 300,
+      pointSize: 15.5
+    });
     const tracerGeo = trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 1.0, 5));
     tracerGeo.rotateX(Math.PI / 2);
     const tracerGoldMat = trackMat(
@@ -1421,9 +1438,25 @@ export default function ForestAmbush3DViewport({
             false
           );
         }
+        forestArcSys.spawnImpactShockwave({
+          x: sx + 0.7,
+          y: sy,
+          z: sz,
+          colorHex: '#d6c4a8',
+          maxRadius: 2.1,
+          life: 0.85
+        });
       } else if (actionType === 'crossfire') {
         forestMuridUniforms.uVolleyPulse.value = 1.2;
         forestImpUniforms.uVolleyPulse.value = 0.7;
+        forestArcSys.spawnImpactShockwave({
+          x: sx,
+          y: sy,
+          z: sz,
+          colorHex: '#fbbf24',
+          maxRadius: 1.8,
+          life: 0.78
+        });
         playSpatialBattleSound(
           'rifle_murid_3d',
           { x: sx - 1.2, y: sy + 0.8, z: sz - 2.6 },
@@ -1453,6 +1486,25 @@ export default function ForestAmbush3DViewport({
         chargeWaveTimer = 1.0;
         forestMuridUniforms.uChargePulse.value = 1.25;
         forestImpUniforms.uVolleyPulse.value = 0.95;
+        forestArcSys.spawnImpactShockwave({
+          x: sx,
+          y: sy,
+          z: sz,
+          colorHex: actionType === 'convoy_strike' ? '#f97316' : '#fbbf24',
+          maxRadius: actionType === 'convoy_strike' ? 2.4 : 1.9,
+          life: 0.92
+        });
+        if (actionType === 'convoy_strike') {
+          forestArcSys.spawnShellArc({
+            from: { x: sx - 3.6, y: sampleForestY(sx - 3.6, sz - 2.6) + 0.75, z: sz - 2.6 },
+            to: { x: sx, y: sy + 0.35, z: sz },
+            apex: 2.35,
+            colorHex: '#fb923c',
+            coreHex: '#fef08a',
+            duration: 0.75,
+            halfWidth: 0.095
+          });
+        }
         playSpatialBattleSound(
           actionType === 'convoy_strike' ? 'explosion_3d' : 'dagger_charge_3d',
           { x: sx, y: sy + 0.6, z: sz },
@@ -1868,6 +1920,15 @@ export default function ForestAmbush3DViewport({
 
       precipSys.setMode(fWeather);
       precipSys.update(elapsed, c.panX, c.panZ);
+      forestArcSys.update(dt, elapsed);
+      forestAtmDrift.update(elapsed, {
+        seasonPhase: fWeather === 'snow' ? 'winter' : 'autumn',
+        weatherMode: fWeather,
+        timeOfDay: tod || 'day',
+        centerX: c.panX,
+        centerZ: c.panZ,
+        visible: true
+      });
 
       if (postFx) {
         postFx.update({
@@ -1931,6 +1992,8 @@ export default function ForestAmbush3DViewport({
       sceneApiRef.current = null;
       smokeSys.dispose();
       forestVolleySys.dispose();
+      forestArcSys.dispose();
+      forestAtmDrift.dispose();
       precipSys.dispose();
       if (gtaoPass) gtaoPass.dispose();
       if (postFx) postFx.dispose();

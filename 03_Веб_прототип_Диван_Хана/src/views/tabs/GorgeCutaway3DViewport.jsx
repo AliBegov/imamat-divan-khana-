@@ -80,6 +80,8 @@ import {
   createHearthSmokeSystem,
   createOrnateBannerMesh,
   createRiverRapidsAndBoulders,
+  createSeasonalAtmosphereDriftSystem,
+  createSiegeBallisticArcSystem,
   createVolleyBurstSystem,
   scatterMossyScreeTalus,
   updateOrnateBanners
@@ -1703,6 +1705,21 @@ export default function GorgeCutaway3DViewport({
       maxSparks: 160,
       clippingPlanes: [clipPlane]
     });
+    const gorgeArcSys = createSiegeBallisticArcSystem({
+      parentGroup: fxGroup,
+      maxTransientArcs: 10,
+      maxShockwaves: 14,
+      maxAmbientArcs: 0
+    });
+    const gorgeAtmDrift = createSeasonalAtmosphereDriftSystem({
+      parentGroup: scene,
+      spanX: 30,
+      spanY: 11,
+      spanZ: 22,
+      baseY: 0.6,
+      count: 280,
+      pointSize: 15.0
+    });
     const sharedShellGeo = new THREE.SphereGeometry(0.24, 12, 12);
     const sharedTracerGeo = new THREE.BoxGeometry(0.75, 0.045, 0.045);
 
@@ -1825,6 +1842,14 @@ export default function GorgeCutaway3DViewport({
       impactBlastLight.position.set(ix, iy + 0.4, iz + 0.6);
       impactBlastLight.color.set(isCamouflet ? '#f97316' : isCliffHit ? '#ef4444' : '#fbbf24');
       impactBlastLight.intensity = isCamouflet ? 15.0 : 9.0;
+      gorgeArcSys.spawnImpactShockwave({
+        x: ix,
+        y: iy,
+        z: iz,
+        colorHex: isCamouflet ? '#f97316' : isCliffHit ? '#fb7185' : '#fbbf24',
+        maxRadius: isCamouflet ? 2.55 : 1.72,
+        life: isCamouflet ? 1.05 : 0.84
+      });
 
       const smokeCount = isCamouflet ? 26 : 18;
       for (let i = 0; i < smokeCount; i++) {
@@ -1981,6 +2006,17 @@ export default function GorgeCutaway3DViewport({
       );
 
       const pts = buildArcPoints(angle, startX, startY, startZ, endX, endY, endZ);
+      const shellSpeed = isMortar ? 0.66 : 1.18;
+      const arcApexVal = Math.min(8.2, Math.tan((Math.min(72, Math.max(8, angle)) * Math.PI) / 180) * 3.2);
+      gorgeArcSys.spawnShellArc({
+        from: pts[0],
+        to: pts[pts.length - 1],
+        apex: arcApexVal,
+        colorHex: isMortar ? '#fb923c' : '#fbbf24',
+        coreHex: '#fef9c3',
+        duration: (isBlocked ? 0.74 : 1.0) / shellSpeed,
+        halfWidth: 0.105
+      });
       const shellMat = new THREE.MeshStandardMaterial({
         color: '#1c1917',
         emissive: isMortar ? '#fb923c' : '#ef4444',
@@ -1998,7 +2034,7 @@ export default function GorgeCutaway3DViewport({
         pts,
         progress: 0,
         maxProgress: isBlocked ? 0.74 : 1.0,
-        speed: isMortar ? 0.66 : 1.18,
+        speed: shellSpeed,
         impactKind: isBlocked ? 'cliff_blocked' : 'blindage_hit',
         trailTimer: 0
       });
@@ -2333,6 +2369,14 @@ export default function GorgeCutaway3DViewport({
       precipSys.group.visible = !isCutawayActive && curWeather !== 'clear';
       precipSys.setMode(curWeather);
       if (precipSys.group.visible) precipSys.update(tSec, lookX, lookZ);
+      gorgeAtmDrift.update(tSec, {
+        seasonPhase: curWeather === 'snow' ? 'winter' : curWeather === 'rain' ? 'autumn' : 'summer',
+        weatherMode: curWeather,
+        timeOfDay: st.battleTimeOfDay || 'day',
+        centerX: lookX,
+        centerZ: lookZ,
+        visible: !isCutawayActive
+      });
       dioramaSurroundMesh.visible = isCutawayActive;
       plinthMesh.visible = isCutawayActive;
       brassTrimMesh.visible = isCutawayActive;
@@ -2625,6 +2669,7 @@ export default function GorgeCutaway3DViewport({
 
       smokeSys.update(dt, camera, -0.22, 0.08);
       volleySys.update(dt);
+      gorgeArcSys.update(dt, tSec);
 
       // 7. Прицельные дуги мортиры и единорога (перестраиваются ТОЛЬКО при изменении угла наводки — 0 лишних GPU-буферов!)
       const curMortarAng = st.mortarAngle3D || 58;
@@ -2704,6 +2749,8 @@ export default function GorgeCutaway3DViewport({
       dom.removeEventListener('wheel', onWheel);
       smokeSys.dispose();
       volleySys.dispose();
+      gorgeArcSys.dispose();
+      gorgeAtmDrift.dispose();
       precipSys.dispose();
       powderSmokeTex.dispose();
       mistTex.dispose();

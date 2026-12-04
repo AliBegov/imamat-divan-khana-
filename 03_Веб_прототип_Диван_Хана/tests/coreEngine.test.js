@@ -44,6 +44,12 @@ import {
 } from '../src/data/theaterEntities.js';
 import { SEASONS, SEASONS_EN } from '../src/data/appContent.js';
 import {
+  buildTerrainRibbonGeometryData,
+  computeParabolicArcPoint,
+  resolveSeasonalAtmosphereConfig,
+  sampleTerrainRoutePoints
+} from '../src/game/vfxMath3D.js';
+import {
   CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859,
   CRIMEAN_WINDOW_DIRECTIVES,
   POST_CRIMEAN_LEGACIES,
@@ -2456,4 +2462,70 @@ test('112. buildAlQarakhiAarJson emits canonical ImamatCampaignReplay_v2.0 schem
   assert.equal(jsonObj.crimeanWindow1853_1859.activeBenchmark.masterPowderT20, 230.2);
   assert.equal(jsonObj.crimeanWindow1853_1859.allFourBranchesBenchmark.length, 4);
   assert.equal(jsonObj.commanderSeal.sealHash, 'SHM-TEST');
+});
+
+test('113. resolveSeasonalAtmosphereConfig returns distinct wind, fog density, and mist profiles across all 4 seasons and blizzard', () => {
+  const summer = resolveSeasonalAtmosphereConfig({ seasonPhase: 'summer', weatherMode: 'clear', timeOfDay: 'day' });
+  const winter = resolveSeasonalAtmosphereConfig({ seasonPhase: 'winter', weatherMode: 'snow', timeOfDay: 'day' });
+  const rain = resolveSeasonalAtmosphereConfig({ seasonPhase: 'autumn', weatherMode: 'rain', timeOfDay: 'sunset' });
+  const autumn = resolveSeasonalAtmosphereConfig({ seasonPhase: 'autumn', weatherMode: 'clear', timeOfDay: 'day' });
+  const spring = resolveSeasonalAtmosphereConfig({ seasonPhase: 'spring', weatherMode: 'clear', timeOfDay: 'day' });
+
+  assert.equal(summer.modeId, 'summer_embers');
+  assert.equal(winter.modeId, 'winter_blizzard');
+  assert.equal(rain.modeId, 'mountain_rain_mist');
+  assert.equal(autumn.modeId, 'autumn_leaves');
+  assert.equal(spring.modeId, 'spring_valley_mist');
+
+  assert.ok(winter.fogDensityMult > summer.fogDensityMult);
+  assert.ok(winter.mistOpacityMult > summer.mistOpacityMult);
+  assert.ok(winter.windStrength > summer.windStrength);
+  assert.ok(rain.fogDensityMult > summer.fogDensityMult);
+});
+
+test('114. computeParabolicArcPoint accurately hits endpoints at u=0/1 and peaks at u=0.5 with exact apex height', () => {
+  const from = { x: 0, y: 1, z: 0 };
+  const to = { x: 10, y: 3, z: -4 };
+  const p0 = computeParabolicArcPoint(from, to, 4.5, 0);
+  const pMid = computeParabolicArcPoint(from, to, 4.5, 0.5);
+  const p1 = computeParabolicArcPoint(from, to, 4.5, 1);
+
+  assert.deepEqual(p0, from);
+  assert.deepEqual(p1, to);
+  assert.equal(pMid.x, 5);
+  assert.equal(pMid.z, -2);
+  assert.ok(Math.abs(pMid.y - 6.5) < 1e-6);
+});
+
+test('115. buildTerrainRibbonGeometryData generates valid terrain-hugging quad strips and monotonic UV distance', () => {
+  const pts = [
+    { x: 0, y: 1, z: 0 },
+    { x: 3, y: 1.5, z: 0 },
+    { x: 6, y: 2, z: 4 }
+  ];
+  const res = buildTerrainRibbonGeometryData(pts, 0.25, 0.2);
+  assert.equal(res.positions.length, pts.length * 2 * 3);
+  assert.equal(res.uvs.length, pts.length * 2 * 2);
+  assert.equal(res.indices.length, (pts.length - 1) * 6);
+  assert.ok(Math.abs(res.totalLength - 8) < 1e-6);
+  // First pair lies on y = 1 + 0.2 = 1.2, symmetric in Z around 0
+  assert.ok(Math.abs(res.positions[1] - 1.2) < 1e-6);
+  assert.ok(Math.abs(res.positions[2] + res.positions[5]) < 1e-6);
+  assert.ok(res.uvs[res.uvs.length - 2] > res.uvs[0]);
+
+  const empty = buildTerrainRibbonGeometryData([{ x: 0, y: 0, z: 0 }]);
+  assert.equal(empty.positions.length, 0);
+});
+
+test('116. sampleTerrainRoutePoints subdivides long column marches and queries terrain elevation accurately', () => {
+  const raw = [
+    { x: 0, z: 0 },
+    { x: 10, z: 0 }
+  ];
+  const sampled = sampleTerrainRoutePoints(raw, (x) => x * 0.2, 6);
+  assert.ok(sampled.length >= 4 && sampled.length <= 7);
+  assert.equal(sampled[0].x, 0);
+  assert.equal(sampled[0].y, 0);
+  assert.equal(sampled[sampled.length - 1].x, 10);
+  assert.ok(Math.abs(sampled[sampled.length - 1].y - 2.0) < 1e-6);
 });

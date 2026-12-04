@@ -79,7 +79,10 @@ import {
 import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 import {
   createHearthSmokeSystem,
+  createMarchRibbonFlowSystem,
   createRiverSpraySplashSystem,
+  createSeasonalAtmosphereDriftSystem,
+  createSiegeBallisticArcSystem,
   scatterMossyScreeTalus
 } from '../shared/caucasusEnvironmentalLife3D.js';
 import {
@@ -1795,6 +1798,28 @@ export default function CaucasusTable3DViewport({
       smokeTex: powderSmokeTex,
       maxParticles: 300
     });
+    const marchRibbonSys = createMarchRibbonFlowSystem({ parentGroup: fxLayer });
+    const siegeArcSys = createSiegeBallisticArcSystem({
+      parentGroup: fxLayer,
+      maxTransientArcs: 12,
+      maxShockwaves: 16,
+      maxAmbientArcs: 6
+    });
+    const seasonalDriftSys = createSeasonalAtmosphereDriftSystem({
+      parentGroup: fxLayer,
+      spanX: 66,
+      spanY: 8.2,
+      spanZ: 44,
+      baseY: 0.7,
+      count: 380,
+      pointSize: 13.5
+    });
+    const tmpAtmFogCol = new THREE.Color();
+    const sampleWorldY = (wx, wz) =>
+      mapToWorld(
+        Math.max(0, Math.min(700, wx * 10 + 350)),
+        Math.max(0, Math.min(460, wz * 10 + 230))
+      ).wy;
     const sharedShellGeo = new THREE.SphereGeometry(0.18, 10, 10);
     const activeTableShells = [];
 
@@ -1833,12 +1858,25 @@ export default function CaucasusTable3DViewport({
       fxLayer.add(shellMesh);
 
       const dist = Math.hypot(toW.wx - fromW.wx, toW.wz - fromW.wz);
+      const arcFrom = new THREE.Vector3(fromW.wx, fromW.wy + 0.55, fromW.wz);
+      const arcTo = new THREE.Vector3(toW.wx, toW.wy + 0.55, toW.wz);
+      const arcApex = Math.min(7.2, Math.max(2.1, dist * 0.3));
+      siegeArcSys.spawnShellArc({
+        from: arcFrom,
+        to: arcTo,
+        apex: arcApex,
+        colorHex: isFriendly ? '#fbbf24' : '#f43f5e',
+        coreHex: isFriendly ? '#fef9c3' : '#fed7aa',
+        duration: 1.0 / 0.85,
+        halfWidth: 0.115
+      });
       activeTableShells.push({
         mesh: shellMesh,
         mat: shellMat,
-        from: new THREE.Vector3(fromW.wx, fromW.wy + 0.55, fromW.wz),
-        to: new THREE.Vector3(toW.wx, toW.wy + 0.55, toW.wz),
-        apex: Math.min(7.2, Math.max(2.1, dist * 0.3)),
+        from: arcFrom,
+        to: arcTo,
+        apex: arcApex,
+        isFriendly: Boolean(isFriendly),
         progress: 0,
         speed: 0.85,
         trailTimer: 0
@@ -3267,6 +3305,7 @@ export default function CaucasusTable3DViewport({
           }
         });
 
+        const activeRibbonKeys = new Set();
         if (activeMarchUnit) {
           const rawPts =
             activeMarchUnit.waypoints && activeMarchUnit.waypoints.length > 1
@@ -3277,6 +3316,7 @@ export default function CaucasusTable3DViewport({
                 ];
           let ptCount = 0;
           const startW = mapToWorld(activeMarchUnit.x, activeMarchUnit.y);
+          const ribbonPts = [{ x: startW.wx, z: startW.wz }];
           activeRoutePositions[0] = startW.wx;
           activeRoutePositions[1] = startW.wy + 0.24;
           activeRoutePositions[2] = startW.wz;
@@ -3286,11 +3326,26 @@ export default function CaucasusTable3DViewport({
             activeRoutePositions[ptCount * 3] = w.wx;
             activeRoutePositions[ptCount * 3 + 1] = w.wy + 0.25;
             activeRoutePositions[ptCount * 3 + 2] = w.wz;
+            ribbonPts.push({ x: w.wx, z: w.wz });
             ptCount++;
           }
           activeRoutePosAttr.needsUpdate = true;
           activeRouteGeo.setDrawRange(0, ptCount);
           activeRouteLine.visible = true;
+
+          activeRibbonKeys.add('imamat_march');
+          marchRibbonSys.setRibbon('imamat_march', {
+            rawPoints: ribbonPts,
+            sampleY: sampleWorldY,
+            colorHex: '#10b981',
+            accentHex: '#fef08a',
+            halfWidth: 0.28,
+            yOffset: 0.21,
+            speed: 1.85,
+            opacity: 0.86,
+            dashed: false,
+            signature: ribbonPts.map((pt) => `${pt.x.toFixed(1)},${pt.z.toFixed(1)}`).join('|')
+          });
 
           const destW = mapToWorld(activeMarchUnit.targetX, activeMarchUnit.targetY);
           routeTargetBeacon.position.set(destW.wx, destW.wy + 0.11, destW.wz);
@@ -3452,6 +3507,52 @@ export default function CaucasusTable3DViewport({
           sp[8] = cent.wz;
           cent.supplyPosAttr.needsUpdate = true;
 
+          // 3D-лента линии снабжения (обоз -> колонна) и багровая стрела вектора наступления колонны РИ
+          const supKey = `col_sup_${col.id}`;
+          activeRibbonKeys.add(supKey);
+          marchRibbonSys.setRibbon(supKey, {
+            rawPoints: [
+              { x: origW.wx, z: origW.wz },
+              { x: cent.cwx, z: cent.cwz },
+              { x: cent.wx, z: cent.wz }
+            ],
+            sampleY: sampleWorldY,
+            colorHex: col.supplyCut ? '#ef4444' : '#d97706',
+            accentHex: col.supplyCut ? '#fca5a5' : '#fde68a',
+            halfWidth: 0.17,
+            yOffset: 0.16,
+            speed: col.supplyCut ? 0.5 : 1.15,
+            opacity: col.supplyCut ? 0.62 : 0.68,
+            dashed: true,
+            signature: `${origW.wx.toFixed(1)},${origW.wz.toFixed(1)}|${cent.wx.toFixed(1)},${cent.wz.toFixed(1)}|${col.supplyCut ? 1 : 0}`
+          });
+
+          if (col.status !== 'retreating' && col.status !== 'routed' && col.targetNaibateId) {
+            const tgtNb = (p.naibates || []).find((n) => n.id === col.targetNaibateId && n.coords);
+            if (tgtNb) {
+              const tgtW = mapToWorld(tgtNb.coords.x, tgtNb.coords.y);
+              if (Math.hypot(tgtW.wx - cent.wx, tgtW.wz - cent.wz) > 1.8) {
+                const advKey = `col_adv_${col.id}`;
+                activeRibbonKeys.add(advKey);
+                marchRibbonSys.setRibbon(advKey, {
+                  rawPoints: [
+                    { x: cent.wx, z: cent.wz },
+                    { x: tgtW.wx, z: tgtW.wz }
+                  ],
+                  sampleY: sampleWorldY,
+                  colorHex: '#e11d48',
+                  accentHex: '#fecdd3',
+                  halfWidth: 0.22,
+                  yOffset: 0.19,
+                  speed: 1.45,
+                  opacity: 0.68,
+                  dashed: false,
+                  signature: `${cent.wx.toFixed(1)},${cent.wz.toFixed(1)}->${tgtW.wx.toFixed(1)},${tgtW.wz.toFixed(1)}`
+                });
+              }
+            }
+          }
+
           dynamicLabels.push({
             key: `col-${col.id}`,
             wx: cent.wx,
@@ -3583,9 +3684,45 @@ export default function CaucasusTable3DViewport({
             });
           });
         }
+        marchRibbonSys.hideUnused(activeRibbonKeys);
       }
 
-      // 5. Полёт живых 3D-ядер между батареями и взрывы с клубами порохового дыма
+      // 5. Полёт живых 3D-ядер между батареями, светящиеся дуги осад и ударные кольца взрывов
+      marchRibbonSys.update(elapsed);
+
+      if (frameNum % 20 === 0) {
+        const visColsForSiege = (p.liveImperialColumns || []).filter((c) => !c.fogHidden);
+        const ambientArcs = (p.naibates || [])
+          .filter((n) => n.underSiege && n.coords)
+          .slice(0, 5)
+          .map((nb) => {
+            const nbW = mapToWorld(nb.coords.x, nb.coords.y);
+            let bestColW = null;
+            let bestDist = Infinity;
+            visColsForSiege.forEach((c) => {
+              const cw = mapToWorld(c.x, c.y);
+              const d = Math.hypot(cw.wx - nbW.wx, cw.wz - nbW.wz);
+              if (d < bestDist && d > 1.6 && d < 28) {
+                bestDist = d;
+                bestColW = cw;
+              }
+            });
+            const srcW = bestColW || {
+              wx: nbW.wx + 3.8,
+              wy: sampleWorldY(nbW.wx + 3.8, nbW.wz - 3.4),
+              wz: nbW.wz - 3.4
+            };
+            const dArc = Math.hypot(nbW.wx - srcW.wx, nbW.wz - srcW.wz);
+            return {
+              from: { x: srcW.wx, y: srcW.wy + 0.45, z: srcW.wz },
+              to: { x: nbW.wx, y: nbW.wy + 0.45, z: nbW.wz },
+              apex: Math.min(6.4, Math.max(2.0, dArc * 0.28)),
+              halfWidth: 0.08
+            };
+          });
+        siegeArcSys.setAmbientSiegeArcs(ambientArcs);
+      }
+
       salvoFlashLight.intensity *= 0.84;
       for (let s = activeTableShells.length - 1; s >= 0; s--) {
         const sh = activeTableShells[s];
@@ -3623,6 +3760,14 @@ export default function CaucasusTable3DViewport({
           salvoFlashLight.position.set(hit.x, hit.y + 0.8, hit.z);
           salvoFlashLight.color.set('#fb923c');
           salvoFlashLight.intensity = 7.4;
+          siegeArcSys.spawnImpactShockwave({
+            x: hit.x,
+            y: hit.y - 0.35,
+            z: hit.z,
+            colorHex: sh.isFriendly ? '#fbbf24' : '#fb7185',
+            maxRadius: 1.85,
+            life: 0.92
+          });
           for (let k = 0; k < 14; k++) {
             smokeSys.spawnSmoke({
               x: hit.x + (Math.random() - 0.5) * 0.52,
@@ -3646,8 +3791,9 @@ export default function CaucasusTable3DViewport({
         }
       }
 
-      // 6. Анимация клубящегося порохового дыма и дорожной пыли
+      // 6. Анимация клубящегося порохового дыма, дорожной пыли и светящихся дуг осад
       smokeSys.update(dt, camera, 0.28, 0.06);
+      siegeArcSys.update(dt, elapsed);
 
       // 7. Динамическое физическое освещение и горная погода Кавказа
       const effWeather =
@@ -3787,6 +3933,20 @@ export default function CaucasusTable3DViewport({
       updatePhotorealSignalBeacons(staticLayer, elapsed, p.dioramaTimeOfDay);
 
       const o = orbitRef.current;
+      const atmCfg = seasonalDriftSys.update(elapsed, {
+        seasonPhase: p.seasonPhase || 'summer',
+        weatherMode: effWeather,
+        timeOfDay: p.dioramaTimeOfDay || 'day',
+        centerX: o.targetX,
+        centerZ: o.targetZ,
+        visible: o.radius > 10.2
+      });
+      if (atmCfg) {
+        scene.fog.density *= atmCfg.fogDensityMult;
+        scene.fog.color.lerp(tmpAtmFogCol.set(atmCfg.fogTintHex), 0.42);
+        mistMat.opacity = Math.min(0.32, mistMat.opacity * atmCfg.mistOpacityMult);
+      }
+
       // В макро-режимах (у русла рек / маяков / всадников) мягко растворяем плоские слои тумана, чтобы они не резали стены каньонов
       valleyMistGroup.visible = o.radius > 11.5;
       precipSys.setMode(effWeather);
@@ -4206,6 +4366,9 @@ export default function CaucasusTable3DViewport({
       tableScree.dispose();
       tableRiverSpray.dispose();
       tableHearthSmoke.dispose();
+      marchRibbonSys.dispose();
+      siegeArcSys.dispose();
+      seasonalDriftSys.dispose();
       trunkGeo.dispose();
       pineTrunkGeo.dispose();
       barkMats.dispose();

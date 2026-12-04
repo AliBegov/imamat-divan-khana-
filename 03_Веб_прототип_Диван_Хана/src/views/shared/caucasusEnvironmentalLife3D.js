@@ -12,6 +12,12 @@ import {
   createRiverBoulderFoamWakeGeometry,
   createRiverBoulderFoamWakeMaterial
 } from './caucasusPhotorealNature3D.js';
+import {
+  buildTerrainRibbonGeometryData,
+  computeParabolicArcPoint,
+  resolveSeasonalAtmosphereConfig,
+  sampleTerrainRoutePoints
+} from '../../game/vfxMath3D.js';
 
 function hash1(n) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
@@ -1283,4 +1289,601 @@ export function createVolleyBurstSystem({
   };
 
   return { spawnVolleyBurst, update, dispose };
+}
+
+// ============================================================================
+// 6. АНИМИРОВАННЫЕ 3D-ЛЕНТЫ МАРШРУТОВ И КОЛОНН (GLSL ШЕВРОНЫ ПО РЕЛЬЕФУ)
+// ============================================================================
+export function createMarchRibbonFlowSystem({ parentGroup }) {
+  const group = new THREE.Group();
+  group.userData.excludeFromGtao = true;
+  parentGroup.add(group);
+
+  const slots = new Map();
+
+  const createRibbonMaterial = (colorHex, accentHex, speed, opacity, dashed) => {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uColor: { value: new THREE.Color(colorHex) },
+        uAccent: { value: new THREE.Color(accentHex || colorHex) },
+        uSpeed: { value: speed },
+        uOpacity: { value: opacity },
+        uDashed: { value: dashed ? 1.0 : 0.0 }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uColor;
+        uniform vec3 uAccent;
+        uniform float uSpeed;
+        uniform float uOpacity;
+        uniform float uDashed;
+        varying vec2 vUv;
+
+        void main() {
+          // Боковое затухание и мягкая окантовка ленты
+          float across = abs(vUv.y - 0.5) * 2.0;
+          float edgeMask = 1.0 - smoothstep(0.68, 1.0, across);
+          float borderGlow = smoothstep(0.55, 0.82, across) * (1.0 - smoothstep(0.82, 1.0, across));
+
+          // Бегущие по направлению движения стрелки-шевроны (>>>)
+          float chevronCoord = vUv.x * 0.92 - uTime * uSpeed - across * 0.62;
+          float chevronWave = fract(chevronCoord);
+          float chevron = smoothstep(0.18, 0.36, chevronWave) * (1.0 - smoothstep(0.46, 0.66, chevronWave));
+
+          // Пунктир для линий снабжения / перерезанных обозов
+          float dashWave = step(0.32, fract(vUv.x * 0.72 - uTime * uSpeed * 0.65));
+          float baseFill = mix(0.28, 0.08 + dashWave * 0.34, uDashed);
+
+          float alpha = (baseFill + chevron * 0.68 + borderGlow * 0.35) * edgeMask * uOpacity;
+          if (alpha < 0.02) discard;
+
+          vec3 col = mix(uColor, uAccent, clamp(chevron * 0.85 + borderGlow * 0.4, 0.0, 1.0));
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    return mat;
+  };
+
+  const setRibbon = (
+    key,
+    {
+      rawPoints = [],
+      sampleY = () => 0,
+      colorHex = '#34d399',
+      accentHex = '#fef08a',
+      halfWidth = 0.24,
+      yOffset = 0.19,
+      speed = 1.5,
+      opacity = 0.78,
+      dashed = false,
+      signature = ''
+    }
+  ) => {
+    let slot = slots.get(key);
+    if (!rawPoints || rawPoints.length < 2) {
+      if (slot) slot.mesh.visible = false;
+      return;
+    }
+
+    if (!slot) {
+      const geo = new THREE.BufferGeometry();
+      const mat = createRibbonMaterial(colorHex, accentHex, speed, opacity, dashed);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = 4;
+      mesh.frustumCulled = false;
+      mesh.userData.excludeFromGtao = true;
+      group.add(mesh);
+      slot = { mesh, geo, mat, signature: '' };
+      slots.set(key, slot);
+    }
+
+    slot.mat.uniforms.uColor.value.set(colorHex);
+    slot.mat.uniforms.uAccent.value.set(accentHex || colorHex);
+    slot.mat.uniforms.uSpeed.value = speed;
+    slot.mat.uniforms.uOpacity.value = opacity;
+    slot.mat.uniforms.uDashed.value = dashed ? 1.0 : 0.0;
+
+    if (signature !== slot.signature) {
+      slot.signature = signature;
+      const sampled = sampleTerrainRoutePoints(rawPoints, sampleY, 7);
+      const data = buildTerrainRibbonGeometryData(sampled, halfWidth, yOffset);
+      if (data.positions.length === 0) {
+        slot.mesh.visible = false;
+        return;
+      }
+      slot.geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+      slot.geo.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
+      slot.geo.setIndex(data.indices);
+      slot.geo.computeBoundingSphere();
+    }
+    slot.mesh.visible = true;
+  };
+
+  const hideUnused = (activeKeySet) => {
+    slots.forEach((slot, key) => {
+      if (!activeKeySet.has(key)) {
+        slot.mesh.visible = false;
+      }
+    });
+  };
+
+  const update = (elapsed) => {
+    slots.forEach((slot) => {
+      if (slot.mesh.visible) {
+        slot.mat.uniforms.uTime.value = elapsed;
+      }
+    });
+  };
+
+  const dispose = () => {
+    slots.forEach((slot) => {
+      group.remove(slot.mesh);
+      slot.geo.dispose();
+      slot.mat.dispose();
+    });
+    slots.clear();
+    parentGroup.remove(group);
+  };
+
+  return { group, setRibbon, hideUnused, update, dispose };
+}
+
+// ============================================================================
+// 7. СВЕТЯЩИЕСЯ 3D-ДУГИ АРТИЛЛЕРИЙСКИХ ОСАД И УДАРНЫЕ КОЛЬЦА ВЗРЫВОВ (GLSL)
+// ============================================================================
+export function createSiegeBallisticArcSystem({
+  parentGroup,
+  maxTransientArcs = 12,
+  maxShockwaves = 14,
+  maxAmbientArcs = 6
+}) {
+  const group = new THREE.Group();
+  group.userData.excludeFromGtao = true;
+  parentGroup.add(group);
+
+  const ARC_SEGS = 28;
+
+  const buildArcRibbonGeometry = (from, to, apex, halfWidth = 0.095) => {
+    const verts = new Float32Array((ARC_SEGS + 1) * 2 * 3);
+    const uvs = new Float32Array((ARC_SEGS + 1) * 2 * 2);
+    const indices = [];
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const hLen = Math.hypot(dx, dz) || 1;
+    const sideX = -dz / hLen;
+    const sideZ = dx / hLen;
+
+    for (let i = 0; i <= ARC_SEGS; i++) {
+      const u = i / ARC_SEGS;
+      const pt = computeParabolicArcPoint(from, to, apex, u);
+      // Лёгкое расширение в середине дуги
+      const w = halfWidth * (0.65 + Math.sin(u * Math.PI) * 0.55);
+      const vBase = i * 2;
+      verts[vBase * 3] = pt.x + sideX * w;
+      verts[vBase * 3 + 1] = pt.y + w * 0.32;
+      verts[vBase * 3 + 2] = pt.z + sideZ * w;
+
+      verts[(vBase + 1) * 3] = pt.x - sideX * w;
+      verts[(vBase + 1) * 3 + 1] = pt.y - w * 0.32;
+      verts[(vBase + 1) * 3 + 2] = pt.z - sideZ * w;
+
+      uvs[vBase * 2] = u;
+      uvs[vBase * 2 + 1] = 0;
+      uvs[(vBase + 1) * 2] = u;
+      uvs[(vBase + 1) * 2 + 1] = 1;
+
+      if (i < ARC_SEGS) {
+        const a = vBase;
+        const b = vBase + 1;
+        const c = vBase + 2;
+        const d = vBase + 3;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    return geo;
+  };
+
+  // --- A. Живые светящиеся шлейфы за ядрами ---
+  const transientArcs = [];
+  const createArcTrailMat = (colorHex, coreHex) =>
+    new THREE.ShaderMaterial({
+      uniforms: {
+        uHead: { value: 0.0 },
+        uFade: { value: 1.0 },
+        uColor: { value: new THREE.Color(colorHex) },
+        uCore: { value: new THREE.Color(coreHex || '#fef3c7') }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uHead;
+        uniform float uFade;
+        uniform vec3 uColor;
+        uniform vec3 uCore;
+        varying vec2 vUv;
+        void main() {
+          float distBehind = uHead - vUv.x;
+          if (distBehind < -0.02 || distBehind > 0.42) discard;
+          float tailFade = 1.0 - smoothstep(0.0, 0.42, max(0.0, distBehind));
+          float headHot = 1.0 - smoothstep(0.0, 0.09, abs(distBehind));
+          float across = 1.0 - abs(vUv.y - 0.5) * 2.0;
+          float alpha = pow(max(0.0, across), 0.7) * tailFade * uFade * 0.92;
+          if (alpha < 0.02) discard;
+          vec3 col = mix(uColor, uCore, clamp(headHot * 0.85 + across * 0.35, 0.0, 1.0));
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+
+  const spawnShellArc = ({
+    from,
+    to,
+    apex = 3.2,
+    colorHex = '#fbbf24',
+    coreHex = '#fef9c3',
+    duration = 1.18,
+    halfWidth = 0.095
+  }) => {
+    if (transientArcs.length >= maxTransientArcs) {
+      const oldest = transientArcs.shift();
+      group.remove(oldest.mesh);
+      oldest.geo.dispose();
+      oldest.mat.dispose();
+    }
+    const geo = buildArcRibbonGeometry(from, to, apex, halfWidth);
+    const mat = createArcTrailMat(colorHex, coreHex);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 6;
+    mesh.frustumCulled = false;
+    mesh.userData.excludeFromGtao = true;
+    group.add(mesh);
+    transientArcs.push({ mesh, geo, mat, age: 0, duration });
+  };
+
+  // --- B. Постоянные пульсирующие дуги активных осад над осаждёнными аулами ---
+  const ambientSlots = [];
+  let lastAmbientSig = '';
+  const createAmbientSiegeMat = () =>
+    new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uColor: { value: new THREE.Color('#f43f5e') },
+        uCore: { value: new THREE.Color('#fdba74') }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uColor;
+        uniform vec3 uCore;
+        varying vec2 vUv;
+        void main() {
+          float pulse = fract(vUv.x * 2.2 - uTime * 0.55);
+          float streak = smoothstep(0.0, 0.14, pulse) * (1.0 - smoothstep(0.16, 0.42, pulse));
+          float across = 1.0 - abs(vUv.y - 0.5) * 2.0;
+          float endFade = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
+          float alpha = (0.14 + streak * 0.62) * pow(max(0.0, across), 0.75) * endFade * 0.72;
+          if (alpha < 0.02) discard;
+          vec3 col = mix(uColor, uCore, streak * 0.75);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+
+  const setAmbientSiegeArcs = (arcs = []) => {
+    const clipped = arcs.slice(0, maxAmbientArcs);
+    const sig = clipped
+      .map((a) => `${a.from.x.toFixed(1)},${a.from.z.toFixed(1)}->${a.to.x.toFixed(1)},${a.to.z.toFixed(1)}`)
+      .join('|');
+    if (sig === lastAmbientSig) return;
+    lastAmbientSig = sig;
+
+    ambientSlots.forEach((sl) => {
+      group.remove(sl.mesh);
+      sl.geo.dispose();
+      sl.mat.dispose();
+    });
+    ambientSlots.length = 0;
+
+    clipped.forEach((a) => {
+      const geo = buildArcRibbonGeometry(a.from, a.to, a.apex || 2.8, a.halfWidth || 0.075);
+      const mat = createAmbientSiegeMat();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = 5;
+      mesh.frustumCulled = false;
+      mesh.userData.excludeFromGtao = true;
+      group.add(mesh);
+      ambientSlots.push({ mesh, geo, mat });
+    });
+  };
+
+  // --- C. Расширяющиеся ударные кольца взрывов на земле ---
+  const shockGeo = new THREE.PlaneGeometry(2.0, 2.0);
+  shockGeo.rotateX(-Math.PI / 2);
+  const shockwaves = [];
+
+  const createShockwaveMat = (colorHex) =>
+    new THREE.ShaderMaterial({
+      uniforms: {
+        uProgress: { value: 0 },
+        uColor: { value: new THREE.Color(colorHex || '#fb923c') }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uProgress;
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        void main() {
+          float r = length(vUv - vec2(0.5)) * 2.0;
+          if (r > 1.0) discard;
+          float wavePos = mix(0.12, 0.94, uProgress);
+          float ring = exp(-pow((r - wavePos) / 0.11, 2.0));
+          float innerGlow = (1.0 - smoothstep(0.0, 0.45, r)) * (1.0 - uProgress) * 0.55;
+          float fade = pow(1.0 - uProgress, 1.25);
+          float alpha = (ring * 0.92 + innerGlow) * fade;
+          if (alpha < 0.02) discard;
+          vec3 col = mix(uColor, vec3(1.0, 0.96, 0.82), ring * 0.6);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+
+  const spawnImpactShockwave = ({ x, y, z, colorHex = '#fb923c', maxRadius = 1.65, life = 0.85 }) => {
+    if (shockwaves.length >= maxShockwaves) {
+      const oldest = shockwaves.shift();
+      group.remove(oldest.mesh);
+      oldest.mat.dispose();
+    }
+    const mat = createShockwaveMat(colorHex);
+    const mesh = new THREE.Mesh(shockGeo, mat);
+    mesh.position.set(x, y + 0.14, z);
+    mesh.scale.setScalar(maxRadius);
+    mesh.renderOrder = 6;
+    mesh.userData.excludeFromGtao = true;
+    group.add(mesh);
+    shockwaves.push({ mesh, mat, age: 0, life });
+  };
+
+  const update = (dt, elapsed) => {
+    for (let i = transientArcs.length - 1; i >= 0; i--) {
+      const a = transientArcs[i];
+      a.age += dt;
+      const totalWindow = a.duration + 0.45;
+      if (a.age >= totalWindow) {
+        group.remove(a.mesh);
+        a.geo.dispose();
+        a.mat.dispose();
+        transientArcs.splice(i, 1);
+      } else {
+        const head = Math.min(1.42, (a.age / a.duration) * 1.05);
+        const fade = a.age > a.duration ? Math.max(0, 1 - (a.age - a.duration) / 0.45) : 1.0;
+        a.mat.uniforms.uHead.value = head;
+        a.mat.uniforms.uFade.value = fade;
+      }
+    }
+
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.age += dt;
+      if (sw.age >= sw.life) {
+        group.remove(sw.mesh);
+        sw.mat.dispose();
+        shockwaves.splice(i, 1);
+      } else {
+        sw.mat.uniforms.uProgress.value = Math.min(1, sw.age / sw.life);
+      }
+    }
+
+    for (let i = 0; i < ambientSlots.length; i++) {
+      ambientSlots[i].mat.uniforms.uTime.value = elapsed;
+    }
+  };
+
+  const dispose = () => {
+    transientArcs.forEach((a) => {
+      group.remove(a.mesh);
+      a.geo.dispose();
+      a.mat.dispose();
+    });
+    transientArcs.length = 0;
+    ambientSlots.forEach((sl) => {
+      group.remove(sl.mesh);
+      sl.geo.dispose();
+      sl.mat.dispose();
+    });
+    ambientSlots.length = 0;
+    shockwaves.forEach((sw) => {
+      group.remove(sw.mesh);
+      sw.mat.dispose();
+    });
+    shockwaves.length = 0;
+    shockGeo.dispose();
+    parentGroup.remove(group);
+  };
+
+  return { group, spawnShellArc, spawnImpactShockwave, setAmbientSiegeArcs, update, dispose };
+}
+
+// ============================================================================
+// 8. СЕЗОННАЯ АТМОСФЕРА КАВКАЗА: ПОЗЁМКА МЕТЕЛИ, ОСЕННИЙ ЛИСТОПАД, МГЛА И ИСКРЫ (GPU)
+// ============================================================================
+export function createSeasonalAtmosphereDriftSystem({
+  parentGroup,
+  spanX = 64,
+  spanY = 12,
+  spanZ = 42,
+  baseY = 1.1,
+  count = 360,
+  pointSize = 18.0
+}) {
+  const positions = new Float32Array(count * 3);
+  const seeds = new Float32Array(count * 3);
+
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = (hash1(i * 3.17 + 1.3) - 0.5) * spanX;
+    positions[i * 3 + 1] = hash1(i * 7.91 + 4.2) * spanY;
+    positions[i * 3 + 2] = (hash1(i * 5.43 + 9.1) - 0.5) * spanZ;
+
+    seeds[i * 3] = hash1(i * 11.3 + 0.7);
+    seeds[i * 3 + 1] = 0.65 + hash1(i * 13.7 + 2.1) * 0.9;
+    seeds[i * 3 + 2] = hash1(i * 17.9 + 5.5) * 6.2831;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3));
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uWind: { value: 1.0 },
+      uOpacity: { value: 0.35 },
+      uPointSize: { value: pointSize },
+      uSizeScale: { value: 1.0 },
+      uSpan: { value: new THREE.Vector3(spanX, spanY, spanZ) },
+      uBaseY: { value: baseY },
+      uCenter: { value: new THREE.Vector2(0, 0) },
+      uColorA: { value: new THREE.Color('#e2eef8') },
+      uColorB: { value: new THREE.Color('#bae6fd') },
+      uRiseSign: { value: -1.0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 aSeed;
+      uniform float uTime;
+      uniform float uWind;
+      uniform float uPointSize;
+      uniform float uSizeScale;
+      uniform vec3 uSpan;
+      uniform float uBaseY;
+      uniform vec2 uCenter;
+      uniform float uRiseSign;
+      varying float vMix;
+      varying float vFade;
+
+      void main() {
+        float phase = aSeed.z;
+        float spd = aSeed.y;
+        vec3 p = position;
+
+        float driftX = uTime * (1.85 * uWind * spd);
+        float driftZ = uTime * (0.65 * uWind * spd) + sin(uTime * 0.8 + phase) * 1.4;
+        float driftY = uTime * (0.92 * spd * uRiseSign) + cos(uTime * 0.65 + phase) * 0.55;
+
+        p.x = mod(p.x + driftX + uSpan.x * 0.5, uSpan.x) - uSpan.x * 0.5 + uCenter.x;
+        p.z = mod(p.z + driftZ + uSpan.z * 0.5, uSpan.z) - uSpan.z * 0.5 + uCenter.y;
+        p.y = mod(p.y + driftY + uSpan.y, uSpan.y) + uBaseY;
+
+        vMix = aSeed.x;
+        float normY = clamp((p.y - uBaseY) / max(0.01, uSpan.y), 0.0, 1.0);
+        vFade = smoothstep(0.0, 0.14, normY) * (1.0 - smoothstep(0.82, 1.0, normY));
+
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp((uPointSize * uSizeScale * (0.65 + aSeed.x * 0.75)) * (24.0 / max(6.0, -mv.z)), 1.8, 16.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColorA;
+      uniform vec3 uColorB;
+      uniform float uOpacity;
+      varying float vMix;
+      varying float vFade;
+
+      void main() {
+        vec2 c = gl_PointCoord - vec2(0.5);
+        float d = length(c) * 2.0;
+        if (d > 1.0) discard;
+        float soft = pow(1.0 - d, 1.8);
+        vec3 col = mix(uColorA, uColorB, vMix);
+        gl_FragColor = vec4(col, soft * vFade * uOpacity);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  points.renderOrder = 5;
+  points.userData.excludeFromGtao = true;
+  parentGroup.add(points);
+
+  const update = (
+    elapsed,
+    {
+      seasonPhase = 'summer',
+      weatherMode = 'clear',
+      timeOfDay = 'day',
+      centerX = 0,
+      centerZ = 0,
+      visible = true
+    } = {}
+  ) => {
+    points.visible = Boolean(visible);
+    if (!points.visible) return;
+    const cfg = resolveSeasonalAtmosphereConfig({ seasonPhase, weatherMode, timeOfDay });
+    mat.uniforms.uTime.value = elapsed;
+    mat.uniforms.uWind.value = cfg.windStrength;
+    mat.uniforms.uOpacity.value = cfg.squallOpacity;
+    mat.uniforms.uSizeScale.value = cfg.sizeScale ?? 1.0;
+    mat.uniforms.uCenter.value.set(centerX, centerZ);
+    mat.uniforms.uColorA.value.set(cfg.primaryHex);
+    mat.uniforms.uColorB.value.set(cfg.secondaryHex);
+    // Летом тёплые искры и пыльца мягко поднимаются вверх; зимой/осенью снежинки и листья летят по ветру вниз
+    mat.uniforms.uRiseSign.value = cfg.modeId === 'summer_embers' || cfg.modeId === 'spring_valley_mist' ? 0.55 : -1.0;
+    return cfg;
+  };
+
+  const dispose = () => {
+    parentGroup.remove(points);
+    geo.dispose();
+    mat.dispose();
+  };
+
+  return { points, update, dispose };
 }
