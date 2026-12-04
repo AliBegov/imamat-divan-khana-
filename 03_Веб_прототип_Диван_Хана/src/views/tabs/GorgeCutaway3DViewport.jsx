@@ -77,6 +77,14 @@ import {
 } from '../shared/caucasusFoliageAndUnits3D.js';
 import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 import {
+  createHearthSmokeSystem,
+  createOrnateBannerMesh,
+  createRiverRapidsAndBoulders,
+  createVolleyBurstSystem,
+  scatterMossyScreeTalus,
+  updateOrnateBanners
+} from '../shared/caucasusEnvironmentalLife3D.js';
+import {
   applyBattleTerrainPBRShader,
   buildHighResBattleHeightfield,
   createCanyonRiverMaterial,
@@ -653,6 +661,68 @@ export default function GorgeCutaway3DViewport({
     });
     scene.add(gorgeMeadow.group);
 
+    // 3.2. МШИСТЫЕ КАМЕННЫЕ ОСЫПИ У ПОДНОЖИЯ СКАЛ И ГРЕБНЕЙ КАНЬОНА (sRGB->Linear + альпийский мох)
+    const gorgeScree = scatterMossyScreeTalus({
+      sampleHeightAt,
+      halfW: 16.4,
+      halfD: 16.4,
+      count: 240,
+      minY: 1.28,
+      maxY: heightScale * 0.92,
+      minGradient: 0.34,
+      maxGradient: 0.88,
+      scaleMin: 0.34,
+      scaleMax: 0.78,
+      seed: 47,
+      pbrPack,
+      clippingPlanes: [clipPlane],
+      isMobile: devProfile.isMobileGPU,
+      exclude: (x, z) => {
+        const riverAxis = 0.45 + Math.sin(z * 0.22) * 1.05;
+        if (!isForestDefile && Math.abs(x - riverAxis) < 1.85) return true;
+        if (Math.hypot((x + 5.6) * 0.62, (z + 0.4) * 0.58) < 2.2) return true;
+        if (Math.hypot((x - 7.8) * 0.65, z * 0.58) < 2.2) return true;
+        if (Math.abs(z) < 0.95 && x > 1.4 && x < 7.3) return true;
+        return false;
+      }
+    });
+    scene.add(gorgeScree.mesh);
+
+    // 3.3. БУРНЫЕ ПОРОГИ САЛТИНСКОЙ РЕКИ: МОКРЫЕ ВАЛУНЫ, V-БУРУНЫ ПЕНЫ И ИСКРЯЩИЕСЯ БРЫЗГИ
+    let gorgeRapids = null;
+    if (!isForestDefile) {
+      const rapidPts = [];
+      for (let r = 0; r < 24; r++) {
+        const rz = -15.2 + (r / 23) * 30.4;
+        const axisX = 0.45 + Math.sin(rz * 0.22) * 1.05;
+        const lat = ((r % 3) - 1) * 0.54 + Math.sin(r * 2.7) * 0.22;
+        const rx = axisX + lat;
+        const dxdz = Math.cos(rz * 0.22) * 1.05 * 0.22;
+        const flowYaw = Math.atan2(dxdz, 1.0);
+        const nearBridge = Math.abs(rz - 1.8) < 1.6;
+        rapidPts.push({
+          x: rx,
+          y: 1.18,
+          z: rz,
+          scale: nearBridge ? 1.18 : 0.78 + (r % 4) * 0.22,
+          flowYaw,
+          rapids: nearBridge ? 0.98 : 0.58 + (r % 3) * 0.16
+        });
+      }
+      gorgeRapids = createRiverRapidsAndBoulders({
+        points: rapidPts,
+        pbrPack,
+        clippingPlanes: [clipPlane],
+        boulderScaleMult: 1.12,
+        wakeScaleMult: 1.42,
+        dropletSize: 0.125,
+        maxLift: 0.68,
+        sprayPerPoint: 14,
+        isMobile: devProfile.isMobileGPU
+      });
+      scene.add(gorgeRapids.group);
+    }
+
     // 140 фоновых деревьев на внешних хребтах Кавказа (скрываются в режиме Среза сапы)
     const outerTreesGroup = new THREE.Group();
     const outerPosAttr = outerValleyMesh.geometry.attributes.position;
@@ -940,35 +1010,52 @@ export default function GorgeCutaway3DViewport({
       battlefieldStructures.add(corr);
     }
 
-    // Развевающиеся изумрудные знамёна Имамата над бастионами аула
-    const bannerMeshes = [];
-    const poleGeo = trackGeo(new THREE.CylinderGeometry(0.03, 0.035, 1.55, 6));
-    const flagGeo = trackGeo(new THREE.PlaneGeometry(0.72, 0.42, 8, 2));
-    const poleMat = trackMat(new THREE.MeshStandardMaterial({ color: '#d97706', metalness: 0.7, roughness: 0.3, clippingPlanes: [clipPlane] }));
-    const flagMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: '#059669',
-        emissive: '#064e3b',
-        emissiveIntensity: 0.4,
-        side: THREE.DoubleSide,
-        roughness: 0.65,
-        clippingPlanes: [clipPlane]
-      })
-    );
+    // Лёгкий дымок из очагов каменных саклей Салтинского аула (1 draw call GPU billboard)
+    const aulChimneys = saklyaLayout
+      .filter((_, idx) => idx % 2 === 0 || idx === 3 || idx === 5)
+      .map(([sx, sz, , h], idx) => ({
+        x: sx + (idx % 2 === 0 ? -0.18 : 0.16),
+        y: sampleHeightAt(sx, sz) + h * 1.12 + 0.14,
+        z: sz + (idx % 3 === 0 ? 0.14 : -0.12),
+        scale: 0.86 + (idx % 3) * 0.18
+      }));
+    const gorgeHearthSmoke = createHearthSmokeSystem({
+      chimneys: aulChimneys,
+      maxChimneys: 14,
+      puffsPerChimney: 10,
+      baseScale: 0.46,
+      riseHeight: 3.35,
+      windX: 0.92,
+      windZ: 0.34,
+      speed: 0.2,
+      opacity: 0.5,
+      clippingPlanes: [clipPlane]
+    });
+    scene.add(gorgeHearthSmoke.mesh);
+
+    // Исторические шёлковые знамёна Имамата над бастионами аула и полковые знамёна РИ над осадным редутом
+    const ornateBanners = [];
     [
-      [-5.1, -0.35, 1.15],
-      [-3.95, 0.35, 0.92],
-      [-6.75, -0.85, 1.0]
-    ].forEach(([fx, fz, hOff], bIdx) => {
-      const fy = sampleHeightAt(fx, fz) + hOff;
-      const pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.set(fx, fy + 0.72, fz);
-      const flag = new THREE.Mesh(flagGeo.clone(), flagMat);
-      disposableBattleGeos.push(flag.geometry);
-      flag.position.set(fx - 0.36, fy + 1.26, fz);
-      flag.userData = { baseGeo: flag.geometry, phase: bIdx * 1.7 };
-      bannerMeshes.push(flag);
-      battlefieldStructures.add(pole, flag);
+      { x: -5.1, z: -0.35, hOff: 1.15, faction: 'imamat', w: 0.92, h: 0.54, poleH: 1.72, flyDir: -1 },
+      { x: -3.95, z: 0.35, hOff: 0.92, faction: 'imamat', w: 0.82, h: 0.48, poleH: 1.58, flyDir: -1 },
+      { x: -6.75, z: -0.85, hOff: 1.0, faction: 'murid_commander', w: 0.86, h: 0.5, poleH: 1.62, flyDir: -1 },
+      { x: 7.55, z: -1.65, hOff: 0.34, faction: 'imperial', w: 0.92, h: 0.54, poleH: 1.96, flyDir: 1 },
+      { x: 8.35, z: 1.45, hOff: 0.34, faction: 'imperial', w: 0.84, h: 0.48, poleH: 1.82, flyDir: 1 }
+    ].forEach((cfg, bIdx) => {
+      const fy = sampleHeightAt(cfg.x, cfg.z) + cfg.hOff;
+      const bHandle = createOrnateBannerMesh({
+        faction: cfg.faction,
+        width: cfg.w,
+        height: cfg.h,
+        poleHeight: cfg.poleH,
+        phase: bIdx * 1.65,
+        flyDir: cfg.flyDir,
+        clippingPlanes: [clipPlane]
+      });
+      bHandle.root.position.set(cfg.x, fy, cfg.z);
+      bHandle.root.rotation.y = bIdx % 2 === 0 ? 0.18 : -0.14;
+      battlefieldStructures.add(bHandle.root);
+      ornateBanners.push(bHandle);
     });
 
     // Золотое тактическое кольцо активного сектора резерва муртазеков (citadel / blindage / water_descent / counter_mine)
@@ -1610,6 +1697,12 @@ export default function GorgeCutaway3DViewport({
       maxParticles: 320,
       clippingPlanes: [clipPlane]
     });
+    const volleySys = createVolleyBurstSystem({
+      parentGroup: fxGroup,
+      maxFlashes: 32,
+      maxSparks: 160,
+      clippingPlanes: [clipPlane]
+    });
     const sharedShellGeo = new THREE.SphereGeometry(0.24, 12, 12);
     const sharedTracerGeo = new THREE.BoxGeometry(0.75, 0.045, 0.045);
 
@@ -1648,6 +1741,16 @@ export default function GorgeCutaway3DViewport({
         progress: 0,
         speed: 3.4 + Math.random() * 1.1
       });
+      volleySys.spawnVolleyBurst({
+        x: fromVec.x,
+        y: fromVec.y + 0.06,
+        z: fromVec.z,
+        dirX: toVec.x - fromVec.x,
+        dirY: toVec.y - fromVec.y + 0.08,
+        dirZ: toVec.z - fromVec.z,
+        scale: 0.62,
+        isCannon: false
+      });
       smokeSys.spawnSmoke({
         x: fromVec.x,
         y: fromVec.y + 0.08,
@@ -1669,6 +1772,16 @@ export default function GorgeCutaway3DViewport({
       muzzleFlashLight.position.set(mx + dirX * 0.4, my + 0.35, mz);
       muzzleFlashLight.color.set('#fde047');
       muzzleFlashLight.intensity = 10.5;
+      volleySys.spawnVolleyBurst({
+        x: mx + dirX * 0.28,
+        y: my + 0.14,
+        z: mz,
+        dirX,
+        dirY: 0.24,
+        dirZ: 0,
+        scale: 1.05,
+        isCannon: true
+      });
 
       for (let s = 0; s < 7; s++) {
         smokeSys.spawnSmoke({
@@ -2096,11 +2209,24 @@ export default function GorgeCutaway3DViewport({
       mistPlaneMat.opacity = curWeather !== 'clear' ? 0.28 : 0.19;
 
       riverMat.uniforms.uTime.value = tSec;
+      const gorgeWindBoost = curWeather !== 'clear' ? 1.65 : 1.0;
+      const gorgeLightScale =
+        st.battleTimeOfDay === 'night' ? 0.38 : st.battleTimeOfDay === 'sunset' ? 0.82 : 1.0;
+      const gorgeFoamTint =
+        st.battleTimeOfDay === 'night' ? '#8fb2d4' : st.battleTimeOfDay === 'sunset' ? '#fce2c4' : '#eef7fc';
+      if (gorgeRapids) {
+        gorgeRapids.update(tSec, { lightScale: gorgeLightScale, foamTint: gorgeFoamTint });
+      }
+      gorgeHearthSmoke.update(tSec, {
+        timeOfDay: st.battleTimeOfDay,
+        windBoost: gorgeWindBoost,
+        opacityScale: (st.cam3D?.cutawayRatio ?? 0.98) < 0.92 ? 0.55 : 1.0
+      });
       if (beechCrownMat.userData.foliageUniforms) beechCrownMat.userData.foliageUniforms.uFoliageTime.value = tSec;
       if (pineMat.userData.foliageUniforms) pineMat.userData.foliageUniforms.uFoliageTime.value = tSec;
       if (bushMat.userData.foliageUniforms) bushMat.userData.foliageUniforms.uFoliageTime.value = tSec;
       if (outerCrownMat.userData.foliageUniforms) outerCrownMat.userData.foliageUniforms.uFoliageTime.value = tSec;
-      updateGrassMeadow(gorgeMeadow, tSec, curWeather !== 'clear' ? 1.65 : 1.0);
+      updateGrassMeadow(gorgeMeadow, tSec, gorgeWindBoost);
 
       impAnimUniforms.uTroopTime.value = tSec;
       muridAnimUniforms.uTroopTime.value = tSec;
@@ -2292,16 +2418,8 @@ export default function GorgeCutaway3DViewport({
       basinRipple.scale.setScalar(0.45 + ripplePhase * 1.9);
       basinRippleMat.opacity = (1 - ripplePhase) * (mineDist < 5 ? 0.95 : 0.68);
 
-      // 5. Развевающиеся знамёна Имамата, дрейф тумана и откат бронзовых орудий
-      bannerMeshes.forEach((fl) => {
-        const fp = fl.geometry.attributes.position;
-        for (let k = 0; k < fp.count; k++) {
-          const fx = fp.getX(k);
-          const wave = Math.sin(tSec * 5.2 + fx * 6.0 + fl.userData.phase) * 0.06 * (0.36 - fx);
-          fp.setZ(k, wave);
-        }
-        fp.needsUpdate = true;
-      });
+      // 5. Развевающиеся шёлковые знамёна Имамата и РИ (GPU-ветер), дрейф тумана и откат бронзовых орудий
+      updateOrnateBanners(ornateBanners, tSec, gorgeWindBoost);
 
       mistGroup.children.forEach((mp) => {
         mp.position.x = mp.userData.baseX + Math.sin(tSec * 0.28 + mp.userData.phase) * 0.85;
@@ -2506,6 +2624,7 @@ export default function GorgeCutaway3DViewport({
       }
 
       smokeSys.update(dt, camera, -0.22, 0.08);
+      volleySys.update(dt);
 
       // 7. Прицельные дуги мортиры и единорога (перестраиваются ТОЛЬКО при изменении угла наводки — 0 лишних GPU-буферов!)
       const curMortarAng = st.mortarAngle3D || 58;
@@ -2584,6 +2703,7 @@ export default function GorgeCutaway3DViewport({
       dom.removeEventListener('contextmenu', onContext);
       dom.removeEventListener('wheel', onWheel);
       smokeSys.dispose();
+      volleySys.dispose();
       precipSys.dispose();
       powderSmokeTex.dispose();
       mistTex.dispose();
@@ -2640,6 +2760,10 @@ export default function GorgeCutaway3DViewport({
       rockGeo.dispose();
       rockMat.dispose();
       gorgeMeadow.dispose();
+      gorgeScree.dispose();
+      if (gorgeRapids) gorgeRapids.dispose();
+      gorgeHearthSmoke.dispose();
+      ornateBanners.forEach((b) => b.dispose());
       geo.dispose();
       strataGeo.dispose();
       mortarCurveMesh.geometry.dispose();

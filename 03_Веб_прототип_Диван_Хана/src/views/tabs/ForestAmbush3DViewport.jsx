@@ -65,6 +65,13 @@ import {
 } from '../shared/caucasusFoliageAndUnits3D.js';
 import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 import {
+  createOrnateBannerMesh,
+  createRiverRapidsAndBoulders,
+  createVolleyBurstSystem,
+  scatterMossyScreeTalus,
+  updateOrnateBanners
+} from '../shared/caucasusEnvironmentalLife3D.js';
+import {
   applyBattleTerrainPBRShader,
   buildHighResBattleHeightfield,
   createCanyonRiverMaterial,
@@ -550,6 +557,38 @@ export default function ForestAmbush3DViewport({
     const streamMesh = new THREE.Mesh(streamGeo, streamMat);
     scene.add(streamMesh);
 
+    // 2.1. ПОРОГИ ЛЕСНОГО РУЧЬЯ ИЧКЕРИИ: МОКРЫЕ ВАЛУНЫ, V-БУРУНЫ ПЕНЫ И ИСКРЯЩИЕСЯ БРЫЗГИ
+    const streamRapidPts = [];
+    for (let r = 0; r < 18; r++) {
+      const rx = -14.2 + (r / 17) * 28.4;
+      const clampedX = Math.max(-worldW * 0.495, Math.min(worldW * 0.495, rx));
+      const centerZ = Math.min(worldD * 0.5 - 1.85, sampleRoadZ(clampedX) + 5.6);
+      const latZ = ((r % 3) - 1) * 0.24 + Math.sin(r * 3.1) * 0.1;
+      const rz = centerZ + latZ;
+      const nextX = Math.min(worldW * 0.495, clampedX + 0.35);
+      const nextZ = Math.min(worldD * 0.5 - 1.85, sampleRoadZ(nextX) + 5.6);
+      const flowYaw = Math.atan2(nextX - clampedX, nextZ - centerZ);
+      streamRapidPts.push({
+        x: rx,
+        y: sampleForestY(clampedX, centerZ) + 0.11,
+        z: rz,
+        scale: 0.62 + (r % 4) * 0.15,
+        flowYaw,
+        rapids: 0.62 + (r % 3) * 0.16
+      });
+    }
+    const forestRapids = createRiverRapidsAndBoulders({
+      points: streamRapidPts,
+      pbrPack,
+      boulderScaleMult: 0.98,
+      wakeScaleMult: 1.15,
+      dropletSize: 0.115,
+      maxLift: 0.52,
+      sprayPerPoint: 12,
+      isMobile: devProfile.isMobileGPU
+    });
+    scene.add(forestRapids.group);
+
     // Бревенчатая гать (corduroy log road) на сырых низинах лесной тропы
     const corduroyGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.055, 1.85, 6));
     corduroyGeo.rotateX(Math.PI / 2);
@@ -825,6 +864,31 @@ export default function ForestAmbush3DViewport({
     boulders.instanceMatrix.needsUpdate = true;
     scene.add(boulders);
 
+    // 3.3. МШИСТЫЕ КАМЕННЫЕ ОСЫПИ НА ЛЕСНЫХ ОВРАГАХ И БЕРЕГАХ РУЧЬЯ ИЧКЕРИИ
+    const forestScree = scatterMossyScreeTalus({
+      sampleHeightAt: sampleForestY,
+      halfW: worldW * 0.47,
+      halfD: worldD * 0.46,
+      count: 185,
+      minY: 0.35,
+      maxY: 6.2,
+      minGradient: 0.24,
+      maxGradient: 0.92,
+      scaleMin: 0.34,
+      scaleMax: 0.78,
+      seed: 63,
+      pbrPack,
+      isMobile: devProfile.isMobileGPU,
+      exclude: (x, z) => {
+        const rz = sampleRoadZ(x);
+        if (Math.abs(z - rz) < 1.85) return true;
+        const streamZ = Math.min(worldD * 0.5 - 1.85, rz + 5.6);
+        if (Math.abs(z - streamZ) < 0.85) return true;
+        return false;
+      }
+    });
+    scene.add(forestScree.mesh);
+
     // 4. СТРЕЛКОВЫЕ ЦЕПИ ГОРЦЕВ БАЙСУНГУРА НА ОБОИХ ЛЕСНЫХ ГРЕБНЯХ (46 АНАТОМИЧЕСКИХ СТРЕЛКОВ + ЗНАМЯ ИМАМАТА)
     const {
       cherkeskaGeo: highlandTorsoGeo,
@@ -858,7 +922,6 @@ export default function ForestAmbush3DViewport({
         { keyTag: 'forest_murid_weap', sharedUniforms: forestMuridUniforms }
       )
     );
-    const steelWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6b533b, metalness: 0.35, roughness: 0.6 }));
 
     const muridPositions = [];
     const muridCount = 46;
@@ -893,30 +956,28 @@ export default function ForestAmbush3DViewport({
     mRifles.instanceMatrix.needsUpdate = true;
     scene.add(mTorso, mPapakha, mRifles);
 
-    // Развевающееся зелёное знамя Имамата на северном гребне Байсунгура
-    const bannerX = -2.4;
-    const bannerZ = sampleRoadZ(bannerX) - 4.1;
-    const bannerY = sampleForestY(bannerX, bannerZ);
-    const poleMesh = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.035, 0.045, 2.2, 6)),
-      steelWoodMat
-    );
-    poleMesh.position.set(bannerX, bannerY + 1.1, bannerZ);
-    scene.add(poleMesh);
-
-    const flagGeo = trackGeo(new THREE.PlaneGeometry(1.15, 0.68, 12, 6));
-    const flagMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x059669,
-        emissive: 0x064e3b,
-        emissiveIntensity: 0.35,
-        side: THREE.DoubleSide,
-        roughness: 0.65
-      })
-    );
-    const flagMesh = new THREE.Mesh(flagGeo, flagMat);
-    flagMesh.position.set(bannerX + 0.58, bannerY + 1.82, bannerZ);
-    scene.add(flagMesh);
+    // Исторические шёлковые знамёна Имамата на гребнях засады Байсунгура и полковой штандарт конвоя РИ (GPU-ветер)
+    const forestBanners = [];
+    [
+      { x: -2.4, zOff: -4.1, faction: 'murid_commander', w: 1.18, h: 0.68, poleH: 2.28, flyDir: 1 },
+      { x: 6.4, zOff: -4.4, faction: 'imamat', w: 0.96, h: 0.56, poleH: 1.98, flyDir: 1 },
+      { x: -4.6, zOff: 1.45, faction: 'imperial', w: 0.88, h: 0.52, poleH: 1.85, flyDir: -1 }
+    ].forEach((cfg, idx) => {
+      const bz = sampleRoadZ(cfg.x) + cfg.zOff;
+      const by = sampleForestY(cfg.x, bz);
+      const bHandle = createOrnateBannerMesh({
+        faction: cfg.faction,
+        width: cfg.w,
+        height: cfg.h,
+        poleHeight: cfg.poleH,
+        phase: idx * 2.15,
+        flyDir: cfg.flyDir
+      });
+      bHandle.root.position.set(cfg.x, by - 0.04, bz);
+      bHandle.root.rotation.y = idx === 2 ? -0.22 : 0.16;
+      scene.add(bHandle.root);
+      forestBanners.push(bHandle);
+    });
 
     // Скульптурная вайнахская сторожевая башня Ичкерии на дальнем северном утёсе (Blender 4.2.9 LTS)
     const ridgeWatchtower = createPhotorealVainakhTowerInstance({
@@ -1270,6 +1331,11 @@ export default function ForestAmbush3DViewport({
       smokeTex: powderSmokeTex,
       maxParticles: 280
     });
+    const forestVolleySys = createVolleyBurstSystem({
+      parentGroup: smokeGroup,
+      maxFlashes: 28,
+      maxSparks: 130
+    });
     const tracerGeo = trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 1.0, 5));
     tracerGeo.rotateX(Math.PI / 2);
     const tracerGoldMat = trackMat(
@@ -1316,6 +1382,16 @@ export default function ForestAmbush3DViewport({
         tz: toZ,
         progress: 0,
         speed: 2.8 + Math.random() * 1.1
+      });
+      forestVolleySys.spawnVolleyBurst({
+        x: fromX,
+        y: fromY + 0.08,
+        z: fromZ,
+        dirX: toX - fromX,
+        dirY: toY - fromY + 0.06,
+        dirZ: toZ - fromZ,
+        scale: isMurid ? 0.64 : 0.56,
+        isCannon: false
       });
       spawnSmokePuff(fromX, fromY + 0.14, fromZ, 0.58, '#cbd5e1', true);
     };
@@ -1554,7 +1630,6 @@ export default function ForestAmbush3DViewport({
     let lastHandledShotSeq = latestPropsRef.current.stats3D?.lastShotEvent?.seq || 0;
     const projVec = new THREE.Vector3();
     const sunDirTmp = new THREE.Vector3();
-    const baseFlagPos = flagGeo.attributes.position.array.slice();
 
     const animate = (now) => {
       rafId = requestAnimationFrame(animate);
@@ -1715,23 +1790,21 @@ export default function ForestAmbush3DViewport({
           : Math.sin(elapsed * 1.6 + wIdx) * 0.06;
       });
 
-      // Анимация воды ручья, ветрового колыхания листвы/папоротников, знамени и тумана
+      // Анимация воды ручья, порогов с брызгами, листвы, шёлковых знамён и тумана
+      const forestWindBoost = fWeather !== 'clear' ? 1.6 : 0.92;
+      const forestLightScale = tod === 'night' ? 0.36 : tod === 'sunset' ? 0.82 : 1.0;
+      const forestFoamTint = tod === 'night' ? '#8eb2d2' : tod === 'sunset' ? '#fce0c0' : '#eef7fc';
       if (streamMat.uniforms?.uTime) {
         streamMat.uniforms.uTime.value = elapsed;
       }
+      forestRapids.update(elapsed, { lightScale: forestLightScale, foamTint: forestFoamTint });
       [beechCrownMat, pineCrownMat, bushMat].forEach((m) => {
         if (m.userData?.foliageUniforms?.uFoliageTime) {
           m.userData.foliageUniforms.uFoliageTime.value = elapsed;
         }
       });
-      updateGrassMeadow(forestMeadow, elapsed, latestPropsRef.current.forestWeather !== 'clear' ? 1.6 : 0.85);
-      const fAttr = flagGeo.attributes.position;
-      for (let i = 0; i < fAttr.count; i++) {
-        const bx = baseFlagPos[i * 3];
-        const pin = (bx + 0.575) / 1.15;
-        fAttr.setZ(i, Math.sin(elapsed * 5.2 - bx * 4.5) * 0.14 * pin);
-      }
-      fAttr.needsUpdate = true;
+      updateGrassMeadow(forestMeadow, elapsed, forestWindBoost);
+      updateOrnateBanners(forestBanners, elapsed, forestWindBoost);
 
       mistSprites.forEach((m) => {
         m.mesh.position.x = m.baseX + Math.sin(elapsed * 0.28 + m.phase) * 0.85;
@@ -1755,6 +1828,7 @@ export default function ForestAmbush3DViewport({
       }
 
       smokeSys.update(dt, camera, 0.26, 0.05);
+      forestVolleySys.update(dt);
 
       sunDirTmp.copy(sunLight.position).normalize();
       forestEaglesGroup.children.forEach((eg, idx) => {
@@ -1856,12 +1930,16 @@ export default function ForestAmbush3DViewport({
       renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       sceneApiRef.current = null;
       smokeSys.dispose();
+      forestVolleySys.dispose();
       precipSys.dispose();
       if (gtaoPass) gtaoPass.dispose();
       if (postFx) postFx.dispose();
       if (composer) composer.dispose();
       pbrPack.dispose();
       forestMeadow.dispose();
+      forestScree.dispose();
+      forestRapids.dispose();
+      forestBanners.forEach((b) => b.dispose());
       scene.traverse((sub) => {
         if (sub.isInstancedMesh) sub.dispose();
         disposePhotorealCavalryInstance(sub);

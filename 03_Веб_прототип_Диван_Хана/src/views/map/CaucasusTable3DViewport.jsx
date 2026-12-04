@@ -78,6 +78,11 @@ import {
 } from '../shared/caucasusPhotorealNature3D.js';
 import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 import {
+  createHearthSmokeSystem,
+  createRiverSpraySplashSystem,
+  scatterMossyScreeTalus
+} from '../shared/caucasusEnvironmentalLife3D.js';
+import {
   CAUCASUS_RIVER_DEFS,
   buildPhotorealRiverRibbonGeometry,
   createExtendedCaucasusSurroundMaterial,
@@ -1289,6 +1294,70 @@ export default function CaucasusTable3DViewport({
     tableMeadow.group.visible = initialPhase !== 'winter';
     scene.add(tableMeadow.group);
 
+    // 3.4b. Мшистые каменные осыпи у подножия крутых горных куэст Дагестана и Чечни
+    const tableScree = scatterMossyScreeTalus({
+      sampleHeightAt: (wx, wz) => mapToWorld(wx * 10 + 350, wz * 10 + 230).wy,
+      halfW: 32.0,
+      halfD: 20.0,
+      count: 340,
+      minY: 1.0,
+      maxY: 5.2,
+      minGradient: 0.3,
+      maxGradient: 0.82,
+      scaleMin: 0.34,
+      scaleMax: 0.72,
+      seed: 89,
+      pbrPack,
+      isMobile: devProfile.isMobileGPU,
+      exclude: (wx, wz) => {
+        if (wz < -11.2) return true;
+        const wProbe = mapToWorld(wx * 10 + 350, wz * 10 + 230);
+        if (wProbe.riverMask > 0.16) return true;
+        for (let i = 0; i < tableSettlementW.length; i++) {
+          const sw = tableSettlementW[i];
+          if (Math.hypot(wx - sw.wx, wz - sw.wz) < 2.4) return true;
+        }
+        return false;
+      }
+    });
+    scene.add(tableScree.mesh);
+
+    // 3.4c. Искрящиеся брызги и водяная пыль над бурными порогами Койсу, Аргуна, Сунжи и Терека (1 draw call)
+    const tableSprayEmitters = riverRapidPoints
+      .filter((rp, idx) => (rp.rapids ?? 0.5) > 0.32 && idx % 2 === 0)
+      .slice(0, 52)
+      .map((rp) => ({
+        x: rp.wx,
+        y: rp.wy + 0.04,
+        z: rp.wz,
+        vx: Math.sin(rp.flowYaw || 0) * (0.3 + (rp.rapids ?? 0.5) * 0.35),
+        vz: Math.cos(rp.flowYaw || 0) * (0.3 + (rp.rapids ?? 0.5) * 0.35),
+        intensity: (rp.rapids ?? 0.6) * Math.max(0.7, rp.scale || 1.0)
+      }));
+    const tableRiverSpray = createRiverSpraySplashSystem({
+      emitters: tableSprayEmitters,
+      dropletsPerEmitter: 8,
+      dropletSize: 0.125,
+      maxLift: 0.48,
+      spread: 0.24,
+      isMobile: devProfile.isMobileGPU
+    });
+    scene.add(tableRiverSpray.mesh);
+
+    // 3.4d. Лёгкий дымок из очагов мирных горных саклей Имамата (обновляется динамически в syncStaticStructures)
+    const tableHearthSmoke = createHearthSmokeSystem({
+      chimneys: [],
+      maxChimneys: 48,
+      puffsPerChimney: 8,
+      baseScale: 0.38,
+      riseHeight: 2.45,
+      windX: 0.72,
+      windZ: 0.28,
+      speed: 0.19,
+      opacity: 0.50
+    });
+    scene.add(tableHearthSmoke.mesh);
+
     // 3.5. Двухъярусная слоистая дымка в глубоких речных теснинах Койсу, Аргуна и Ичкерии (строго ниже порога Bloom)
     const mistTex = createLayeredValleyMistTexture();
     const valleyMistGroup = new THREE.Group();
@@ -1836,6 +1905,7 @@ export default function CaucasusTable3DViewport({
 
       // Собираем каскады террасных каменных саклей вокруг всех наибств за 1 общий InstancedMesh-проход
       const saklyaPlacements = [];
+      const hearthChimneys = [];
 
       // 1. Боевые вайнахские/аварские башни наибств + Столица Имамата Дарго-Ведено + кварталы саклей с айванами
       (p.naibates || []).forEach((n, nIdx) => {
@@ -1871,15 +1941,25 @@ export default function CaucasusTable3DViewport({
             const hz = wz + Math.sin(ang) * rad;
             const hw = mapToWorld(hx * 10 + 350, hz * 10 + 230);
             if (hw.riverMask < 0.4) {
+              const sY = 0.92 + ((h * 11) % 4) * 0.18;
               saklyaPlacements.push({
                 x: hx,
                 y: hw.wy,
                 z: hz,
                 rotY: -ang + Math.PI * 0.5 + (((h + nIdx) % 3) - 1) * 0.16,
                 scaleX: 0.92 + ((h * 7) % 5) * 0.11,
-                scaleY: 0.92 + ((h * 11) % 4) * 0.18,
+                scaleY: sY,
                 scaleZ: 0.92 + ((h * 5) % 5) * 0.1
               });
+              // Мирные сакли (не в огне осады) дымят лёгким жилым дымком из очагов
+              if (!n.underSiege && (h === 1 || h === 4 || (isCapital && (h === 8 || h === 12)))) {
+                hearthChimneys.push({
+                  x: hx,
+                  y: hw.wy + sY * 0.56 + 0.16,
+                  z: hz,
+                  scale: isCapital ? 1.08 : 0.92
+                });
+              }
             }
           }
         }
@@ -1959,6 +2039,7 @@ export default function CaucasusTable3DViewport({
         });
         staticLayer.add(saklyaBodies, saklyaRoofs, saklyaWins);
       }
+      tableHearthSmoke.setChimneys(hearthChimneys);
 
       // 2. Звёздчатые бастионные крепости Кавказской линии (Вобан + амбразурные орудия + штаб + блокгауз)
       (p.cordonFortresses || []).forEach((fort, fIdx) => {
@@ -2675,9 +2756,15 @@ export default function CaucasusTable3DViewport({
         undergrowthMat.userData.foliageUniforms.uFoliageTime.value = elapsed;
       }
       tableMeadow.group.visible = (p.seasonPhase || 'summer') !== 'winter';
+      const tableWindBoost = p.weatherMode3D === 'rain' || p.weatherMode3D === 'snow' ? 1.45 : 0.88;
       if (tableMeadow.group.visible) {
-        updateGrassMeadow(tableMeadow, elapsed, p.weatherMode3D === 'rain' || p.weatherMode3D === 'snow' ? 1.45 : 0.85);
+        updateGrassMeadow(tableMeadow, elapsed, tableWindBoost);
       }
+      tableHearthSmoke.update(elapsed, {
+        timeOfDay: p.dioramaTimeOfDay || 'day',
+        windBoost: tableWindBoost,
+        opacityScale: (p.seasonPhase || 'summer') === 'winter' ? 1.18 : 1.0
+      });
       valleyMistGroup.children.forEach((mp) => {
         const ud = mp.userData;
         mp.position.x = ud.baseX + Math.sin(elapsed * 0.24 + ud.phase) * 0.95;
@@ -3555,13 +3642,14 @@ export default function CaucasusTable3DViewport({
       terrainUniforms.uSunDir.value.copy(sunDirTmp);
       riverMat.uniforms.uSunDir.value.copy(sunDirTmp);
       riverFoamWakeMat.uniforms.uLightScale.value = riverMat.uniforms.uLightScale.value;
-      riverFoamWakeMat.uniforms.uFoamTint.value.set(
+      const tableFoamHex =
         p.dioramaTimeOfDay === 'sunset'
           ? '#fde2c4'
           : p.dioramaTimeOfDay === 'night'
           ? '#93c5fd'
-          : '#eef7fc'
-      );
+          : '#eef7fc';
+      riverFoamWakeMat.uniforms.uFoamTint.value.set(tableFoamHex);
+      tableRiverSpray.update(elapsed, riverMat.uniforms.uLightScale.value, tableFoamHex);
       skyUniforms.sunDir.value.copy(sunDirTmp);
 
       if (p.weatherOverlayEnabled && Math.sin(elapsed * 2.7) > 0.988) {
@@ -3993,6 +4081,9 @@ export default function CaucasusTable3DViewport({
       riverBoulderInstanced.dispose();
       riverFoamWakeInstanced.dispose();
       tableMeadow.dispose();
+      tableScree.dispose();
+      tableRiverSpray.dispose();
+      tableHearthSmoke.dispose();
       trunkGeo.dispose();
       pineTrunkGeo.dispose();
       barkMats.dispose();

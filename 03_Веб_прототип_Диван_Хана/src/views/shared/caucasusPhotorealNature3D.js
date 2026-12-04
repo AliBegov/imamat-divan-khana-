@@ -370,7 +370,8 @@ export function createRiverBoulderFoamWakeGeometry() {
   return geo;
 }
 
-export function createRiverBoulderFoamWakeMaterial() {
+export function createRiverBoulderFoamWakeMaterial({ clippingPlanes = null } = {}) {
+  const hasClip = Boolean(clippingPlanes && clippingPlanes.length > 0);
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -378,12 +379,16 @@ export function createRiverBoulderFoamWakeMaterial() {
     polygonOffset: true,
     polygonOffsetFactor: -5,
     polygonOffsetUnits: -5,
+    clipping: hasClip,
+    clippingPlanes: hasClip ? clippingPlanes : [],
     uniforms: {
       uTime: { value: 0.0 },
       uLightScale: { value: 1.0 },
       uFoamTint: { value: new THREE.Color('#eef7fc') }
     },
     vertexShader: `
+      #include <common>
+      #include <clipping_planes_pars_vertex>
       varying vec2 vUv;
       varying float vSeed;
       void main() {
@@ -395,10 +400,14 @@ export function createRiverBoulderFoamWakeMaterial() {
         #else
           vec4 wp = modelMatrix * vec4(position, 1.0);
         #endif
-        gl_Position = projectionMatrix * viewMatrix * wp;
+        vec4 mvPosition = viewMatrix * wp;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <clipping_planes_vertex>
       }
     `,
     fragmentShader: `
+      #include <common>
+      #include <clipping_planes_pars_fragment>
       uniform float uTime;
       uniform float uLightScale;
       uniform vec3 uFoamTint;
@@ -420,6 +429,7 @@ export function createRiverBoulderFoamWakeMaterial() {
       }
 
       void main() {
+        #include <clipping_planes_fragment>
         // vUv.y: 0 = вверх по течению перед камнем, 1 = хвост буруна вниз по течению
         float x = (vUv.x - 0.5) * 2.0;
         float y = vUv.y;
@@ -447,6 +457,8 @@ export function createRiverBoulderFoamWakeMaterial() {
 
         vec3 col = uFoamTint * (0.72 + 0.28 * froth) * (0.34 + 0.66 * uLightScale);
         gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });

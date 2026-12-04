@@ -1,13 +1,13 @@
 {
-  "sources_sha256": "28015d38f43e60dd706cb8663b13ea04706f83ca63f53d5b7b6832728feae13d",
+  "sources_sha256": "03de6febf9aed1b09b638588c3470ebfea656e01eed3cb7d49bcfc3de3af6fe9",
   "stages": {
     "lint": {
       "passed": true,
-      "files": 74,
+      "files": 75,
       "errors": 0,
       "warnings": 0,
       "error_list": [],
-      "finished_at": "2026-12-04T05:06:52.912Z"
+      "finished_at": "2026-12-04T09:46:06.758Z"
     },
     "static_routes": {
       "passed": true,
@@ -29,7 +29,7 @@
         }
       },
       "problems": [],
-      "finished_at": "2026-12-04T05:06:53.071Z"
+      "finished_at": "2026-12-04T09:46:06.922Z"
     },
     "runtime_smoke": {
       "passed": true,
@@ -59,7 +59,7 @@
         "OK  ЗАВЕРШИТЬ ХОД",
         "OK  ЗАВЕРШИТЬ ХОД",
         "OK  Точность клика 3D-карты ×1.0 (погрешность 0.23 ед., сводок: 1)",
-        "OK  Зум Ctrl+колесо + панорама + точность клика (погрешность 1.6 ед.)",
+        "OK  Зум Ctrl+колесо + панорама + точность клика (погрешность 1.59 ед.)",
         "OK  Время суток (3 нажатия)",
         "OK  Колесо → В поход сюда",
         "OK  Колесо → Залп батарей",
@@ -87,9 +87,9 @@
       "tabs_studio": 11,
       "problems": [],
       "screenshot": "QA_Web_Gate_Screenshot.png",
-      "finished_at": "2026-12-04T05:08:42.450Z"
+      "finished_at": "2026-12-04T09:47:52.156Z"
     }
   },
-  "source_files": 74,
+  "source_files": 75,
   "passed": true
 }
