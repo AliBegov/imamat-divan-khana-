@@ -788,12 +788,17 @@ export default function App() {
       setStats3D((prev) => ({
         ...prev,
         camoufletsDetonated: prev.camoufletsDetonated + 1,
-        lastShotEvent: {
-          seq: (prev.lastShotEvent?.seq || 0) + 1,
-          type: 'camouflet_3d',
-          angleDeg: 0,
-          ts: Date.now()
-        },
+        lastShotEvent:
+          prev.lastShotEvent?.type === 'camouflet_3d' && Date.now() - (prev.lastShotEvent?.ts || 0) < 250
+            ? prev.lastShotEvent
+            : {
+                seq: (prev.lastShotEvent?.seq || 0) + 1,
+                type: 'camouflet_3d',
+                angleDeg: 0,
+                minePushed: 5.5,
+                moraleDrop: 14,
+                ts: Date.now()
+              },
         lastShotReport:
           'ПОДЗЕМНЫЙ ВЗРЫВ КАМУФЛЕТА В 3D-РАЗРЕЗЕ! Встречный горн Хаджи-Юсуфа Сафарова обрушил свод русской сапёрной галереи.',
         lastShotReportEn:
@@ -819,6 +824,7 @@ export default function App() {
           type: shotType,
           angleDeg,
           blockedByDeadZone,
+          blindageLayers: siegeState.blindageLayers,
           ts: Date.now()
         },
         lastShotReport: blockedByDeadZone
@@ -9735,14 +9741,6 @@ export default function App() {
     }));
 
     playHistoricalSound(actionType === 'night_sortie' ? 'blade' : 'cannon', soundEnabled);
-    setStats3D((prev) => ({
-      ...prev,
-      lastShotEvent: {
-        seq: (prev.lastShotEvent?.seq || 0) + 1,
-        type: actionType === 'camouflet' ? 'camouflet_3d' : actionType,
-        ts: Date.now()
-      }
-    }));
 
     const isCounterStrike = Boolean(
       enemyAssaultVector && deployedSector === enemyAssaultVector.counterSectorId
@@ -9760,6 +9758,72 @@ export default function App() {
             battleDoctrine: curDoctrine
           })
         : null;
+
+    const calloutTelemetry = (() => {
+      if (actionType === 'sharpshooters') {
+        return {
+          pressureDrop: Math.round(8 * tacticalModifiers.fireEffectiveness) + counterDropBonus + trophyGunBonus,
+          moraleDrop: 11 + (isCounterStrike ? 6 : 0),
+          isCounterStrike
+        };
+      }
+      if (actionType === 'camouflet') {
+        const blindageStanceBonus = deploymentStance === 'blindage_bastion' ? 4 : 0;
+        return {
+          pressureDrop:
+            14 +
+            blindageStanceBonus +
+            counterDropBonus +
+            trophyGunBonus +
+            (tacticalBattleSession.freeMineAvailable ? 6 : 0),
+          moraleDrop: 14 + (isCounterStrike ? 6 : 0),
+          minePushed: 5.5,
+          isCounterStrike
+        };
+      }
+      if (actionType === 'repair_blindage') {
+        return {
+          blindageLayers: Math.min(4, (siegeState.blindageLayers || 3) + 1),
+          pressureDrop: 6 + counterDropBonus,
+          isCounterStrike
+        };
+      }
+      if (actionType === 'night_sortie') {
+        const hasBazalai = (engagedSq?.gear || []).includes('bazalai_daggers');
+        const spoilsMult = (curDoctrine === 'lava_charge' ? 1.3 : 1) * tacticalModifiers.spoilsMultiplier;
+        return {
+          powderCaptured: Math.round(14 * spoilsMult),
+          silverCaptured: Math.round(55 * spoilsMult),
+          pressureDrop:
+            Math.round(16 * tacticalModifiers.meleeShockEffectiveness) +
+            counterDropBonus +
+            (hasBazalai ? 4 : 0) +
+            (curDoctrine === 'lava_charge' ? 3 : 0),
+          moraleDrop: 16 + (isCounterStrike ? 6 : 0),
+          isCounterStrike
+        };
+      }
+      if (actionType === 'convoy_strike' && convoyOutcome) {
+        return {
+          powderCaptured: convoyOutcome.powderCaptured,
+          silverCaptured: convoyOutcome.silverCaptured,
+          pressureDrop: convoyOutcome.pressureDrop + counterDropBonus,
+          moraleDrop: convoyOutcome.enemyMoraleDrop + (isCounterStrike ? 6 : 0),
+          isCounterStrike
+        };
+      }
+      return { isCounterStrike };
+    })();
+
+    setStats3D((prev) => ({
+      ...prev,
+      lastShotEvent: {
+        seq: (prev.lastShotEvent?.seq || 0) + 1,
+        type: actionType === 'camouflet' ? 'camouflet_3d' : actionType,
+        ...calloutTelemetry,
+        ts: Date.now()
+      }
+    }));
 
     setForestStealthPct((prev) =>
       computeNextStealthAfterAction(prev, actionType, deploymentStance)
@@ -9973,15 +10037,6 @@ export default function App() {
       actionType === 'dagger_charge' || actionType === 'convoy_strike' ? 'blade' : 'cannon',
       soundEnabled
     );
-    setStats3D((prev) => ({
-      ...prev,
-      lastShotEvent: {
-        seq: (prev.lastShotEvent?.seq || 0) + 1,
-        type: actionType,
-        sectorIdx: selectedSplineIdx,
-        ts: Date.now()
-      }
-    }));
     const seg = splineSegments[selectedSplineIdx];
     const echAtSeg = splineEchelons.find((e) => e.segmentIdx === selectedSplineIdx) || null;
     const nextStep = ambushStep + 1;
@@ -9992,6 +10047,63 @@ export default function App() {
     const ambushTag = tacticalModifiers.isAmbushHidden
       ? t('🌿 [ВНЕЗАПНО ИЗ ЧАЩИ ×1.45] ', '🌿 [FOREST AMBUSH ×1.45] ')
       : '';
+
+    const forestCalloutTelemetry = (() => {
+      if (actionType === 'fell_beeches') {
+        return {
+          barricadeAdded: 1,
+          cohesionDrop: 14,
+          pressureDrop: 7 + (tacticalBattleSession.freeMineAvailable ? 5 : 0),
+          isAmbushHidden: Boolean(tacticalModifiers.isAmbushHidden)
+        };
+      }
+      if (actionType === 'crossfire') {
+        return {
+          enemyCasualties: Math.round(135 * tacticalModifiers.fireEffectiveness),
+          cohesionDrop: Math.round(18 * tacticalModifiers.ambushShockMult),
+          pressureDrop: Math.round(9 * tacticalModifiers.fireEffectiveness) + (ambDoc === 'ridge_snipers' ? 3 : 0),
+          isAmbushHidden: Boolean(tacticalModifiers.isAmbushHidden)
+        };
+      }
+      if (actionType === 'dagger_charge') {
+        return {
+          enemyCasualties: Math.round(220 * tacticalModifiers.meleeShockEffectiveness),
+          cohesionDrop: Math.round(25 * tacticalModifiers.ambushShockMult),
+          powderCaptured: Math.round(18 * ambSpoilsMult),
+          silverCaptured: Math.round(65 * ambSpoilsMult),
+          pressureDrop: Math.round(15 * tacticalModifiers.meleeShockEffectiveness) + (ambDoc === 'lava_charge' ? 4 : 0),
+          isAmbushHidden: Boolean(tacticalModifiers.isAmbushHidden)
+        };
+      }
+      if (actionType === 'convoy_strike') {
+        const preview = resolveConvoyStrikeOutcome({
+          echelon: echAtSeg,
+          barricades: seg?.barricades || 0,
+          modifiers: tacticalModifiers,
+          battleDoctrine: ambDoc
+        });
+        return {
+          enemyCasualties: preview.enemyStrengthLoss,
+          cohesionDrop: preview.cohesionDrop,
+          powderCaptured: preview.powderCaptured,
+          silverCaptured: preview.silverCaptured,
+          pressureDrop: preview.pressureDrop,
+          isAmbushHidden: Boolean(tacticalModifiers.isAmbushHidden)
+        };
+      }
+      return { isAmbushHidden: Boolean(tacticalModifiers.isAmbushHidden) };
+    })();
+
+    setStats3D((prev) => ({
+      ...prev,
+      lastShotEvent: {
+        seq: (prev.lastShotEvent?.seq || 0) + 1,
+        type: actionType,
+        sectorIdx: selectedSplineIdx,
+        ...forestCalloutTelemetry,
+        ts: Date.now()
+      }
+    }));
 
     setForestStealthPct((prev) =>
       computeNextStealthAfterAction(prev, actionType, deploymentStance)

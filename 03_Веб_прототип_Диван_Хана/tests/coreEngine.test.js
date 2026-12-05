@@ -47,10 +47,14 @@ import {
   buildTerrainRibbonGeometryData,
   computeParabolicArcPoint,
   computeSpatialWeatherAudioProfile,
+  resolveBattleCalloutSpec,
+  resolveDioramaHudBadges,
   resolveHudWeatherPillMeta,
   resolveSeasonalAtmosphereConfig,
   sampleTerrainRoutePoints,
   selectPrimary3DHotspot,
+  stepDioramaCameraGlide,
+  stepFloatingCallouts,
   stepOrbitCameraGlide
 } from '../src/game/vfxMath3D.js';
 import {
@@ -2612,4 +2616,89 @@ test('120. selectPrimary3DHotspot picks highest-pressure besieged naibate first,
   assert.equal(hCol.kind, 'column');
   assert.equal(hCol.id, 'col_1');
   assert.equal(detectCyrillicLeaksInEnglishText(hCol.labelEn).leakCount, 0);
+});
+
+test('121. stepDioramaCameraGlide smoothly interpolates diorama yaw (mod 2pi), pitch, zoom, pan, and cutawayRatio to clean arrival', () => {
+  const start = { yaw: 3.05, pitch: 0.44, zoom: 1.18, panX: -0.4, panZ: 0.0, cutawayRatio: 0.98 };
+  const goal = { yaw: -3.05, pitch: 0.18, zoom: 1.24, panX: -0.8, panZ: 0.8, cutawayRatio: 0.56 };
+
+  const step1 = stepDioramaCameraGlide(start, goal, 0.05, 5.4);
+  assert.equal(step1.arrived, false);
+  // Shortest yaw path crosses +PI rather than reversing through 0
+  assert.ok(step1.next.yaw > 3.05);
+  assert.ok(step1.next.cutawayRatio < 0.98 && step1.next.cutawayRatio > 0.56);
+  assert.ok(step1.next.panZ > 0 && step1.next.panZ < 0.8);
+
+  let cur = start;
+  let settled = false;
+  for (let i = 0; i < 70; i += 1) {
+    const r = stepDioramaCameraGlide(cur, goal, 0.05, 5.4);
+    cur = r.next;
+    if (r.arrived) {
+      settled = true;
+      break;
+    }
+  }
+  assert.equal(settled, true);
+  assert.equal(cur.yaw, goal.yaw);
+  assert.equal(cur.cutawayRatio, goal.cutawayRatio);
+  assert.equal(cur.panX, goal.panX);
+});
+
+test('122. resolveBattleCalloutSpec generates accurate 100% bilingual RU/EN callouts across Gorge and Forest combat events', () => {
+  const events = [
+    { type: 'camouflet_3d', minePushed: 5.5, moraleDrop: 20, isCounterStrike: true },
+    { type: 'mortar_3d', angleDeg: 58, blindageLayers: 3 },
+    { type: 'unicorn_3d', angleDeg: 15, blockedByDeadZone: true, blindageLayers: 3 },
+    { type: 'sharpshooters', pressureDrop: 12, moraleDrop: 11 },
+    { type: 'repair_blindage', blindageLayers: 4 },
+    { type: 'night_sortie', pressureDrop: 19, powderCaptured: 18, silverCaptured: 72 },
+    { type: 'fell_beeches', cohesionDrop: 14, isAmbushHidden: true },
+    { type: 'crossfire', enemyCasualties: 162, cohesionDrop: 22, isAmbushHidden: true },
+    { type: 'dagger_charge', enemyCasualties: 264, powderCaptured: 23, silverCaptured: 85 },
+    { type: 'convoy_strike', powderCaptured: 26, silverCaptured: 95, pressureDrop: 15 }
+  ];
+  events.forEach((ev) => {
+    const spec = resolveBattleCalloutSpec(ev);
+    assert.ok(spec.icon && spec.titleRu && spec.titleEn && spec.detailRu && spec.detailEn);
+    assert.equal(detectCyrillicLeaksInEnglishText(spec.titleEn).leakCount, 0, `Leak in ${ev.type} titleEn: ${spec.titleEn}`);
+    assert.equal(detectCyrillicLeaksInEnglishText(spec.detailEn).leakCount, 0, `Leak in ${ev.type} detailEn: ${spec.detailEn}`);
+  });
+  assert.equal(resolveBattleCalloutSpec({ type: 'unicorn_3d', angleDeg: 15, blockedByDeadZone: true }).tone, 'sky');
+  assert.ok(resolveBattleCalloutSpec({ type: 'crossfire', enemyCasualties: 162, cohesionDrop: 22 }).detailEn.includes('-162'));
+});
+
+test('123. stepFloatingCallouts advances upward drift, handles fade-in/fade-out, drops expired entries, and enforces maxCount', () => {
+  const initial = Array.from({ length: 6 }, (_, i) => ({
+    id: i + 1,
+    age: i === 0 ? 3.35 : 0,
+    duration: 3.4,
+    riseY: 0.25,
+    opacity: 0
+  }));
+  const stepped = stepFloatingCallouts(initial, 0.1, 4);
+  // First item expired (3.35 + 0.1 >= 3.4), remaining 5 capped to 4
+  assert.equal(stepped.length, 4);
+  assert.equal(stepped[0].id, 3);
+  assert.ok(stepped[0].opacity > 0 && stepped[0].opacity <= 1);
+  assert.ok(stepped[0].riseY > 0.25);
+
+  const nearEnd = stepFloatingCallouts([{ id: 9, age: 3.1, duration: 3.4 }], 0.1, 4);
+  assert.equal(nearEnd.length, 1);
+  assert.ok(nearEnd[0].opacity < 0.7);
+});
+
+test('124. resolveDioramaHudBadges cycles Day->Sunset->Night and Clear->Rain->Snow with 0 Cyrillic leaks in EN', () => {
+  const combos = [
+    ['day', 'clear', 'sunset', 'rain'],
+    ['sunset', 'rain', 'night', 'snow'],
+    ['night', 'snow', 'day', 'clear']
+  ];
+  combos.forEach(([tod, w, expTod, expW]) => {
+    const hud = resolveDioramaHudBadges({ timeOfDay: tod, weatherMode: w });
+    assert.equal(hud.nextTimeOfDay, expTod);
+    assert.equal(hud.nextWeatherMode, expW);
+    assert.equal(detectCyrillicLeaksInEnglishText(hud.tod.en).leakCount, 0);
+    assert.equal(detectCyrillicLeaksInEnglishText(hud.weather.en).leakCount, 0);
+  });
 });

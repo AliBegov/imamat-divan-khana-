@@ -8,11 +8,18 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { attachCleanGtaoPass, loadCaucasusPbrPack } from '../../data/caucasusPbrTextures.js';
 import {
+  playHistoricalSound,
   playSpatialBattleSound,
   suspendSpatialBattleAudio,
   unlockSpatialBattleAudio,
   updateSpatialBattleScape
 } from '../../game/audio.js';
+import {
+  resolveBattleCalloutSpec,
+  resolveDioramaHudBadges,
+  stepDioramaCameraGlide,
+  stepFloatingCallouts
+} from '../../game/vfxMath3D.js';
 import {
   attachCinematicPostFX,
   createBillowingSmokeTexture,
@@ -124,8 +131,20 @@ export default function GorgeCutaway3DViewport({
   const [activePreset, setActivePreset] = useState('panorama');
   const [tallCinema, setTallCinema] = useState(false);
   const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
+  const [projectedCallouts, setProjectedCallouts] = useState([]);
   const cameraMenuRef = useRef(null);
   const panOffsetRef = useRef({ x: -0.4, z: 0.0 });
+  const camGlideGoalRef = useRef(null);
+  const liveCamRef = useRef({
+    yaw: cam3D?.yaw ?? -0.54,
+    pitch: cam3D?.pitch ?? 0.44,
+    zoom: cam3D?.zoom ?? 1.18,
+    panX: -0.4,
+    panZ: 0.0,
+    cutawayRatio: cam3D?.cutawayRatio ?? 0.98
+  });
+  const calloutsRef = useRef([]);
+  const calloutSeqRef = useRef(0);
 
   useEffect(() => {
     if (!cameraMenuOpen) return undefined;
@@ -188,32 +207,45 @@ export default function GorgeCutaway3DViewport({
     activePreset
   ]);
 
+  const GORGE_PRESET_TARGETS = {
+    panorama: { yaw: -0.54, pitch: 0.44, zoom: 1.18, panX: -0.4, panZ: 0.0, cutawayRatio: 0.98 },
+    aul: { yaw: -0.35, pitch: 0.36, zoom: 1.55, panX: -5.2, panZ: -0.4, cutawayRatio: 0.98 },
+    redoubt: { yaw: 0.58, pitch: 0.48, zoom: 1.95, panX: 8.2, panZ: 0.2, cutawayRatio: 0.98 },
+    bridge: { yaw: 0.06, pitch: 0.44, zoom: 2.85, panX: 0.95, panZ: 2.3, cutawayRatio: 0.98 },
+    eagle: { yaw: 0.62, pitch: 0.24, zoom: 1.42, panX: -2.0, panZ: -0.6, cutawayRatio: 0.98 },
+    cutaway: { yaw: 0.0, pitch: 0.18, zoom: 1.24, panX: -0.8, panZ: 0.8, cutawayRatio: 0.56 }
+  };
+  const GORGE_PRESET_LIST = [
+    ['panorama', t('⚔️ Панорама боя', '⚔️ Battle Panorama'), t('⚔️ Панорама', '⚔️ Panorama')],
+    ['aul', t('🏰 Аул и сакли', '🏰 Terraced Aul'), t('🏰 Аул', '🏰 Aul')],
+    ['redoubt', t('💣 Редуты РИ', '💣 Siege Redoubts'), t('💣 Редуты', '💣 Redoubts')],
+    ['bridge', t('🌉 Мост и река', '🌉 Bridge & Gorge'), t('🌉 Мост', '🌉 Bridge')],
+    ['eagle', t('🦅 Беркуты', '🦅 Eagles'), t('🦅 Беркуты', '🦅 Eagles')],
+    ['cutaway', t('⛏️ Срез сапы', '⛏️ Sap Cutaway'), t('⛏️ Срез сапы', '⛏️ Cutaway')]
+  ];
+
   const applyTacticalPreset = (presetId) => {
+    const goal = GORGE_PRESET_TARGETS[presetId];
+    if (!goal) return;
     setActivePreset(presetId);
-    if (!setCam3D) return;
-    if (presetId === 'panorama') {
-      panOffsetRef.current = { x: -0.4, z: 0.0 };
-      setCam3D((prev) => ({ ...prev, yaw: -0.54, pitch: 0.44, zoom: 1.18, cutawayRatio: 0.98, autoRotate: false }));
-    } else if (presetId === 'aul') {
-      panOffsetRef.current = { x: -5.2, z: -0.4 };
-      setCam3D((prev) => ({ ...prev, yaw: -0.35, pitch: 0.36, zoom: 1.55, cutawayRatio: 0.98, autoRotate: false }));
-    } else if (presetId === 'redoubt') {
-      panOffsetRef.current = { x: 8.2, z: 0.2 };
-      setCam3D((prev) => ({ ...prev, yaw: 0.58, pitch: 0.48, zoom: 1.95, cutawayRatio: 0.98, autoRotate: false }));
-    } else if (presetId === 'cutaway') {
-      panOffsetRef.current = { x: -0.8, z: 0.8 };
-      setCam3D((prev) => ({ ...prev, yaw: 0.0, pitch: 0.18, zoom: 1.24, cutawayRatio: 0.56, autoRotate: false }));
-    } else if (presetId === 'bridge') {
-      panOffsetRef.current = { x: 0.95, z: 2.3 };
-      setCam3D((prev) => ({ ...prev, yaw: 0.06, pitch: 0.44, zoom: 2.85, cutawayRatio: 0.98, autoRotate: false }));
-    } else if (presetId === 'eagle') {
-      panOffsetRef.current = { x: -2.0, z: -0.6 };
-      setCam3D((prev) => ({ ...prev, yaw: 0.62, pitch: 0.24, zoom: 1.42, cutawayRatio: 0.98, autoRotate: false }));
+    unlockSpatialBattleAudio(Boolean(latestRef.current.soundEnabled && latestRef.current.spatialAudioOn));
+    playHistoricalSound('paper', Boolean(latestRef.current.soundEnabled));
+    camGlideGoalRef.current = { ...goal };
+    if (setCam3D) {
+      setCam3D((prev) => ({ ...prev, autoRotate: false }));
+    }
+    if (presetId === 'eagle') {
       playSpatialBattleSound('eagle_cry_3d', { x: -2.0, y: 9.2, z: -0.6 }, {
         enabled: Boolean(latestRef.current.soundEnabled && latestRef.current.spatialAudioOn),
         environment: 'gorge'
       });
     }
+  };
+
+  const cycleNextTacticalPreset = () => {
+    const idx = GORGE_PRESET_LIST.findIndex(([id]) => id === activePreset);
+    const nextId = GORGE_PRESET_LIST[(idx + 1) % GORGE_PRESET_LIST.length][0];
+    applyTacticalPreset(nextId);
   };
 
   useEffect(() => {
@@ -1912,9 +1944,32 @@ export default function GorgeCutaway3DViewport({
       return pts;
     };
 
-    const trigger3DShot = (shotType, customAngle, blockedByDeadZone) => {
+    const spawnBattleCallout = (wx, wy, wz, eventMeta = {}) => {
+      const spec = resolveBattleCalloutSpec(eventMeta);
+      const next = [
+        ...calloutsRef.current,
+        {
+          id: ++calloutSeqRef.current,
+          worldX: wx,
+          worldY: wy,
+          worldZ: wz,
+          age: 0,
+          opacity: 0.01,
+          riseY: 0.25,
+          ...spec
+        }
+      ];
+      calloutsRef.current = next.length > 4 ? next.slice(next.length - 4) : next;
+    };
+
+    const trigger3DShot = (shotType, customAngle, blockedByDeadZone, eventMeta = null) => {
       const st = latestRef.current;
       const audioOn = Boolean(st.soundEnabled && st.spatialAudioOn);
+      const baseMeta = {
+        ...(eventMeta || {}),
+        type: shotType,
+        blindageLayers: eventMeta?.blindageLayers ?? st.siegeState?.blindageLayers ?? 3
+      };
       if (shotType === 'camouflet_3d' || shotType === 'camouflet') {
         const headWorld = new THREE.Vector3();
         mineHeadGlow.getWorldPosition(headWorld);
@@ -1925,6 +1980,8 @@ export default function GorgeCutaway3DViewport({
         animState.cameraShake = 0.42;
         animState.blindageShudder = 0.65;
         spawnImpactExplosionFX(headWorld.x, headWorld.y + 0.35, headWorld.z + 0.25, 'camouflet');
+        const surfY = sampleHeightAt(headWorld.x, headWorld.z);
+        spawnBattleCallout(headWorld.x, Math.max(headWorld.y + 1.0, surfY + 0.95), headWorld.z, baseMeta);
         return;
       }
 
@@ -1951,6 +2008,7 @@ export default function GorgeCutaway3DViewport({
         );
         spawnImpactExplosionFX(7.25, batteryY + 0.4, -1.1, 'cliff_blocked');
         spawnImpactExplosionFX(7.35, batteryY + 0.4, 1.3, 'cliff_blocked');
+        spawnBattleCallout(7.3, batteryY + 1.45, 0.1, baseMeta);
         animState.cameraShake = 0.18;
         return;
       }
@@ -1965,8 +2023,10 @@ export default function GorgeCutaway3DViewport({
           { enabled: audioOn, environment: 'gorge' }
         );
         if (shotType === 'convoy_strike') {
-          spawnImpactExplosionFX(11.6, sampleHeightAt(11.6, -1.6) + 0.55, -1.6, 'camouflet');
+          const cy = sampleHeightAt(11.6, -1.6);
+          spawnImpactExplosionFX(11.6, cy + 0.55, -1.6, 'camouflet');
           spawnImpactExplosionFX(11.9, sampleHeightAt(11.9, 1.8) + 0.55, 1.8, 'camouflet');
+          spawnBattleCallout(11.6, cy + 1.65, -0.4, baseMeta);
           animState.cameraShake = 0.36;
           return;
         }
@@ -1977,6 +2037,7 @@ export default function GorgeCutaway3DViewport({
           }
         });
         spawnImpactExplosionFX(7.4, batteryY + 0.5, -1.2, 'camouflet');
+        spawnBattleCallout(4.4, sampleHeightAt(4.4, -0.3) + 1.6, -0.3, baseMeta);
         animState.cameraShake = 0.32;
         return;
       }
@@ -2036,6 +2097,11 @@ export default function GorgeCutaway3DViewport({
         maxProgress: isBlocked ? 0.74 : 1.0,
         speed: shellSpeed,
         impactKind: isBlocked ? 'cliff_blocked' : 'blindage_hit',
+        calloutMeta: {
+          ...baseMeta,
+          angleDeg: angle,
+          blockedByDeadZone: isBlocked
+        },
         trailTimer: 0
       });
     };
@@ -2047,7 +2113,25 @@ export default function GorgeCutaway3DViewport({
     let prevY = 0;
     const dom = renderer.domElement;
 
+    const cancelCameraGlide = () => {
+      if (!camGlideGoalRef.current) return;
+      const cur = liveCamRef.current;
+      panOffsetRef.current.x = cur.panX;
+      panOffsetRef.current.z = cur.panZ;
+      if (setCam3D) {
+        setCam3D((prev) => ({
+          ...prev,
+          yaw: cur.yaw,
+          pitch: cur.pitch,
+          zoom: cur.zoom,
+          cutawayRatio: cur.cutawayRatio
+        }));
+      }
+      camGlideGoalRef.current = null;
+    };
+
     const onDown = (e) => {
+      cancelCameraGlide();
       unlockSpatialBattleAudio(Boolean(latestRef.current.soundEnabled && latestRef.current.spatialAudioOn));
       dragging = true;
       dragMode = e.button === 2 || e.shiftKey ? 'pan' : 'orbit';
@@ -2087,6 +2171,7 @@ export default function GorgeCutaway3DViewport({
     const onContext = (e) => e.preventDefault();
     const onWheel = (e) => {
       e.preventDefault();
+      cancelCameraGlide();
       if (!setCam3D) return;
       setCam3D((prev) => ({
         ...prev,
@@ -2101,8 +2186,10 @@ export default function GorgeCutaway3DViewport({
     dom.addEventListener('wheel', onWheel, { passive: false });
 
     const touchControls = attachUnified3DTouchControls(dom, {
-      onInteractionStart: () =>
-        unlockSpatialBattleAudio(Boolean(latestRef.current.soundEnabled && latestRef.current.spatialAudioOn)),
+      onInteractionStart: () => {
+        cancelCameraGlide();
+        unlockSpatialBattleAudio(Boolean(latestRef.current.soundEnabled && latestRef.current.spatialAudioOn));
+      },
       onOrbit: (dx, dy) => {
         if (!setCam3D) return;
         setCam3D((prev) => ({
@@ -2161,6 +2248,9 @@ export default function GorgeCutaway3DViewport({
     let lastUnicornAngleBuilt = NaN;
     let cachedMortarPts = [];
     let simTime = 0;
+    let calloutSyncTimer = 0;
+    let hadVisibleCallouts = false;
+    const calloutProjVec = new THREE.Vector3();
     const clock = new THREE.Clock();
 
     const applyLightingMood = (tod) => {
@@ -2277,7 +2367,7 @@ export default function GorgeCutaway3DViewport({
       if (incomingEvt && incomingEvt.seq !== animState.lastProcessedSeq) {
         animState.lastProcessedSeq = incomingEvt.seq;
         animState.nextAmbientShotAt = tSec + 6.5;
-        trigger3DShot(incomingEvt.type, incomingEvt.angleDeg, incomingEvt.blockedByDeadZone);
+        trigger3DShot(incomingEvt.type, incomingEvt.angleDeg, incomingEvt.blockedByDeadZone, incomingEvt);
       } else if (!isPaused && tSec >= animState.nextAmbientShotAt) {
         animState.nextAmbientShotAt = tSec + 5.6;
         const cyc = Math.floor(tSec) % 3;
@@ -2317,8 +2407,41 @@ export default function GorgeCutaway3DViewport({
         });
       }
 
-      // 2. Камера + панорамирование + сейсмическая микро-дрожь (или живое сопровождение беркута в ракурсе 'eagle')
-      const c = st.cam3D || { yaw: -0.54, pitch: 0.44, zoom: 1.16, cutawayRatio: 0.78, autoRotate: false };
+      // 2. Камера + плавный экспоненциальный перелёт ракурсов + сейсмическая микро-дрожь (или сопровождение беркута)
+      const cProp = st.cam3D || { yaw: -0.54, pitch: 0.44, zoom: 1.16, cutawayRatio: 0.98, autoRotate: false };
+      if (camGlideGoalRef.current) {
+        const res = stepDioramaCameraGlide(liveCamRef.current, camGlideGoalRef.current, rawDt, 5.4);
+        liveCamRef.current = res.next;
+        panOffsetRef.current.x = res.next.panX;
+        panOffsetRef.current.z = res.next.panZ;
+        if (res.arrived) {
+          camGlideGoalRef.current = null;
+          if (setCam3D) {
+            setCam3D((prev) => ({
+              ...prev,
+              yaw: res.next.yaw,
+              pitch: res.next.pitch,
+              zoom: res.next.zoom,
+              cutawayRatio: res.next.cutawayRatio,
+              autoRotate: false
+            }));
+          }
+        }
+      } else {
+        liveCamRef.current.yaw = cProp.yaw;
+        liveCamRef.current.pitch = cProp.pitch;
+        liveCamRef.current.zoom = cProp.zoom;
+        liveCamRef.current.panX = panOffsetRef.current.x;
+        liveCamRef.current.panZ = panOffsetRef.current.z;
+        liveCamRef.current.cutawayRatio = cProp.cutawayRatio ?? 0.98;
+      }
+      const c = {
+        ...cProp,
+        yaw: liveCamRef.current.yaw,
+        pitch: liveCamRef.current.pitch,
+        zoom: liveCamRef.current.zoom,
+        cutawayRatio: liveCamRef.current.cutawayRatio
+      };
       const liveYaw = c.autoRotate ? c.yaw + tSec * 0.22 : c.yaw;
       const dist = 28.5 / Math.max(0.65, c.zoom || 1.0);
       const horiz = Math.cos(c.pitch) * dist;
@@ -2656,6 +2779,9 @@ export default function GorgeCutaway3DViewport({
         if (sh.progress >= sh.maxProgress) {
           const hitPos = sh.mesh.position.clone();
           spawnImpactExplosionFX(hitPos.x, hitPos.y, hitPos.z, sh.impactKind);
+          if (sh.calloutMeta) {
+            spawnBattleCallout(hitPos.x, hitPos.y + 1.05, hitPos.z, sh.calloutMeta);
+          }
           if (sh.impactKind === 'blindage_hit') {
             animState.blindageShudder = 1.0;
             animState.cameraShake = Math.max(animState.cameraShake, 0.24);
@@ -2720,9 +2846,42 @@ export default function GorgeCutaway3DViewport({
         });
       }
 
+      if (calloutsRef.current.length > 0) {
+        calloutsRef.current = stepFloatingCallouts(calloutsRef.current, dt, 4);
+      }
+      calloutSyncTimer += rawDt;
+      if (calloutSyncTimer >= 0.055 && (calloutsRef.current.length > 0 || hadVisibleCallouts)) {
+        calloutSyncTimer = 0;
+        const cw = dom.clientWidth || width;
+        const ch = dom.clientHeight || height;
+        const nextProjected = [];
+        for (let ci = 0; ci < calloutsRef.current.length; ci++) {
+          const co = calloutsRef.current[ci];
+          calloutProjVec.set(co.worldX, co.worldY + (co.riseY || 0), co.worldZ).project(camera);
+          if (calloutProjVec.z < 1.0 && Math.abs(calloutProjVec.x) < 0.98 && Math.abs(calloutProjVec.y) < 0.94) {
+            nextProjected.push({
+              id: co.id,
+              icon: co.icon,
+              titleRu: co.titleRu,
+              titleEn: co.titleEn,
+              detailRu: co.detailRu,
+              detailEn: co.detailEn,
+              tone: co.tone,
+              opacity: co.opacity,
+              x: Math.max(96, Math.min(cw - 96, (calloutProjVec.x * 0.5 + 0.5) * cw)),
+              y: Math.max(88, Math.min(ch - 56, (-calloutProjVec.y * 0.5 + 0.5) * ch))
+            });
+          }
+        }
+        hadVisibleCallouts = nextProjected.length > 0;
+        setProjectedCallouts(nextProjected);
+      }
+
       fpsGov.tick(rawDt);
       dom.dataset.camZoom = String((c.zoom || 1.16).toFixed(3));
       dom.dataset.camYaw = String(liveYaw.toFixed(3));
+      dom.dataset.camPanX = String((panOffsetRef.current.x || 0).toFixed(2));
+      dom.dataset.camCutaway = String(cutRatio.toFixed(2));
 
       if (composer) {
         try {
@@ -2842,43 +3001,129 @@ export default function GorgeCutaway3DViewport({
     );
   }
 
+  const dioramaHud = resolveDioramaHudBadges({
+    timeOfDay: battleTimeOfDay,
+    weatherMode: battleWeather
+  });
+  const activePresetMeta =
+    GORGE_PRESET_LIST.find(([id]) => id === activePreset) || GORGE_PRESET_LIST[0];
+
   return (
     <div
-      className={`relative w-full ${
+      className={`relative w-full overflow-hidden ${
         tallCinema ? 'h-[480px] sm:h-[640px]' : 'h-[360px] sm:h-[510px]'
       } max-h-[74dvh] lg:max-h-none transition-all duration-300 select-none`}
     >
       <div ref={mountRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
 
+      {/* Всплывающие боевые 3D-сводки прямо над точкой разрыва снаряда, камуфлета или вылазки */}
+      <div className="absolute inset-0 z-10 pointer-events-none overflow-hidden">
+        {projectedCallouts.map((co) => (
+          <div
+            key={co.id}
+            style={{
+              left: `${co.x}px`,
+              top: `${co.y}px`,
+              opacity: co.opacity,
+              transform: 'translate(-50%, -100%)'
+            }}
+            className={`absolute px-2.5 py-1 rounded-lg border backdrop-blur-md shadow-xl text-center whitespace-nowrap ${
+              co.tone === 'gold'
+                ? 'bg-amber-950/92 border-amber-400 text-amber-100 ring-1 ring-amber-400/50'
+                : co.tone === 'emerald'
+                ? 'bg-emerald-950/92 border-emerald-400 text-emerald-100'
+                : co.tone === 'sky'
+                ? 'bg-sky-950/92 border-sky-400 text-sky-100'
+                : co.tone === 'crimson'
+                ? 'bg-rose-950/92 border-rose-400 text-rose-100'
+                : 'bg-[#1a130b]/92 border-amber-500/75 text-amber-100'
+            }`}
+          >
+            <div className="text-[10.5px] font-serif font-extrabold leading-tight">
+              {co.icon} {t(co.titleRu, co.titleEn)}
+            </div>
+            <div className="text-[9.5px] hud-num font-bold opacity-90 leading-tight">
+              {t(co.detailRu, co.detailEn)}
+            </div>
+          </div>
+        ))}
+      </div>
+
       {/* Индикатор Тактической Паузы (Space) поверх 3D-ущелья */}
       {tacticalPaused && (
-        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-lg bg-amber-500/95 border border-amber-200 text-stone-950 font-serif font-extrabold text-[11px] uppercase tracking-wider shadow-xl pointer-events-none animate-pulse">
+        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-lg bg-amber-500/95 border border-amber-200 text-stone-950 font-serif font-extrabold text-[11px] uppercase tracking-wider shadow-xl pointer-events-none animate-pulse whitespace-nowrap">
           ⏸ {t('ТАКТИЧЕСКАЯ ПАУЗА — ОСМОТР И ПРИКАЗЫ (SPACE)', 'TACTICAL PAUSE — INSPECT & ORDER (SPACE)')}
         </div>
       )}
 
-      {/* Минималистичная нижняя панель: единая всплывающая кнопка «Камера и сцена» + Пауза */}
+      {/* Компактная нижняя панель HUD 3D-ущелья: ракурсы, время суток, погода в 1 клик + Пауза */}
       <div className="absolute bottom-2 left-2 right-2 z-20 flex items-end justify-between gap-2 pointer-events-none">
-        <div ref={cameraMenuRef} className="pointer-events-auto relative flex items-center gap-1.5">
+        <div ref={cameraMenuRef} className="pointer-events-auto relative flex flex-wrap items-center gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setCameraMenuOpen((v) => !v)}
-            className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1.5 ${
+            className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1.5 ${
               cameraMenuOpen
                 ? 'bg-amber-400 text-stone-950 border-amber-200'
                 : 'bg-[#120e0a]/90 hover:bg-[#1d1711]/95 text-amber-200 border-amber-500/45'
             }`}
             title={t('Ракурсы камеры ущелья, освещение, погода и 3D-звук', 'Gorge camera presets, lighting, weather & 3D audio')}
           >
-            <span>📷 {t('Камера и сцена', 'Camera & Scene')}</span>
+            <span>📷 {activePresetMeta[2]}</span>
             <span className="text-[9.5px] opacity-80">{cameraMenuOpen ? '▾' : '▴'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={cycleNextTacticalPreset}
+            className="px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg bg-[#120e0a]/88 hover:bg-[#1d1711]/95 text-amber-100 border-amber-500/40"
+            title={t('Плавно перелететь к следующему кинематографическому ракурсу ущелья', 'Smoothly glide to the next cinematic gorge viewpoint')}
+          >
+            🎬 <span className="hidden sm:inline">{t('Ракурс ↻', 'Angle ↻')}</span>
+            <span className="sm:hidden">↻</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playHistoricalSound('paper', soundEnabled);
+              setBattleTimeOfDay(dioramaHud.nextTimeOfDay);
+            }}
+            className={`px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg ${
+              battleTimeOfDay === 'night'
+                ? 'bg-slate-900/92 hover:bg-slate-800 text-sky-200 border-sky-400/55'
+                : battleTimeOfDay === 'sunset'
+                ? 'bg-amber-950/90 hover:bg-amber-900 text-orange-200 border-orange-400/60'
+                : 'bg-[#120e0a]/88 hover:bg-[#1d1711]/95 text-amber-200 border-amber-500/40'
+            }`}
+            title={t('Переключить время суток в 3D-ущелье: День / Закат / Ночь', 'Cycle 3D gorge lighting: Day / Sunset / Night')}
+          >
+            {dioramaHud.tod.icon} <span className="hidden sm:inline">{t(dioramaHud.tod.ru, dioramaHud.tod.en)}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playHistoricalSound('paper', soundEnabled);
+              setBattleWeather(dioramaHud.nextWeatherMode);
+            }}
+            className={`px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg ${
+              battleWeather === 'snow'
+                ? 'bg-slate-800/92 hover:bg-slate-700 text-sky-100 border-sky-300/65'
+                : battleWeather === 'rain'
+                ? 'bg-sky-950/92 hover:bg-sky-900 text-sky-200 border-sky-400/60'
+                : 'bg-[#120e0a]/88 hover:bg-[#1d1711]/95 text-sky-200 border-sky-500/40'
+            }`}
+            title={t('Переключить погоду в 3D-ущелье: Ясно / Ливень / Снег', 'Cycle 3D gorge weather: Clear / Rain / Snow')}
+          >
+            {dioramaHud.weather.icon} <span className="hidden sm:inline">{t(dioramaHud.weather.ru, dioramaHud.weather.en)}</span>
           </button>
 
           {onTogglePause && (
             <button
               type="button"
               onClick={onTogglePause}
-              className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg ${
+              className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg ${
                 tacticalPaused
                   ? 'bg-amber-400 text-stone-950 border-amber-200'
                   : 'bg-[#120e0a]/90 hover:bg-[#1d1711]/95 text-amber-200 border-amber-500/45'
@@ -2904,14 +3149,7 @@ export default function GorgeCutaway3DViewport({
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-1">
-                {[
-                  ['panorama', t('⚔️ Панорама боя', '⚔️ Battle Panorama')],
-                  ['aul', t('🏰 Аул и сакли', '🏰 Terraced Aul')],
-                  ['redoubt', t('💣 Редуты РИ', '💣 Siege Redoubts')],
-                  ['bridge', t('🌉 Мост и река', '🌉 Bridge & Gorge')],
-                  ['eagle', t('🦅 Беркуты', '🦅 Eagles')],
-                  ['cutaway', t('⛏️ Срез сапы', '⛏️ Sap Cutaway')]
-                ].map(([id, label]) => (
+                {GORGE_PRESET_LIST.map(([id, label]) => (
                   <button
                     key={id}
                     type="button"

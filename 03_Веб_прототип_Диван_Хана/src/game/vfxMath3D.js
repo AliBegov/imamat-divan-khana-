@@ -456,3 +456,284 @@ export function selectPrimary3DHotspot({ naibates = [], liveImperialColumns = []
   }
   return null;
 }
+
+/**
+ * Экспоненциально сглаженный перелёт 3D-камеры диорамы (3D-Ущелье + Лесная засада):
+ * плавно интерполирует yaw (mod 2π), pitch, zoom, panX, panZ и опциональный cutawayRatio.
+ */
+export function stepDioramaCameraGlide(current, goal, dt = 0.016, speed = 5.4) {
+  if (!current || !goal) {
+    return { next: current, arrived: true };
+  }
+  const safeDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
+  const k = 1 - Math.exp(-speed * safeDt);
+
+  const curYaw = current.yaw ?? 0;
+  const tgtYaw = goal.yaw ?? curYaw;
+  let dYaw = ((tgtYaw - curYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (dYaw < -Math.PI) dYaw += Math.PI * 2;
+
+  const curPitch = current.pitch ?? 0.44;
+  const tgtPitch = goal.pitch ?? curPitch;
+  const curZoom = current.zoom ?? 1.18;
+  const tgtZoom = goal.zoom ?? curZoom;
+  const curPanX = current.panX ?? 0;
+  const tgtPanX = goal.panX ?? curPanX;
+  const curPanZ = current.panZ ?? 0;
+  const tgtPanZ = goal.panZ ?? curPanZ;
+  const hasCutaway = goal.cutawayRatio !== undefined || current.cutawayRatio !== undefined;
+  const curCut = current.cutawayRatio ?? 0.98;
+  const tgtCut = goal.cutawayRatio ?? curCut;
+
+  const dPitch = tgtPitch - curPitch;
+  const dZoom = tgtZoom - curZoom;
+  const dPanX = tgtPanX - curPanX;
+  const dPanZ = tgtPanZ - curPanZ;
+  const dCut = hasCutaway ? tgtCut - curCut : 0;
+
+  const arrived =
+    Math.abs(dYaw) < 0.008 &&
+    Math.abs(dPitch) < 0.008 &&
+    Math.abs(dZoom) < 0.012 &&
+    Math.abs(dPanX) < 0.04 &&
+    Math.abs(dPanZ) < 0.04 &&
+    (!hasCutaway || Math.abs(dCut) < 0.01);
+
+  if (arrived) {
+    const snapped = {
+      ...current,
+      yaw: tgtYaw,
+      pitch: tgtPitch,
+      zoom: tgtZoom,
+      panX: tgtPanX,
+      panZ: tgtPanZ
+    };
+    if (hasCutaway) snapped.cutawayRatio = tgtCut;
+    return { next: snapped, arrived: true };
+  }
+
+  const stepped = {
+    ...current,
+    yaw: curYaw + dYaw * k,
+    pitch: curPitch + dPitch * k,
+    zoom: curZoom + dZoom * k,
+    panX: curPanX + dPanX * k,
+    panZ: curPanZ + dPanZ * k
+  };
+  if (hasCutaway) stepped.cutawayRatio = curCut + dCut * k;
+  return { next: stepped, arrived: false };
+}
+
+/**
+ * Формирует двуязычную всплывающую боевую сводку над точкой разрыва/залпа в 3D-диорамах.
+ */
+export function resolveBattleCalloutSpec(event = {}) {
+  const type = event.type || 'mortar_3d';
+  const angle = Math.round(Number(event.angleDeg) || (type === 'mortar_3d' ? 58 : 15));
+  const layers = Math.max(0, Math.round(Number(event.blindageLayers) ?? 3));
+  const enemyCas = Math.max(0, Math.round(Number(event.enemyCasualties) || 0));
+  const cohDrop = Math.max(0, Math.round(Number(event.cohesionDrop) || 0));
+  const moraleDrop = Math.max(0, Math.round(Number(event.moraleDrop) || 0));
+  const pDrop = Math.max(0, Math.round(Number(event.pressureDrop) || 0));
+  const powder = Math.max(0, Math.round(Number(event.powderCaptured) || 0));
+  const silver = Math.max(0, Math.round(Number(event.silverCaptured) || 0));
+  const minePushed = Number(event.minePushed) || 5.5;
+  const tagRu = event.isCounterStrike
+    ? ' ⚡Контрудар'
+    : event.isAmbushHidden
+    ? ' 🌿Засада ×1.45'
+    : '';
+  const tagEn = event.isCounterStrike
+    ? ' ⚡Counter'
+    : event.isAmbushHidden
+    ? ' 🌿Ambush ×1.45'
+    : '';
+
+  if (type === 'camouflet_3d' || type === 'camouflet') {
+    const mDrop = moraleDrop || 14;
+    return {
+      icon: '🔥',
+      titleRu: `КАМУФЛЕТ!${tagRu}`,
+      titleEn: `CAMOUFLET!${tagEn}`,
+      detailRu: `Сапа +${minePushed} саж. • Мораль РИ -${mDrop}%`,
+      detailEn: `Sap +${minePushed} sazh. • Morale -${mDrop}%`,
+      tone: 'gold',
+      duration: 3.8
+    };
+  }
+  if (type === 'sharpshooters') {
+    return {
+      icon: '🎯',
+      titleRu: `Штуцерный залп${tagRu}`,
+      titleEn: `Rifled Volley${tagEn}`,
+      detailRu: `Натиск -${pDrop || 8}% • Мораль РИ -${moraleDrop || 11}%`,
+      detailEn: `Pressure -${pDrop || 8}% • Morale -${moraleDrop || 11}%`,
+      tone: 'emerald',
+      duration: 3.4
+    };
+  }
+  if (type === 'repair_blindage') {
+    return {
+      icon: '🪵',
+      titleRu: `Блиндаж укреплён${tagRu}`,
+      titleEn: `Blindage Reinforced${tagEn}`,
+      detailRu: `${Math.min(4, layers)} наката • Стены +8%`,
+      detailEn: `${Math.min(4, layers)} timber tiers • Walls +8%`,
+      tone: 'sky',
+      duration: 3.3
+    };
+  }
+  if (type === 'night_sortie') {
+    return {
+      icon: '⚔️',
+      titleRu: `Кинжальная вылазка!${tagRu}`,
+      titleEn: `Kindjal Sortie!${tagEn}`,
+      detailRu: `Натиск -${pDrop || 16}% • +${powder || 14}п / +${silver || 55}₽`,
+      detailEn: `Pressure -${pDrop || 16}% • +${powder || 14}p / +${silver || 55}r`,
+      tone: 'gold',
+      duration: 3.8
+    };
+  }
+  if (type === 'convoy_strike') {
+    return {
+      icon: '🥖',
+      titleRu: `Обоз разгромлен!${tagRu}`,
+      titleEn: `Convoy Torched!${tagEn}`,
+      detailRu: `+${powder || 22}п пороха • +${silver || 80}₽ • -${pDrop || 12}%`,
+      detailEn: `+${powder || 22}p powder • +${silver || 80}r • -${pDrop || 12}%`,
+      tone: 'gold',
+      duration: 3.9
+    };
+  }
+  if (type === 'fell_beeches') {
+    return {
+      icon: '🪓',
+      titleRu: `Буки повалены!${tagRu}`,
+      titleEn: `Beeches Felled!${tagEn}`,
+      detailRu: `Завал +1 • Строй РИ -${cohDrop || 14}%`,
+      detailEn: `Abatis +1 • Cohesion -${cohDrop || 14}%`,
+      tone: 'emerald',
+      duration: 3.4
+    };
+  }
+  if (type === 'crossfire') {
+    return {
+      icon: '🎯',
+      titleRu: `Перекрёстный огонь!${tagRu}`,
+      titleEn: `Crossfire Volley!${tagEn}`,
+      detailRu: `-${enemyCas || 135} шт. • Строй -${cohDrop || 18}%`,
+      detailEn: `-${enemyCas || 135} bay. • Cohesion -${cohDrop || 18}%`,
+      tone: 'crimson',
+      duration: 3.6
+    };
+  }
+  if (type === 'dagger_charge') {
+    return {
+      icon: '⚔️',
+      titleRu: `Кинжальный удар!${tagRu}`,
+      titleEn: `Kindjal Charge!${tagEn}`,
+      detailRu: `-${enemyCas || 220} шт. • +${powder || 18}п / +${silver || 65}₽`,
+      detailEn: `-${enemyCas || 220} bay. • +${powder || 18}p / +${silver || 65}r`,
+      tone: 'gold',
+      duration: 3.8
+    };
+  }
+  if (event.blockedByDeadZone) {
+    return {
+      icon: '🛡️',
+      titleRu: `Мёртвая зона (${angle}°)`,
+      titleEn: `Dead Zone (${angle}°)`,
+      detailRu: 'Удар в скалу — сакли целы',
+      detailEn: 'Cliff absorbed shot — aul safe',
+      tone: 'sky',
+      duration: 3.1
+    };
+  }
+  if (type === 'unicorn_3d' || type === 'flank_3d') {
+    return {
+      icon: '💥',
+      titleRu: type === 'flank_3d' ? `Фланговый залп (${angle}°)` : `Единорог (${angle}°)`,
+      titleEn: type === 'flank_3d' ? `Flank Salvo (${angle}°)` : `Unicorn Shot (${angle}°)`,
+      detailRu:
+        layers >= 2
+          ? `Блиндаж (${layers} сл.) держит удар`
+          : 'Пробоина по передовому ярусу!',
+      detailEn:
+        layers >= 2
+          ? `Blindage (${layers} layers) holds`
+          : 'Breach on forward terrace!',
+      tone: layers >= 2 ? 'amber' : 'crimson',
+      duration: 3.1
+    };
+  }
+  return {
+    icon: '💣',
+    titleRu: `Мортира (${angle}°)`,
+    titleEn: `Mortar Bomb (${angle}°)`,
+    detailRu:
+      layers >= 2
+        ? `${layers} наката погасили разрыв`
+        : 'Прямой разрыв по кровле сакли!',
+    detailEn:
+      layers >= 2
+        ? `${layers} oak tiers absorbed blast`
+        : 'Direct hit on saklya roof!',
+    tone: layers >= 2 ? 'amber' : 'crimson',
+    duration: 3.2
+  };
+}
+
+/**
+ * Обновляет жизненный цикл всплывающих 3D-сводок (подъём вверх, плавное проявление и затухание).
+ */
+export function stepFloatingCallouts(callouts = [], dt = 0.016, maxCount = 5) {
+  const safeDt = Math.max(0, Math.min(0.1, Number(dt) || 0));
+  const next = [];
+  for (let i = 0; i < callouts.length; i++) {
+    const item = callouts[i];
+    const age = (item.age || 0) + safeDt;
+    const duration = Math.max(0.5, item.duration || 3.4);
+    if (age >= duration) continue;
+    const progress = age / duration;
+    const fadeIn = Math.min(1, age / 0.22);
+    const fadeOut = progress > 0.72 ? Math.max(0, 1 - (progress - 0.72) / 0.28) : 1;
+    const opacity = +(fadeIn * fadeOut).toFixed(3);
+    const riseY = +(0.25 + progress * 1.55).toFixed(3);
+    next.push({
+      ...item,
+      age,
+      opacity,
+      riseY
+    });
+  }
+  return next.length > maxCount ? next.slice(next.length - maxCount) : next;
+}
+
+/**
+ * Компактные двуязычные пилюли времени суток и погоды для HUD 3D-диорам боя.
+ */
+export function resolveDioramaHudBadges({ timeOfDay = 'day', weatherMode = 'clear' } = {}) {
+  const nextTimeOfDay = timeOfDay === 'day' ? 'sunset' : timeOfDay === 'sunset' ? 'night' : 'day';
+  const nextWeatherMode = weatherMode === 'clear' ? 'rain' : weatherMode === 'rain' ? 'snow' : 'clear';
+
+  const tod =
+    timeOfDay === 'sunset'
+      ? { icon: '🌅', ru: 'Закат', en: 'Sunset', tone: 'sunset' }
+      : timeOfDay === 'night'
+      ? { icon: '🌙', ru: 'Ночь', en: 'Night', tone: 'night' }
+      : { icon: '☀️', ru: 'День', en: 'Day', tone: 'day' };
+
+  const weather =
+    weatherMode === 'rain'
+      ? { icon: '🌧️', ru: 'Ливень', en: 'Rain', tone: 'rain' }
+      : weatherMode === 'snow'
+      ? { icon: '❄️', ru: 'Снег', en: 'Snow', tone: 'snow' }
+      : { icon: '🌤️', ru: 'Ясно', en: 'Clear', tone: 'clear' };
+
+  return {
+    tod,
+    weather,
+    nextTimeOfDay,
+    nextWeatherMode
+  };
+}

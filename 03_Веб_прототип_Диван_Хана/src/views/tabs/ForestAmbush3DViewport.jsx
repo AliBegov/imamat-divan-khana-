@@ -8,11 +8,18 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { attachCleanGtaoPass, loadCaucasusPbrPack } from '../../data/caucasusPbrTextures.js';
 import {
+  playHistoricalSound,
   playSpatialBattleSound,
   suspendSpatialBattleAudio,
   unlockSpatialBattleAudio,
   updateSpatialBattleScape
 } from '../../game/audio.js';
+import {
+  resolveBattleCalloutSpec,
+  resolveDioramaHudBadges,
+  stepDioramaCameraGlide,
+  stepFloatingCallouts
+} from '../../game/vfxMath3D.js';
 import {
   attachCinematicPostFX,
   createBillowingSmokeTexture,
@@ -116,6 +123,10 @@ export default function ForestAmbush3DViewport({
   const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
   const cameraMenuRef = useRef(null);
   const [projectedBadges, setProjectedBadges] = useState([]);
+  const [projectedCallouts, setProjectedCallouts] = useState([]);
+  const camGlideGoalRef = useRef(null);
+  const calloutsRef = useRef([]);
+  const calloutSeqRef = useRef(0);
 
   useEffect(() => {
     if (!cameraMenuOpen) return undefined;
@@ -183,45 +194,53 @@ export default function ForestAmbush3DViewport({
     forestWeather
   ]);
 
+  const FOREST_PRESETS = [
+    { id: 'defile', ru: '🌲 Панорама Речель', en: '🌲 Rechel Panorama', shortRu: '🌲 Речель', shortEn: '🌲 Rechel' },
+    { id: 'convoy', ru: '🥖 Обоз в западне', en: '🥖 Trapped Convoy', shortRu: '🥖 Обоз', shortEn: '🥖 Convoy' },
+    { id: 'ridge', ru: '🏔️ Гребень мюридов', en: '🏔️ Murid Ridge', shortRu: '🏔️ Гребень', shortEn: '🏔️ Ridge' },
+    { id: 'eagle', ru: '🦅 Беркуты', en: '🦅 Eagles', shortRu: '🦅 Беркуты', shortEn: '🦅 Eagles' },
+    { id: 'top', ru: '🗺️ С высоты', en: '🗺️ Tactical Top', shortRu: '🗺️ Сверху', shortEn: '🗺️ Top' }
+  ];
+
   const applyCameraPreset = (presetId) => {
     setActivePreset(presetId);
-    const c = cameraCtrlRef.current;
+    unlockSpatialBattleAudio(Boolean(latestPropsRef.current.soundEnabled && latestPropsRef.current.spatialAudioOn));
+    playHistoricalSound('paper', Boolean(latestPropsRef.current.soundEnabled));
     if (presetId === 'defile') {
-      c.yaw = -0.24;
-      c.pitch = 0.56;
-      c.zoom = 1.24;
-      c.panX = -0.4;
-      c.panZ = 0.3;
+      camGlideGoalRef.current = { yaw: -0.24, pitch: 0.56, zoom: 1.24, panX: -0.4, panZ: 0.3 };
     } else if (presetId === 'convoy') {
       const selX = SECTOR_WORLD_X[selectedSplineIdx] ?? 0;
-      c.yaw = -0.18;
-      c.pitch = 0.44;
-      c.zoom = 1.62;
-      c.panX = selX;
-      c.panZ = sampleRoadZ(selX);
+      camGlideGoalRef.current = { yaw: -0.18, pitch: 0.44, zoom: 1.62, panX: selX, panZ: sampleRoadZ(selX) };
     } else if (presetId === 'ridge') {
-      c.yaw = 0.38;
-      c.pitch = 0.42;
-      c.zoom = 1.38;
-      c.panX = -1.2;
-      c.panZ = -0.6;
+      camGlideGoalRef.current = { yaw: 0.38, pitch: 0.42, zoom: 1.38, panX: -1.2, panZ: -0.6 };
     } else if (presetId === 'eagle') {
-      c.yaw = 0.46;
-      c.pitch = 0.25;
-      c.zoom = 1.42;
-      c.panX = -0.8;
-      c.panZ = 0.4;
+      camGlideGoalRef.current = { yaw: 0.46, pitch: 0.25, zoom: 1.42, panX: -0.8, panZ: 0.4 };
       playSpatialBattleSound('eagle_cry_3d', { x: -0.8, y: 8.35, z: 0.4 }, {
         enabled: Boolean(latestPropsRef.current.soundEnabled && latestPropsRef.current.spatialAudioOn),
         environment: 'forest'
       });
     } else if (presetId === 'top') {
-      c.yaw = 0.0;
-      c.pitch = 1.18;
-      c.zoom = 1.02;
-      c.panX = 0.0;
-      c.panZ = 0.0;
+      camGlideGoalRef.current = { yaw: 0.0, pitch: 1.18, zoom: 1.02, panX: 0.0, panZ: 0.0 };
     }
+  };
+
+  const cycleNextForestPreset = () => {
+    const idx = FOREST_PRESETS.findIndex((p) => p.id === activePreset);
+    const next = FOREST_PRESETS[(idx + 1) % FOREST_PRESETS.length];
+    applyCameraPreset(next.id);
+  };
+
+  const focusForestSectorSmoothly = (sectorIdx) => {
+    if (setSelectedSplineIdx) setSelectedSplineIdx(sectorIdx);
+    const sx = SECTOR_WORLD_X[sectorIdx] ?? 0;
+    const c = cameraCtrlRef.current;
+    camGlideGoalRef.current = {
+      yaw: c.yaw,
+      pitch: Math.max(0.38, Math.min(0.64, c.pitch)),
+      zoom: Math.max(c.zoom, 1.36),
+      panX: sx,
+      panZ: sampleRoadZ(sx)
+    };
   };
 
   useEffect(() => {
@@ -1415,12 +1434,34 @@ export default function ForestAmbush3DViewport({
 
     let chargeWaveTimer = 0;
 
-    const triggerAmbushSpectacle = (actionType, sectorIdx) => {
+    const spawnForestCallout = (wx, wy, wz, eventMeta = {}) => {
+      const spec = resolveBattleCalloutSpec(eventMeta);
+      const next = [
+        ...calloutsRef.current,
+        {
+          id: ++calloutSeqRef.current,
+          worldX: wx,
+          worldY: wy,
+          worldZ: wz,
+          age: 0,
+          opacity: 0.01,
+          riseY: 0.25,
+          ...spec
+        }
+      ];
+      calloutsRef.current = next.length > 4 ? next.slice(next.length - 4) : next;
+    };
+
+    const triggerAmbushSpectacle = (actionType, sectorIdx, eventMeta = null) => {
       const sx = SECTOR_WORLD_X[sectorIdx] ?? 0;
       const sz = sampleRoadZ(sx);
       const sy = sampleForestY(sx, sz);
       const pCur = latestPropsRef.current;
       const audioOn = Boolean(pCur.soundEnabled && pCur.spatialAudioOn);
+      spawnForestCallout(sx, sy + 2.25, sz, {
+        ...(eventMeta || {}),
+        type: actionType
+      });
 
       if (actionType === 'fell_beeches') {
         playSpatialBattleSound(
@@ -1572,6 +1613,7 @@ export default function ForestAmbush3DViewport({
 
     const onPointerDown = (e) => {
       if (e.pointerType === 'touch') return;
+      camGlideGoalRef.current = null;
       const pCur = latestPropsRef.current;
       unlockSpatialBattleAudio(Boolean(pCur.soundEnabled && pCur.spatialAudioOn));
       dragState.active = true;
@@ -1616,6 +1658,7 @@ export default function ForestAmbush3DViewport({
 
     const onWheel = (e) => {
       e.preventDefault();
+      camGlideGoalRef.current = null;
       const c = cameraCtrlRef.current;
       c.zoom = Math.max(0.75, Math.min(1.85, c.zoom + (e.deltaY < 0 ? 0.08 : -0.08)));
     };
@@ -1629,6 +1672,7 @@ export default function ForestAmbush3DViewport({
 
     const touchControls = attachUnified3DTouchControls(renderer.domElement, {
       onInteractionStart: () => {
+        camGlideGoalRef.current = null;
         const pCur = latestPropsRef.current;
         unlockSpatialBattleAudio(Boolean(pCur.soundEnabled && pCur.spatialAudioOn));
       },
@@ -1679,6 +1723,7 @@ export default function ForestAmbush3DViewport({
     let simElapsed = 0;
     let ambientSkirmishTimer = 0;
     let badgeSyncTimer = 0;
+    let hadVisibleCallouts = false;
     let lastHandledShotSeq = latestPropsRef.current.stats3D?.lastShotEvent?.seq || 0;
     const projVec = new THREE.Vector3();
     const sunDirTmp = new THREE.Vector3();
@@ -1769,7 +1814,7 @@ export default function ForestAmbush3DViewport({
       const shotEv = st3?.lastShotEvent;
       if (shotEv && shotEv.seq && shotEv.seq !== lastHandledShotSeq) {
         lastHandledShotSeq = shotEv.seq;
-        triggerAmbushSpectacle(shotEv.type, shotEv.sectorIdx ?? selIdx);
+        triggerAmbushSpectacle(shotEv.type, shotEv.sectorIdx ?? selIdx, shotEv);
       }
 
       // Непрерывная перестрелка в буковом лесу вокруг эшелонов Воронцова
@@ -1887,7 +1932,18 @@ export default function ForestAmbush3DViewport({
         updatePhotorealGoldenEagle(eg, elapsed, idx === 0 ? sunDirTmp : null);
       });
 
-      // Камера (гарантированно выше рельефа и крон переднего берега, или сопровождение парящего беркута в ракурсе 'eagle')
+      // Камера + плавный экспоненциальный перелёт ракурсов и секторов (работает и на Паузе!)
+      if (camGlideGoalRef.current) {
+        const gRes = stepDioramaCameraGlide(cameraCtrlRef.current, camGlideGoalRef.current, rawDt, 5.4);
+        cameraCtrlRef.current.yaw = gRes.next.yaw;
+        cameraCtrlRef.current.pitch = gRes.next.pitch;
+        cameraCtrlRef.current.zoom = gRes.next.zoom;
+        cameraCtrlRef.current.panX = gRes.next.panX;
+        cameraCtrlRef.current.panZ = gRes.next.panZ;
+        if (gRes.arrived) {
+          camGlideGoalRef.current = null;
+        }
+      }
       const c = cameraCtrlRef.current;
       if (latestPropsRef.current.activePreset === 'eagle' && forestEaglesGroup.children.length > 0) {
         const leadPos = forestEaglesGroup.children[0].position;
@@ -1941,9 +1997,13 @@ export default function ForestAmbush3DViewport({
         });
       }
 
-      // Проекция экранных координат плашек 5 участков сплайна (~12 раз в секунду — работает и на паузе!)
+      if (calloutsRef.current.length > 0) {
+        calloutsRef.current = stepFloatingCallouts(calloutsRef.current, dt, 4);
+      }
+
+      // Проекция экранных координат плашек 5 участков сплайна и всплывающих боевых сводок (~14 Гц)
       badgeSyncTimer += rawDt;
-      if (badgeSyncTimer > 0.085) {
+      if (badgeSyncTimer > 0.07) {
         badgeSyncTimer = 0;
         const w = renderer.domElement.clientWidth || initW;
         const h = renderer.domElement.clientHeight || initH;
@@ -1959,11 +2019,37 @@ export default function ForestAmbush3DViewport({
           };
         });
         setProjectedBadges(nextBadges);
+
+        if (calloutsRef.current.length > 0 || hadVisibleCallouts) {
+          const nextCallouts = [];
+          for (let ci = 0; ci < calloutsRef.current.length; ci++) {
+            const co = calloutsRef.current[ci];
+            projVec.set(co.worldX, co.worldY + (co.riseY || 0), co.worldZ).project(camera);
+            if (projVec.z < 1.0 && Math.abs(projVec.x) < 0.98 && Math.abs(projVec.y) < 0.94) {
+              nextCallouts.push({
+                id: co.id,
+                icon: co.icon,
+                titleRu: co.titleRu,
+                titleEn: co.titleEn,
+                detailRu: co.detailRu,
+                detailEn: co.detailEn,
+                tone: co.tone,
+                opacity: co.opacity,
+                x: Math.max(96, Math.min(w - 96, (projVec.x * 0.5 + 0.5) * w)),
+                y: Math.max(84, Math.min(h - 56, (-projVec.y * 0.5 + 0.5) * h))
+              });
+            }
+          }
+          hadVisibleCallouts = nextCallouts.length > 0;
+          setProjectedCallouts(nextCallouts);
+        }
       }
 
       fpsGov.tick(rawDt);
       renderer.domElement.dataset.camZoom = String(cameraCtrlRef.current.zoom.toFixed(3));
       renderer.domElement.dataset.camYaw = String(cameraCtrlRef.current.yaw.toFixed(3));
+      renderer.domElement.dataset.camPanX = String(cameraCtrlRef.current.panX.toFixed(2));
+      renderer.domElement.dataset.camPitch = String(cameraCtrlRef.current.pitch.toFixed(3));
 
       if (composer) {
         try {
@@ -2033,6 +2119,12 @@ export default function ForestAmbush3DViewport({
     );
   }
 
+  const forestHud = resolveDioramaHudBadges({
+    timeOfDay: forestTimeOfDay,
+    weatherMode: forestWeather
+  });
+  const activeForestPreset = FOREST_PRESETS.find((p) => p.id === activePreset) || FOREST_PRESETS[0];
+
   return (
     <div
       className={`relative w-full overflow-hidden select-none transition-all duration-300 ${
@@ -2040,6 +2132,37 @@ export default function ForestAmbush3DViewport({
       } max-h-[74dvh] lg:max-h-none`}
     >
       <div ref={mountRef} className="w-full h-full" />
+
+      {/* Всплывающие боевые 3D-сводки прямо над сектором засады (потери, завал, трофеи) */}
+      <div className="absolute inset-0 z-[15] pointer-events-none overflow-hidden">
+        {projectedCallouts.map((co) => (
+          <div
+            key={co.id}
+            style={{
+              left: `${co.x}px`,
+              top: `${co.y}px`,
+              opacity: co.opacity,
+              transform: 'translate(-50%, -100%)'
+            }}
+            className={`absolute px-2.5 py-1 rounded-lg border backdrop-blur-md shadow-xl text-center whitespace-nowrap ${
+              co.tone === 'gold'
+                ? 'bg-amber-950/92 border-amber-400 text-amber-100 ring-1 ring-amber-400/50'
+                : co.tone === 'emerald'
+                ? 'bg-emerald-950/92 border-emerald-400 text-emerald-100'
+                : co.tone === 'crimson'
+                ? 'bg-rose-950/92 border-rose-400 text-rose-100'
+                : 'bg-[#09120e]/92 border-emerald-400/75 text-emerald-100'
+            }`}
+          >
+            <div className="text-[10.5px] font-serif font-extrabold leading-tight">
+              {co.icon} {t(co.titleRu, co.titleEn)}
+            </div>
+            <div className="text-[9.5px] hud-num font-bold opacity-90 leading-tight">
+              {t(co.detailRu, co.detailEn)}
+            </div>
+          </div>
+        ))}
+      </div>
 
       {/* Телеметрия высоты и лесной скрытности + индикатор Тактической Паузы (Space) */}
       <div className="absolute top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
@@ -2050,7 +2173,12 @@ export default function ForestAmbush3DViewport({
           <span className="hud-num font-bold text-amber-200">{stealthPct}%</span>
           <span className="text-stone-500">•</span>
           <span className="text-sky-200 hud-num">
-            ⛰️ {splineSegments[selectedSplineIdx]?.elevation || '1480 м'}
+            ⛰️{' '}
+            {t(
+              splineSegments[selectedSplineIdx]?.elevation || '1480 м',
+              splineSegments[selectedSplineIdx]?.elevationEn ||
+                (splineSegments[selectedSplineIdx]?.elevation || '1480 м').replace(' м', ' m')
+            )}
           </span>
         </div>
 
@@ -2072,7 +2200,7 @@ export default function ForestAmbush3DViewport({
           <button
             key={seg.id || b.idx}
             type="button"
-            onClick={() => setSelectedSplineIdx && setSelectedSplineIdx(b.idx)}
+            onClick={() => focusForestSectorSmoothly(b.idx)}
             style={{
               left: `${b.x}px`,
               top: `${b.y}px`,
@@ -2101,28 +2229,74 @@ export default function ForestAmbush3DViewport({
         );
       })}
 
-      {/* Минималистичная нижняя панель букового леса: всплывающее меню «Камера и сцена» + Пауза */}
+      {/* Компактная нижняя панель HUD букового леса: ракурсы, время суток, погода в 1 клик + Пауза */}
       <div className="absolute bottom-2 left-2 right-2 z-20 flex items-end justify-between gap-2 pointer-events-none">
-        <div ref={cameraMenuRef} className="pointer-events-auto relative flex items-center gap-1.5">
+        <div ref={cameraMenuRef} className="pointer-events-auto relative flex flex-wrap items-center gap-1.5 min-w-0">
           <button
             type="button"
             onClick={() => setCameraMenuOpen((v) => !v)}
-            className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1.5 ${
+            className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1.5 ${
               cameraMenuOpen
                 ? 'bg-emerald-400 text-stone-950 border-emerald-200'
                 : 'bg-[#090f0c]/90 hover:bg-[#101c16]/95 text-emerald-200 border-emerald-500/45'
             }`}
             title={t('Ракурсы камеры леса, освещение, погода и 3D-звук', 'Forest camera presets, lighting, weather & 3D audio')}
           >
-            <span>🌲 {t('Камера и сцена', 'Camera & Scene')}</span>
+            <span>{t(activeForestPreset.shortRu, activeForestPreset.shortEn)}</span>
             <span className="text-[9.5px] opacity-80">{cameraMenuOpen ? '▾' : '▴'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={cycleNextForestPreset}
+            className="px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg bg-[#090f0c]/88 hover:bg-[#101c16]/95 text-emerald-100 border-emerald-500/40"
+            title={t('Плавно перелететь к следующему кинематографическому ракурсу букового леса', 'Smoothly glide to the next cinematic forest viewpoint')}
+          >
+            🎬 <span className="hidden sm:inline">{t('Ракурс ↻', 'Angle ↻')}</span>
+            <span className="sm:hidden">↻</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playHistoricalSound('paper', soundEnabled);
+              setForestTimeOfDay(forestHud.nextTimeOfDay);
+            }}
+            className={`px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg ${
+              forestTimeOfDay === 'night'
+                ? 'bg-slate-900/92 hover:bg-slate-800 text-sky-200 border-sky-400/55'
+                : forestTimeOfDay === 'sunset'
+                ? 'bg-amber-950/90 hover:bg-amber-900 text-orange-200 border-orange-400/60'
+                : 'bg-[#090f0c]/88 hover:bg-[#101c16]/95 text-amber-200 border-amber-500/40'
+            }`}
+            title={t('Переключить время суток в буковом лесу: День / Закат / Ночь', 'Cycle forest lighting: Day / Sunset / Night')}
+          >
+            {forestHud.tod.icon} <span className="hidden sm:inline">{t(forestHud.tod.ru, forestHud.tod.en)}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playHistoricalSound('paper', soundEnabled);
+              setForestWeather(forestHud.nextWeatherMode);
+            }}
+            className={`px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg ${
+              forestWeather === 'snow'
+                ? 'bg-slate-800/92 hover:bg-slate-700 text-sky-100 border-sky-300/65'
+                : forestWeather === 'rain'
+                ? 'bg-sky-950/92 hover:bg-sky-900 text-sky-200 border-sky-400/60'
+                : 'bg-[#090f0c]/88 hover:bg-[#101c16]/95 text-sky-200 border-sky-500/40'
+            }`}
+            title={t('Переключить погоду в буковом лесу: Ясно / Ливень / Снег', 'Cycle forest weather: Clear / Rain / Snow')}
+          >
+            {forestHud.weather.icon} <span className="hidden sm:inline">{t(forestHud.weather.ru, forestHud.weather.en)}</span>
           </button>
 
           {onTogglePause && (
             <button
               type="button"
               onClick={onTogglePause}
-              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-serif font-bold cursor-pointer transition border backdrop-blur-md shadow-lg ${
+              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-serif font-bold whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg ${
                 tacticalPaused
                   ? 'bg-amber-400 text-stone-950 border-amber-200'
                   : 'bg-[#090f0c]/90 text-amber-200 border-amber-500/40 hover:bg-stone-800'
@@ -2148,13 +2322,7 @@ export default function ForestAmbush3DViewport({
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-1">
-                {[
-                  { id: 'defile', ru: '🌲 Панорама Речель', en: '🌲 Rechel Panorama' },
-                  { id: 'convoy', ru: '🥖 Обоз в западне', en: '🥖 Trapped Convoy' },
-                  { id: 'ridge', ru: '🏔️ Гребень мюридов', en: '🏔️ Murid Ridge' },
-                  { id: 'eagle', ru: '🦅 Беркуты', en: '🦅 Eagles' },
-                  { id: 'top', ru: '🗺️ С высоты', en: '🗺️ Tactical Top' }
-                ].map((pr) => (
+                {FOREST_PRESETS.map((pr) => (
                   <button
                     key={pr.id}
                     type="button"

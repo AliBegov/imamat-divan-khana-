@@ -2146,8 +2146,11 @@ export const INITIAL_SPLINE_SEGMENTS = [
   {
     id: 'seg_rechel',
     name: '1. Крутой спуск с хребта Речель (Ретло)',
+    nameEn: '1. Steep Descent from Rechel Ridge (Retlo)',
     elevation: '2100 м',
+    elevationEn: '2100 m',
     widthDesc: 'Узкий глинистый карниз (в 2 вьюка)',
+    widthDescEn: 'Narrow clay ledge (two pack-horses wide)',
     barricades: 1,
     ambushSquads: 2,
     coords: { x: 75, y: 78 }
@@ -2155,8 +2158,11 @@ export const INITIAL_SPLINE_SEGMENTS = [
   {
     id: 'seg_beech_gorge',
     name: '2. Первая буковая теснина («Ворота смерти»)',
+    nameEn: '2. First Beech Defile (“Gate of Death”)',
     elevation: '1850 м',
+    elevationEn: '1850 m',
     widthDesc: 'Глубокая лесная промоина под вековыми буками',
+    widthDescEn: 'Deep forest ravine beneath towering century-old beeches',
     barricades: 2,
     ambushSquads: 3,
     coords: { x: 205, y: 158 }
@@ -2164,8 +2170,11 @@ export const INITIAL_SPLINE_SEGMENTS = [
   {
     id: 'seg_ravine_1',
     name: '3. Поперечная балка у кургана (Место гибели ген. Пассека)',
+    nameEn: '3. Cross-Ravine at the Kurgan (Site of Gen. Passek’s Fall)',
     elevation: '1620 м',
+    elevationEn: '1620 m',
     widthDesc: 'Расселина с завалами из срубленных стволов',
+    widthDescEn: 'Cleft blocked with felled beech trunk abatis',
     barricades: 2,
     ambushSquads: 3,
     coords: { x: 345, y: 122 }
@@ -2173,8 +2182,11 @@ export const INITIAL_SPLINE_SEGMENTS = [
   {
     id: 'seg_mud_slope',
     name: '4. Размытый косогор над речкой Аксай',
+    nameEn: '4. Rain-Washed Slope Above the Aksay River',
     elevation: '1440 м',
+    elevationEn: '1440 m',
     widthDesc: 'Скользкая глиняная тропа над обрывом',
+    widthDescEn: 'Slick clay footpath above the precipice',
     barricades: 1,
     ambushSquads: 2,
     coords: { x: 475, y: 192 }
@@ -2182,8 +2194,11 @@ export const INITIAL_SPLINE_SEGMENTS = [
   {
     id: 'seg_kozhalk',
     name: '5. Лесной перешеек под горой Кожалк-Дук',
+    nameEn: '5. Forest Isthmus Beneath Mt. Kozhalk-Duk',
     elevation: '1290 м',
+    elevationEn: '1290 m',
     widthDesc: 'Простреливаемая с двух сторон поляна',
+    widthDescEn: 'Clearing caught in crossfire from both flanks',
     barricades: 1,
     ambushSquads: 2,
     coords: { x: 605, y: 145 }
@@ -2191,8 +2206,11 @@ export const INITIAL_SPLINE_SEGMENTS = [
   {
     id: 'seg_dargo_out',
     name: '6. Выход к пепелищу лагеря Дарго',
+    nameEn: '6. Approach to the Charred Ruins of Dargo',
     elevation: '1150 м',
+    elevationEn: '1150 m',
     widthDesc: 'Разбитая артиллерийская дорога у реки',
+    widthDescEn: 'Rutted artillery road beside the river',
     barricades: 0,
     ambushSquads: 1,
     coords: { x: 735, y: 185 }
