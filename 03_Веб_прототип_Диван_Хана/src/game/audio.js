@@ -1,6 +1,7 @@
 // ============================================================================
-// ПРОЦЕДУРНЫЙ АУДИО-ДВИЖОК 4.0 (WEB AUDIO API — ЕДИНЫЙ AUDIOCONTEXT БЕЗ УТЕЧЕК)
-// 3-слойная адаптивная музыка (Совет -> Марш -> Бой) + аутентичные фоли Кавказа XIX века
+// СТУДИЙНЫЙ ГИБРИДНЫЙ АУДИО-ДВИЖОК 5.0 (CC0 STUDIO FOLEY + WEB AUDIO 3D HRTF)
+// 24 реальных студийных сэмпла (пушки, взрывы, галоп конницы, кремнёвки, клинки)
+// + 3-слойная адаптивная музыка (Совет -> Марш -> Бой) + импульсная реверберация скал и леса
 // ============================================================================
 import {
   DEFAULT_AUDIO_MIXER_CONFIG,
@@ -8,7 +9,7 @@ import {
   normalizeAudioMixerConfig,
   resolveAdaptiveMusicState
 } from './adaptiveAudioEngine.js';
-
+import { EMBEDDED_SFX_BANK, selectStudioSfxTake } from '../data/embeddedSfxAssets.js';
 import { computeSpatialWeatherAudioProfile } from './vfxMath3D.js';
 
 let sharedCtx = null;
@@ -18,6 +19,274 @@ let adaptiveMusicRig = null;
 let unlockBound = false;
 let currentMixerConfig = { ...DEFAULT_AUDIO_MIXER_CONFIG };
 let currentSoundEnabled = true;
+
+// Кэш декодированных студийных AudioBuffer (24 реальных CC0-записи в RAM — < 1 мс отклик)
+let decodedSfxCtx = null;
+const decodedSfxCache = new Map();
+const pendingSfxDecodes = new Map();
+const sfxRoundRobinCursor = new Map();
+let bankPreloadStartedForCtx = null;
+
+function decodeBase64DataUriToArrayBuffer(dataUri) {
+  const commaIdx = dataUri.indexOf(',');
+  const b64 = commaIdx >= 0 ? dataUri.slice(commaIdx + 1) : dataUri;
+  const binary = window.atob(b64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+function resetSfxCacheIfContextChanged(ctx) {
+  if (decodedSfxCtx !== ctx) {
+    decodedSfxCtx = ctx;
+    decodedSfxCache.clear();
+    pendingSfxDecodes.clear();
+    bankPreloadStartedForCtx = null;
+  }
+}
+
+function requestDecodedStudioSample(ctx, sampleKey) {
+  if (!ctx || !sampleKey || !EMBEDDED_SFX_BANK[sampleKey]) return Promise.resolve(null);
+  resetSfxCacheIfContextChanged(ctx);
+  if (decodedSfxCache.has(sampleKey)) {
+    return Promise.resolve(decodedSfxCache.get(sampleKey));
+  }
+  if (pendingSfxDecodes.has(sampleKey)) {
+    return pendingSfxDecodes.get(sampleKey);
+  }
+  const p = new Promise((resolve) => {
+    try {
+      const arrayBuf = decodeBase64DataUriToArrayBuffer(EMBEDDED_SFX_BANK[sampleKey]);
+      const maybePromise = ctx.decodeAudioData(
+        arrayBuf,
+        (audioBuf) => {
+          decodedSfxCache.set(sampleKey, audioBuf);
+          pendingSfxDecodes.delete(sampleKey);
+          resolve(audioBuf);
+        },
+        () => {
+          pendingSfxDecodes.delete(sampleKey);
+          resolve(null);
+        }
+      );
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        maybePromise
+          .then((audioBuf) => {
+            if (audioBuf && !decodedSfxCache.has(sampleKey)) {
+              decodedSfxCache.set(sampleKey, audioBuf);
+              pendingSfxDecodes.delete(sampleKey);
+              resolve(audioBuf);
+            }
+          })
+          .catch(() => {
+            pendingSfxDecodes.delete(sampleKey);
+            resolve(null);
+          });
+      }
+    } catch {
+      pendingSfxDecodes.delete(sampleKey);
+      resolve(null);
+    }
+  });
+  pendingSfxDecodes.set(sampleKey, p);
+  return p;
+}
+
+export const preloadStudioSfxBank = (ctxOverride = null) => {
+  if (typeof window === 'undefined') return Promise.resolve(0);
+  const ctx = ctxOverride || sharedCtx;
+  if (!ctx || ctx.state === 'closed') return Promise.resolve(0);
+  resetSfxCacheIfContextChanged(ctx);
+  if (bankPreloadStartedForCtx === ctx) {
+    return Promise.all([...pendingSfxDecodes.values()]).then(() => decodedSfxCache.size);
+  }
+  bankPreloadStartedForCtx = ctx;
+  const allKeys = Object.keys(EMBEDDED_SFX_BANK);
+  return Promise.all(allKeys.map((k) => requestDecodedStudioSample(ctx, k))).then(() => decodedSfxCache.size);
+};
+
+export const getStudioSfxBankStatus = () => ({
+  total: Object.keys(EMBEDDED_SFX_BANK).length,
+  decoded: decodedSfxCache.size,
+  ready: decodedSfxCache.size >= Object.keys(EMBEDDED_SFX_BANK).length
+});
+
+function triggerSubBassPunch(ctx, dest, startTime, kind, gainScale = 1.0) {
+  if (!kind || gainScale <= 0.005) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  const cfg =
+    kind === 'camouflet'
+      ? { f0: 58, f1: 20, dur: 0.48, amp: 0.28 }
+      : kind === 'mortar' || kind === 'explosion'
+      ? { f0: 68, f1: 24, dur: 0.36, amp: 0.24 }
+      : kind === 'seal'
+      ? { f0: 96, f1: 34, dur: 0.16, amp: 0.22 }
+      : { f0: 76, f1: 26, dur: 0.28, amp: 0.22 };
+  osc.frequency.setValueAtTime(cfg.f0, startTime);
+  osc.frequency.exponentialRampToValueAtTime(cfg.f1, startTime + cfg.dur * 0.9);
+  gain.gain.setValueAtTime(Math.max(0.0001, cfg.amp * gainScale), startTime);
+  gain.gain.exponentialRampToValueAtTime(0.0008, startTime + cfg.dur);
+  osc.connect(gain);
+  gain.connect(dest);
+  osc.start(startTime);
+  osc.stop(startTime + cfg.dur + 0.02);
+}
+
+function playStudioSample2D(
+  ctx,
+  out,
+  cueId,
+  masterVol,
+  { delay = 0, gainMult = 1.0, rateMult = 1.0, stereoPan = 0, environment = 'gorge', lowpassHz = 0 } = {}
+) {
+  const take = selectStudioSfxTake(cueId, sfxRoundRobinCursor);
+  if (!take) return false;
+
+  const scheduleBuffer = (audioBuf) => {
+    if (!audioBuf || !ctx || ctx.state === 'closed') return;
+    const t0 = Math.max(ctx.currentTime, ctx.currentTime + delay);
+    const src = ctx.createBufferSource();
+    src.buffer = audioBuf;
+    src.playbackRate.setValueAtTime(Math.max(0.65, Math.min(1.45, take.playbackRate * rateMult)), t0);
+
+    const gNode = ctx.createGain();
+    const vol = Math.max(0.0001, take.gain * masterVol * gainMult);
+    gNode.gain.setValueAtTime(vol, t0);
+
+    let chainHead = src;
+    if (lowpassHz > 0) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(lowpassHz, t0);
+      chainHead.connect(lp);
+      chainHead = lp;
+    }
+    chainHead.connect(gNode);
+
+    let dryTarget = gNode;
+    if (stereoPan !== 0 && typeof ctx.createStereoPanner === 'function') {
+      const sp = ctx.createStereoPanner();
+      sp.pan.setValueAtTime(Math.max(-1, Math.min(1, stereoPan)), t0);
+      gNode.connect(sp);
+      dryTarget = sp;
+    }
+    dryTarget.connect(out);
+
+    // Мягкий посыл на реальную импульсную реверберацию кавказских скал / букового леса
+    if (take.wetSend > 0.04) {
+      try {
+        const rig = ensureSpatialBattleRig(ctx, out);
+        const conv = environment === 'forest' ? rig.forestConvolver : rig.canyonConvolver;
+        const wetGain = ctx.createGain();
+        wetGain.gain.setValueAtTime(take.wetSend * 0.65, t0);
+        dryTarget.connect(wetGain);
+        wetGain.connect(conv);
+        src.onended = () => {
+          try {
+            src.disconnect();
+            gNode.disconnect();
+            wetGain.disconnect();
+            if (dryTarget !== gNode) dryTarget.disconnect();
+          } catch {
+            // Игнорируем уже отключённые узлы
+          }
+        };
+      } catch {
+        // Работаем на сухом канале
+      }
+    } else {
+      src.onended = () => {
+        try {
+          src.disconnect();
+          gNode.disconnect();
+          if (dryTarget !== gNode) dryTarget.disconnect();
+        } catch {
+          // Игнорируем уже отключённые узлы
+        }
+      };
+    }
+
+    if (take.subLayer) {
+      triggerSubBassPunch(ctx, out, t0, take.subLayer, masterVol * gainMult);
+    }
+
+    src.start(t0);
+  };
+
+  resetSfxCacheIfContextChanged(ctx);
+  const cached = decodedSfxCache.get(take.sampleKey);
+  if (cached) {
+    scheduleBuffer(cached);
+  } else {
+    requestDecodedStudioSample(ctx, take.sampleKey).then((buf) => {
+      if (buf) scheduleBuffer(buf);
+    });
+  }
+  return true;
+}
+
+function playStudioSampleIntoPanner(
+  ctx,
+  panner,
+  cueId,
+  { delay = 0, gainMult = 1.0, rateMult = 1.0, lowpassHz = 0, onDuration = null } = {}
+) {
+  const take = selectStudioSfxTake(cueId, sfxRoundRobinCursor);
+  if (!take) return false;
+
+  const scheduleBuffer = (audioBuf) => {
+    if (!audioBuf || !ctx || ctx.state === 'closed') return;
+    const t0 = Math.max(ctx.currentTime, ctx.currentTime + delay);
+    const rate = Math.max(0.65, Math.min(1.45, take.playbackRate * rateMult));
+    const src = ctx.createBufferSource();
+    src.buffer = audioBuf;
+    src.playbackRate.setValueAtTime(rate, t0);
+
+    const gNode = ctx.createGain();
+    gNode.gain.setValueAtTime(Math.max(0.0001, take.gain * gainMult), t0);
+
+    let tail = src;
+    if (lowpassHz > 0) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(lowpassHz, t0);
+      tail.connect(lp);
+      tail = lp;
+    }
+    tail.connect(gNode);
+    gNode.connect(panner);
+
+    if (take.subLayer) {
+      triggerSubBassPunch(ctx, panner, t0, take.subLayer, gainMult);
+    }
+    src.onended = () => {
+      try {
+        src.disconnect();
+        gNode.disconnect();
+      } catch {
+        // Узел уже отключён
+      }
+    };
+    src.start(t0);
+    if (onDuration) onDuration(audioBuf.duration / rate + delay);
+  };
+
+  resetSfxCacheIfContextChanged(ctx);
+  const cached = decodedSfxCache.get(take.sampleKey);
+  if (cached) {
+    scheduleBuffer(cached);
+  } else {
+    requestDecodedStudioSample(ctx, take.sampleKey).then((buf) => {
+      if (buf) scheduleBuffer(buf);
+    });
+  }
+  return true;
+}
 let lastAmbientState = {
   enabled: false,
   activeTab: 'map',
@@ -56,6 +325,11 @@ function getSharedAudioBus() {
 
   if (sharedCtx.state === 'suspended') {
     sharedCtx.resume().catch(() => {});
+  }
+
+  // Автоматически предзагружаем все 24 реальных студийных сэмпла в RAM (мгновенно и без сети)
+  if (bankPreloadStartedForCtx !== sharedCtx) {
+    preloadStudioSfxBank(sharedCtx);
   }
 
   return { ctx: sharedCtx, out: sharedMasterOut };
@@ -478,108 +752,28 @@ export const playHistoricalSound = (type, enabled = true, extraParams = {}) => {
     }
 
     if (type === 'gallop' || type === 'cavalry') {
-      // Аутентичные копыта горской конницы по каменистой тропе (2 сдвинутых всадника + цокот подков)
-      const hoofOffsets = [0, 0.095, 0.195, 0.36, 0.455, 0.56, 0.045, 0.255, 0.505];
-      hoofOffsets.forEach((offset, idx) => {
-        const isLead = idx < 6;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(isLead ? 148 + (idx % 3) * 14 : 118, now + offset);
-        osc.frequency.exponentialRampToValueAtTime(42, now + offset + 0.065);
-        gain.gain.setValueAtTime((isLead ? 0.17 : 0.09) * masterVol, now + offset);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.075);
-        osc.connect(gain);
-        gain.connect(out);
-        osc.start(now + offset);
-        osc.stop(now + offset + 0.08);
-
-        // Короткий цокот железной подковы о известняк
-        const clackLen = Math.floor(ctx.sampleRate * 0.022);
-        const cBuf = ctx.createBuffer(1, clackLen, ctx.sampleRate);
-        const cCh = cBuf.getChannelData(0);
-        for (let i = 0; i < clackLen; i++) {
-          cCh[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.007));
-        }
-        const cSrc = ctx.createBufferSource();
-        cSrc.buffer = cBuf;
-        const cBp = ctx.createBiquadFilter();
-        cBp.type = 'bandpass';
-        cBp.frequency.setValueAtTime(2250 + (idx % 3) * 280, now + offset);
-        cBp.Q.setValueAtTime(3.0, now + offset);
-        const cGain = ctx.createGain();
-        cGain.gain.setValueAtTime((isLead ? 0.11 : 0.06) * masterVol, now + offset);
-        cSrc.connect(cBp);
-        cBp.connect(cGain);
-        cGain.connect(out);
-        cSrc.start(now + offset);
+      // Реальная студийная запись галопа конницы по каменистой горной тропе / буковой листве (3 дубля round-robin!)
+      const isSquadron = type === 'cavalry';
+      playStudioSample2D(ctx, out, type, masterVol, {
+        stereoPan: isSquadron ? -0.18 : 0,
+        gainMult: 1.0
       });
-    } else if (type === 'seal') {
-      // Аутентичная сургучная печать Имама Шамиля: шуршание воска + тяжёлый латунный штамп + отрыв печати
-      const waxLen = Math.floor(ctx.sampleRate * 0.09);
-      const waxBuf = ctx.createBuffer(1, waxLen, ctx.sampleRate);
-      const wCh = waxBuf.getChannelData(0);
-      for (let i = 0; i < waxLen; i++) {
-        wCh[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.03));
+      if (isSquadron) {
+        // Второй сдвинутый всадник в стерео-панораме для живого ощущения скачущей сотни муртазеков
+        playStudioSample2D(ctx, out, 'gallop', masterVol, {
+          delay: 0.11,
+          stereoPan: 0.24,
+          gainMult: 0.46,
+          rateMult: 0.94
+        });
       }
-      const wSrc = ctx.createBufferSource();
-      wSrc.buffer = waxBuf;
-      const wBp = ctx.createBiquadFilter();
-      wBp.type = 'bandpass';
-      wBp.frequency.setValueAtTime(980, now);
-      wBp.Q.setValueAtTime(1.8, now);
-      const wGain = ctx.createGain();
-      wGain.gain.setValueAtTime(0.16 * masterVol, now);
-      wSrc.connect(wBp);
-      wBp.connect(wGain);
-      wGain.connect(out);
-      wSrc.start(now);
-
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(118, now + 0.015);
-      osc.frequency.exponentialRampToValueAtTime(30, now + 0.22);
-      gain.gain.setValueAtTime(0.36 * masterVol, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-      osc.connect(gain);
-      gain.connect(out);
-      osc.start(now + 0.015);
-      osc.stop(now + 0.26);
-
-      const ring = ctx.createOscillator();
-      const rGain = ctx.createGain();
-      ring.type = 'triangle';
-      ring.frequency.setValueAtTime(760, now + 0.04);
-      ring.frequency.exponentialRampToValueAtTime(520, now + 0.14);
-      rGain.gain.setValueAtTime(0.065 * masterVol, now + 0.04);
-      rGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-      ring.connect(rGain);
-      rGain.connect(out);
-      ring.start(now + 0.04);
-      ring.stop(now + 0.16);
+    } else if (type === 'seal') {
+      // Реальный тяжёлый удар латунной печати Имама Шамиля + шелест сургучной грамоты и суб-импульс
+      playStudioSample2D(ctx, out, 'seal', masterVol, { gainMult: 1.0 });
+      playStudioSample2D(ctx, out, 'paper', masterVol, { delay: 0.04, gainMult: 0.36 });
     } else if (type === 'silver_chime') {
-      // Звон чеканного кубачинского серебра ордена Шамиля (4 чистых серебряных обертона + мягкий отзвук)
-      const silverPartials = [
-        [1865, 0.13, 0.85],
-        [2970, 0.085, 0.68],
-        [4420, 0.05, 0.48],
-        [6180, 0.028, 0.32]
-      ];
-      silverPartials.forEach(([freq, amp, dur], idx) => {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.012);
-        osc.frequency.exponentialRampToValueAtTime(freq * 0.996, now + dur);
-        g.gain.setValueAtTime(0.0001, now + idx * 0.012);
-        g.gain.linearRampToValueAtTime(amp * masterVol, now + idx * 0.012 + 0.006);
-        g.gain.exponentialRampToValueAtTime(0.0006, now + idx * 0.012 + dur);
-        osc.connect(g);
-        g.connect(out);
-        osc.start(now + idx * 0.012);
-        osc.stop(now + idx * 0.012 + dur + 0.02);
-      });
+      // Реальный звон чеканного кубачинского серебра ордена Шамиля
+      playStudioSample2D(ctx, out, 'silver_chime', masterVol, { gainMult: 1.0 });
     } else if (type === 'felt_thud') {
       // Глухой хлопок грубого горского войлока (дисциплинарный знак позора Низама)
       const osc = ctx.createOscillator();
@@ -607,134 +801,23 @@ export const playHistoricalSound = (type, enabled = true, extraParams = {}) => {
       osc.start(now);
       osc.stop(now + 0.03);
     } else if (type === 'rifle') {
-      // Кремнёвый штуцер мюрида: искра замка + резкий щелчок + горный отзвук
-      const sLen = Math.floor(ctx.sampleRate * 0.22);
-      const sBuf = ctx.createBuffer(1, sLen, ctx.sampleRate);
-      const sData = sBuf.getChannelData(0);
-      for (let i = 0; i < sLen; i++) {
-        sData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.042));
-      }
-      const sSrc = ctx.createBufferSource();
-      sSrc.buffer = sBuf;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1420, now);
-      bp.Q.setValueAtTime(1.3, now);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.24 * masterVol, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
-      sSrc.connect(bp);
-      bp.connect(g);
-      g.connect(out);
-      sSrc.start(now);
+      // Реальный выстрел антикварного кремнёвого штуцера XIX века с горным эхом
+      playStudioSample2D(ctx, out, 'rifle', masterVol, { gainMult: 1.0 });
     } else if (type === 'paper') {
-      // Шелест плотной архивной бумаги и карт Генерального штаба XIX века
-      const bufLen = Math.floor(ctx.sampleRate * 0.14);
-      const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-      const ch = buf.getChannelData(0);
-      for (let i = 0; i < bufLen; i++) {
-        ch[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / bufLen) * Math.exp(-i / (ctx.sampleRate * 0.09));
-      }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buf;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1650, now);
-      bp.Q.setValueAtTime(1.9, now);
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.14 * masterVol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      noise.connect(bp);
-      bp.connect(gain);
-      gain.connect(out);
-      noise.start(now);
+      // Реальный шелест плотной архивной бумаги и карт Генерального штаба XIX века
+      playStudioSample2D(ctx, out, 'paper', masterVol, { gainMult: 1.0 });
     } else if (type === 'cannon') {
-      // Залп горного единорога с 3-кратным эхом кавказских скал (0.0с / 0.26с / 0.56с)
-      const subOsc = ctx.createOscillator();
-      const subGain = ctx.createGain();
-      subOsc.type = 'sine';
-      subOsc.frequency.setValueAtTime(92, now);
-      subOsc.frequency.exponentialRampToValueAtTime(28, now + 0.32);
-      subGain.gain.setValueAtTime(0.36 * masterVol, now);
-      subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-      subOsc.connect(subGain);
-      subGain.connect(out);
-      subOsc.start(now);
-      subOsc.stop(now + 0.38);
-
-      [
-        [0, 0.44, 280, 0.52],
-        [0.26, 0.18, 195, 0.46],
-        [0.56, 0.09, 145, 0.42]
-      ].forEach(([delay, amp, cutoff, dur]) => {
-        const bufferSize = Math.floor(ctx.sampleRate * dur);
-        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * (dur * 0.32)));
-        }
-        const noise = ctx.createBufferSource();
-        noise.buffer = buffer;
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(cutoff, now + delay);
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(amp * masterVol, now + delay);
-        gain.gain.exponentialRampToValueAtTime(0.005, now + delay + dur);
-        noise.connect(filter);
-        filter.connect(gain);
-        gain.connect(out);
-        noise.start(now + delay);
-      });
+      // Реальный студийный залп 19-векового орудия с естественным грохотом и эхом кавказских скал
+      playStudioSample2D(ctx, out, 'cannon', masterVol, { gainMult: 1.0 });
     } else if (type === 'thunder') {
-      // Далёкий раскат грозы над Главным Кавказским хребтом
-      const bufLen = Math.floor(ctx.sampleRate * 1.15);
-      const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-      const ch = buf.getChannelData(0);
-      for (let i = 0; i < bufLen; i++) {
-        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.42));
-      }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buf;
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(135, now);
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.26 * masterVol, now);
-      gain.gain.exponentialRampToValueAtTime(0.002, now + 1.12);
-      noise.connect(lp);
-      lp.connect(gain);
-      gain.connect(out);
-      noise.start(now);
+      // Реальный раскат горной грозы над Главным Кавказским хребтом
+      playStudioSample2D(ctx, out, 'thunder', masterVol, { gainMult: 1.0 });
     } else if (type === 'blade') {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(920, now);
-      osc.frequency.exponentialRampToValueAtTime(2400, now + 0.08);
-      osc.frequency.exponentialRampToValueAtTime(680, now + 0.28);
-      gain.gain.setValueAtTime(0.15 * masterVol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-      osc.connect(gain);
-      gain.connect(out);
-      osc.start(now);
-      osc.stop(now + 0.31);
+      // Реальный звон выхваченной шашки / кинжала-кама из ножен
+      playStudioSample2D(ctx, out, 'blade', masterVol, { gainMult: 1.0 });
     } else if (type === 'horn') {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(196, now);
-      osc.frequency.setValueAtTime(246.94, now + 0.18);
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(600, now);
-      gain.gain.setValueAtTime(0.16 * masterVol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(out);
-      osc.start(now);
-      osc.stop(now + 0.56);
+      // Реальный глубокий горский боевой рог сбора сотен с реверберацией ущелья
+      playStudioSample2D(ctx, out, 'horn', masterVol, { gainMult: 1.0 });
     } else if (type === 'basin_ping') {
       // Акустический пеленг медного таза Хаджи-Юсуфа Сафарова:
       // Частота и звон зависят от дистанции русского минного подкопа D_mine (в саженях)
@@ -1247,238 +1330,63 @@ export const playSpatialBattleSound = (
 
     if (type === 'cannon_3d' || type === 'mortar_3d') {
       const isMortar = type === 'mortar_3d';
-      dryGain.gain.setValueAtTime(0.52 * vol, now);
-      wetSend.gain.setValueAtTime(0.68 * vol, now);
-
-      // 1. Низкочастотный удар порохового заряда
-      const subOsc = ctx.createOscillator();
-      const subGain = ctx.createGain();
-      subOsc.type = 'sine';
-      subOsc.frequency.setValueAtTime(isMortar ? 78 : 96, now);
-      subOsc.frequency.exponentialRampToValueAtTime(isMortar ? 28 : 34, now + 0.34);
-      subGain.gain.setValueAtTime(0.65, now);
-      subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-      subOsc.connect(subGain);
-      subGain.connect(panner);
-      subOsc.start(now);
-      subOsc.stop(now + 0.4);
-
-      // 2. Хлопок дульной волны и звон бронзового ствола единорога
-      const dur = isMortar ? 0.68 : 0.56;
-      const bLen = Math.floor(ctx.sampleRate * dur);
-      const bBuf = ctx.createBuffer(1, bLen, ctx.sampleRate);
-      const bData = bBuf.getChannelData(0);
-      for (let i = 0; i < bLen; i++) {
-        bData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * (isMortar ? 0.2 : 0.15)));
-      }
-      const nSrc = ctx.createBufferSource();
-      nSrc.buffer = bBuf;
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(isMortar ? 380 : 540, now);
-      lp.frequency.exponentialRampToValueAtTime(145, now + dur);
-      nSrc.connect(lp);
-      lp.connect(panner);
-      nSrc.start(now);
-
-      const ringOsc = ctx.createOscillator();
-      const ringGain = ctx.createGain();
-      ringOsc.type = 'triangle';
-      ringOsc.frequency.setValueAtTime(isMortar ? 265 : 342, now);
-      ringOsc.frequency.exponentialRampToValueAtTime(190, now + 0.24);
-      ringGain.gain.setValueAtTime(0.14, now);
-      ringGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-      ringOsc.connect(ringGain);
-      ringGain.connect(panner);
-      ringOsc.start(now);
-      ringOsc.stop(now + 0.28);
-
-      releaseVoice(0.75);
+      dryGain.gain.setValueAtTime(0.76 * vol, now);
+      wetSend.gain.setValueAtTime((isMortar ? 0.68 : 0.58) * vol, now);
+      playStudioSampleIntoPanner(ctx, panner, type, {
+        gainMult: 1.0,
+        onDuration: (d) => releaseVoice(Math.max(1.2, d + 0.45))
+      });
+      releaseVoice(3.1);
     } else if (type === 'explosion_3d' || type === 'camouflet_3d') {
       const isCamouflet = type === 'camouflet_3d';
-      dryGain.gain.setValueAtTime(0.56 * vol, now);
-      wetSend.gain.setValueAtTime(0.72 * vol, now);
-
-      const rumbleOsc = ctx.createOscillator();
-      const rumbleGain = ctx.createGain();
-      rumbleOsc.type = 'sine';
-      rumbleOsc.frequency.setValueAtTime(isCamouflet ? 62 : 84, now);
-      rumbleOsc.frequency.exponentialRampToValueAtTime(22, now + 0.55);
-      rumbleGain.gain.setValueAtTime(0.72, now);
-      rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
-      rumbleOsc.connect(rumbleGain);
-      rumbleGain.connect(panner);
-      rumbleOsc.start(now);
-      rumbleOsc.stop(now + 0.6);
-
-      // Разрыв бомбы + осыпь каменного щебня по склону
-      const eLen = Math.floor(ctx.sampleRate * 0.82);
-      const eBuf = ctx.createBuffer(1, eLen, ctx.sampleRate);
-      const eData = eBuf.getChannelData(0);
-      for (let i = 0; i < eLen; i++) {
-        const t = i / ctx.sampleRate;
-        const main = Math.exp(-t / 0.19);
-        const debris = t > 0.08 ? Math.exp(-(t - 0.08) / 0.28) * 0.35 * (Math.sin(t * 95) > 0.2 ? 1 : 0.2) : 0;
-        eData[i] = (Math.random() * 2 - 1) * (main + debris);
-      }
-      const eSrc = ctx.createBufferSource();
-      eSrc.buffer = eBuf;
-      const eFilter = ctx.createBiquadFilter();
-      eFilter.type = 'lowpass';
-      eFilter.frequency.setValueAtTime(isCamouflet ? 320 : 780, now);
-      eFilter.frequency.exponentialRampToValueAtTime(160, now + 0.8);
-      eSrc.connect(eFilter);
-      eFilter.connect(panner);
-      eSrc.start(now);
-
-      releaseVoice(0.88);
+      dryGain.gain.setValueAtTime((isCamouflet ? 0.86 : 0.78) * vol, now);
+      wetSend.gain.setValueAtTime((isCamouflet ? 0.74 : 0.62) * vol, now);
+      playStudioSampleIntoPanner(ctx, panner, type, {
+        gainMult: 1.0,
+        lowpassHz: isCamouflet ? 2400 : 0,
+        onDuration: (d) => releaseVoice(Math.max(1.4, d + 0.45))
+      });
+      releaseVoice(3.3);
     } else if (type === 'rifle_murid_3d' || type === 'rifle_imperial_3d') {
-      const isMurid = type === 'rifle_murid_3d';
-      dryGain.gain.setValueAtTime(0.24 * vol, now);
-      wetSend.gain.setValueAtTime(0.38 * vol, now);
-
-      const sLen = Math.floor(ctx.sampleRate * 0.19);
-      const sBuf = ctx.createBuffer(1, sLen, ctx.sampleRate);
-      const sData = sBuf.getChannelData(0);
-      for (let i = 0; i < sLen; i++) {
-        sData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.036));
-      }
-      const sSrc = ctx.createBufferSource();
-      sSrc.buffer = sBuf;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(isMurid ? 1380 : 860, now);
-      bp.Q.setValueAtTime(1.4, now);
-      sSrc.connect(bp);
-      bp.connect(panner);
-      sSrc.start(now);
-
-      const snapOsc = ctx.createOscillator();
-      const snapGain = ctx.createGain();
-      snapOsc.type = 'triangle';
-      snapOsc.frequency.setValueAtTime(isMurid ? 310 : 210, now);
-      snapOsc.frequency.exponentialRampToValueAtTime(68, now + 0.055);
-      snapGain.gain.setValueAtTime(0.26, now);
-      snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      snapOsc.connect(snapGain);
-      snapGain.connect(panner);
-      snapOsc.start(now);
-      snapOsc.stop(now + 0.065);
-
-      releaseVoice(0.24);
-    } else if (type === 'ricochet_3d') {
-      dryGain.gain.setValueAtTime(0.14 * vol, now);
-      wetSend.gain.setValueAtTime(0.28 * vol, now);
-
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(2480, now + 0.03);
-      osc.frequency.exponentialRampToValueAtTime(640, now + 0.24);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.32, now + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-      osc.connect(gain);
-      gain.connect(panner);
-      osc.start(now + 0.03);
-      osc.stop(now + 0.26);
-
-      releaseVoice(0.3);
-    } else if (type === 'felling_axes_3d') {
-      dryGain.gain.setValueAtTime(0.38 * vol, now);
-      wetSend.gain.setValueAtTime(0.34 * vol, now);
-
-      // 3 тяжёлых удара топоров горцев и треск падающего бука в засеку
-      [0.0, 0.22, 0.44].forEach((off) => {
-        const chopOsc = ctx.createOscillator();
-        const chopGain = ctx.createGain();
-        chopOsc.type = 'triangle';
-        chopOsc.frequency.setValueAtTime(168, now + off);
-        chopOsc.frequency.exponentialRampToValueAtTime(58, now + off + 0.09);
-        chopGain.gain.setValueAtTime(0.45, now + off);
-        chopGain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.1);
-        chopOsc.connect(chopGain);
-        chopGain.connect(panner);
-        chopOsc.start(now + off);
-        chopOsc.stop(now + off + 0.11);
-      });
-
-      const cLen = Math.floor(ctx.sampleRate * 0.55);
-      const cBuf = ctx.createBuffer(1, cLen, ctx.sampleRate);
-      const cData = cBuf.getChannelData(0);
-      for (let i = 0; i < cLen; i++) {
-        cData[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / cLen) * Math.exp(-i / (ctx.sampleRate * 0.28));
-      }
-      const crashSrc = ctx.createBufferSource();
-      crashSrc.buffer = cBuf;
-      const crashBp = ctx.createBiquadFilter();
-      crashBp.type = 'lowpass';
-      crashBp.frequency.setValueAtTime(640, now + 0.52);
-      crashSrc.connect(crashBp);
-      crashBp.connect(panner);
-      crashSrc.start(now + 0.52);
-
-      releaseVoice(1.12);
-    } else if (type === 'dagger_charge_3d') {
-      dryGain.gain.setValueAtTime(0.36 * vol, now);
+      dryGain.gain.setValueAtTime(0.42 * vol, now);
       wetSend.gain.setValueAtTime(0.46 * vol, now);
-
-      // Боевой рог наиба + звон выхваченных кинжалов-кама
-      const hornOsc = ctx.createOscillator();
-      const hornFilter = ctx.createBiquadFilter();
-      const hornGain = ctx.createGain();
-      hornOsc.type = 'sawtooth';
-      hornOsc.frequency.setValueAtTime(196, now);
-      hornOsc.frequency.setValueAtTime(293.66, now + 0.16);
-      hornFilter.type = 'lowpass';
-      hornFilter.frequency.setValueAtTime(680, now);
-      hornGain.gain.setValueAtTime(0.36, now);
-      hornGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
-      hornOsc.connect(hornFilter);
-      hornFilter.connect(hornGain);
-      hornGain.connect(panner);
-      hornOsc.start(now);
-      hornOsc.stop(now + 0.6);
-
-      const bladeOsc = ctx.createOscillator();
-      const bladeGain = ctx.createGain();
-      bladeOsc.type = 'sawtooth';
-      bladeOsc.frequency.setValueAtTime(980, now + 0.08);
-      bladeOsc.frequency.exponentialRampToValueAtTime(2650, now + 0.18);
-      bladeOsc.frequency.exponentialRampToValueAtTime(760, now + 0.38);
-      bladeGain.gain.setValueAtTime(0.24, now + 0.08);
-      bladeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-      bladeOsc.connect(bladeGain);
-      bladeGain.connect(panner);
-      bladeOsc.start(now + 0.08);
-      bladeOsc.stop(now + 0.42);
-
-      releaseVoice(0.66);
-    } else if (type === 'eagle_cry_3d') {
-      dryGain.gain.setValueAtTime(0.11 * vol, now);
-      wetSend.gain.setValueAtTime(0.34 * vol, now);
-
-      [0.0, 0.24].forEach((off, idx) => {
-        const osc = ctx.createOscillator();
-        const bp = ctx.createBiquadFilter();
-        const g = ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(idx === 0 ? 2280 : 2120, now + off);
-        osc.frequency.exponentialRampToValueAtTime(1580, now + off + 0.2);
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(1950, now + off);
-        bp.Q.setValueAtTime(5.5, now + off);
-        g.gain.setValueAtTime(0.001, now + off);
-        g.gain.linearRampToValueAtTime(0.32, now + off + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.22);
-        osc.connect(bp);
-        bp.connect(g);
-        g.connect(panner);
-        osc.start(now + off);
-        osc.stop(now + off + 0.23);
+      playStudioSampleIntoPanner(ctx, panner, type, {
+        gainMult: 1.0,
+        onDuration: (d) => releaseVoice(Math.max(0.9, d + 0.35))
       });
-
-      releaseVoice(0.55);
+      releaseVoice(2.0);
+    } else if (type === 'ricochet_3d') {
+      dryGain.gain.setValueAtTime(0.36 * vol, now);
+      wetSend.gain.setValueAtTime(0.38 * vol, now);
+      playStudioSampleIntoPanner(ctx, panner, 'ricochet_3d', {
+        gainMult: 1.0,
+        onDuration: (d) => releaseVoice(Math.max(0.65, d + 0.3))
+      });
+      releaseVoice(1.3);
+    } else if (type === 'felling_axes_3d') {
+      dryGain.gain.setValueAtTime(0.66 * vol, now);
+      wetSend.gain.setValueAtTime(0.44 * vol, now);
+      playStudioSampleIntoPanner(ctx, panner, 'felling_axes_3d', {
+        gainMult: 1.0,
+        onDuration: (d) => releaseVoice(Math.max(1.6, d + 0.4))
+      });
+      releaseVoice(3.2);
+    } else if (type === 'dagger_charge_3d') {
+      // Кинематографическая многослойная атака мюридов: боевой рог + сталь кинжалов + топот прорыва
+      dryGain.gain.setValueAtTime(0.68 * vol, now);
+      wetSend.gain.setValueAtTime(0.52 * vol, now);
+      playStudioSampleIntoPanner(ctx, panner, 'horn', { delay: 0.0, gainMult: 0.82 });
+      playStudioSampleIntoPanner(ctx, panner, 'blade', { delay: 0.12, gainMult: 0.88 });
+      playStudioSampleIntoPanner(ctx, panner, 'gallop', { delay: 0.06, gainMult: 0.42, rateMult: 1.04 });
+      releaseVoice(2.9);
+    } else if (type === 'eagle_cry_3d') {
+      dryGain.gain.setValueAtTime(0.28 * vol, now);
+      wetSend.gain.setValueAtTime(0.48 * vol, now);
+      playStudioSampleIntoPanner(ctx, panner, 'eagle_cry_3d', {
+        gainMult: 1.0,
+        onDuration: (d) => releaseVoice(Math.max(0.9, d + 0.45))
+      });
+      releaseVoice(1.9);
     } else {
       releaseVoice(0.1);
     }

@@ -129,6 +129,11 @@ import {
   scheduleDelayedConsequence
 } from '../src/game/naibPoliticsEngine.js';
 import {
+  EMBEDDED_SFX_BANK,
+  SFX_CUE_GROUPS,
+  selectStudioSfxTake
+} from '../src/data/embeddedSfxAssets.js';
+import {
   ADAPTIVE_MUSIC_LAYERS,
   AUDIO_MIXER_STORAGE_KEY,
   DEFAULT_AUDIO_MIXER_CONFIG,
@@ -2700,5 +2705,93 @@ test('124. resolveDioramaHudBadges cycles Day->Sunset->Night and Clear->Rain->Sn
     assert.equal(hud.nextWeatherMode, expW);
     assert.equal(detectCyrillicLeaksInEnglishText(hud.tod.en).leakCount, 0);
     assert.equal(detectCyrillicLeaksInEnglishText(hud.weather.en).leakCount, 0);
+  });
+});
+
+test('125. EMBEDDED_SFX_BANK ships 24 valid base64 MP3 studio recordings with valid audio headers', () => {
+  const keys = Object.keys(EMBEDDED_SFX_BANK);
+  assert.equal(keys.length, 24);
+  keys.forEach((key) => {
+    const uri = EMBEDDED_SFX_BANK[key];
+    assert.ok(uri.startsWith('data:audio/mpeg;base64,'), `${key} missing audio/mpeg data URI prefix`);
+    const raw = Buffer.from(uri.slice('data:audio/mpeg;base64,'.length), 'base64');
+    assert.ok(raw.length > 2500, `${key} MP3 payload unexpectedly tiny (${raw.length} B)`);
+    // Valid MP3 frame sync (0xFF 0xE0..0xFF) or ID3v2 header ("ID3")
+    const hasId3 = raw[0] === 0x49 && raw[1] === 0x44 && raw[2] === 0x33;
+    const hasMp3Sync = raw[0] === 0xff && (raw[1] & 0xe0) === 0xe0;
+    assert.ok(hasId3 || hasMp3Sync, `${key} does not start with valid ID3 or MP3 frame header`);
+  });
+});
+
+test('126. SFX_CUE_GROUPS covers all core battle, cavalry, artillery, and foley cues with valid bank references', () => {
+  const requiredCues = [
+    'cannon',
+    'cannon_3d',
+    'mortar_3d',
+    'explosion_3d',
+    'camouflet_3d',
+    'gallop',
+    'cavalry',
+    'rifle',
+    'rifle_murid_3d',
+    'rifle_imperial_3d',
+    'ricochet_3d',
+    'blade',
+    'horn',
+    'felling_axes_3d',
+    'eagle_cry_3d',
+    'thunder',
+    'silver_chime',
+    'paper',
+    'seal'
+  ];
+  requiredCues.forEach((cue) => {
+    const grp = SFX_CUE_GROUPS[cue];
+    assert.ok(grp, `Missing SFX_CUE_GROUPS entry for ${cue}`);
+    assert.ok(Array.isArray(grp.keys) && grp.keys.length >= 1);
+    grp.keys.forEach((k) => {
+      assert.ok(EMBEDDED_SFX_BANK[k], `Cue ${cue} references missing bank key ${k}`);
+    });
+    assert.ok(grp.gain > 0 && grp.gain <= 1.2);
+    assert.ok(grp.pitchMin >= 0.8 && grp.pitchMax <= 1.2 && grp.pitchMin <= grp.pitchMax);
+  });
+  assert.ok(SFX_CUE_GROUPS.gallop.keys.length >= 3, 'Cavalry gallop should have 3 distinct studio variations');
+  assert.ok(SFX_CUE_GROUPS.cannon_3d.keys.length >= 2, 'Cannon 3D should have multi-take variations');
+  assert.ok(SFX_CUE_GROUPS.explosion_3d.keys.length >= 2, 'Explosion 3D should have multi-take variations');
+});
+
+test('127. selectStudioSfxTake cycles multi-take variations via round-robin with bounded pitch jitter', () => {
+  const cursor = new Map();
+  const g1 = selectStudioSfxTake('gallop', cursor, () => 0.0);
+  const g2 = selectStudioSfxTake('gallop', cursor, () => 0.5);
+  const g3 = selectStudioSfxTake('gallop', cursor, () => 1.0);
+  const g4 = selectStudioSfxTake('gallop', cursor, () => 0.25);
+
+  assert.equal(g1.sampleKey, 'gallop_1');
+  assert.equal(g2.sampleKey, 'gallop_2');
+  assert.equal(g3.sampleKey, 'gallop_3');
+  assert.equal(g4.sampleKey, 'gallop_1');
+  assert.equal(g1.playbackRate, SFX_CUE_GROUPS.gallop.pitchMin);
+  assert.equal(g3.playbackRate, SFX_CUE_GROUPS.gallop.pitchMax);
+  assert.equal(selectStudioSfxTake('nonexistent_cue', cursor), null);
+});
+
+test('128. FOLEY_SOUNDBOARD_CATALOG battle and march cues resolve cleanly to studio recordings', () => {
+  const delegatedMap = {
+    cannon_echo: 'cannon_3d',
+    rifle_ricochet: 'rifle_murid_3d',
+    felling_axes: 'felling_axes_3d',
+    eagle_cry: 'eagle_cry_3d'
+  };
+  const studioChecked = FOLEY_SOUNDBOARD_CATALOG.filter(
+    (item) => item.category === 'battle' || item.category === 'march'
+  );
+  assert.ok(studioChecked.length >= 9);
+  studioChecked.forEach((item) => {
+    const resolvedCue = delegatedMap[item.id] || item.id;
+    assert.ok(
+      SFX_CUE_GROUPS[resolvedCue],
+      `Soundboard cue ${item.id} (${resolvedCue}) is not wired to the studio CC0 SFX bank`
+    );
   });
 });

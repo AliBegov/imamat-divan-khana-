@@ -771,7 +771,10 @@ export default function App() {
 
   // Запуск 3D-снаряда (навесная пудовая мортира / настильный горный единорог / штуцерный залп)
   const handleLaunch3DProjectile = (shotType) => {
-    playHistoricalSound(shotType === 'camouflet_3d' ? 'cannon' : 'cannon', soundEnabled);
+    // В WebGL2-диораме пространственный 3D-звук выстрела и разрыва запускает сам 3D-движок без дублирования
+    if (canvas3DRef.current) {
+      playHistoricalSound('cannon', soundEnabled);
+    }
 
     if (shotType === 'camouflet_3d') {
       explosionsRef.current.push({
@@ -9740,7 +9743,18 @@ export default function App() {
       tacticalMovesUsed: bypassQuota ? prev.tacticalMovesUsed : prev.tacticalMovesUsed + 1
     }));
 
-    playHistoricalSound(actionType === 'night_sortie' ? 'blade' : 'cannon', soundEnabled);
+    // В режиме 2D-плана проигрываем точный студийный 2D-эффект; в 3D-ущелье звучит пространственный HRTF-эффект
+    if (!siegeInline3D || activeTab !== 'siege') {
+      const sfx2d =
+        actionType === 'sharpshooters'
+          ? 'rifle'
+          : actionType === 'night_sortie'
+          ? 'blade'
+          : actionType === 'repair_blindage'
+          ? 'seal'
+          : 'cannon';
+      playHistoricalSound(sfx2d, soundEnabled);
+    }
 
     const isCounterStrike = Boolean(
       enemyAssaultVector && deployedSector === enemyAssaultVector.counterSectorId
@@ -10033,10 +10047,20 @@ export default function App() {
       tacticalMovesUsed: bypassQuota ? prev.tacticalMovesUsed : prev.tacticalMovesUsed + 1
     }));
 
-    playHistoricalSound(
-      actionType === 'dagger_charge' || actionType === 'convoy_strike' ? 'blade' : 'cannon',
-      soundEnabled
-    );
+    // В 3D-лесу пространственный звук запускает ForestAmbush3DViewport; в 2D-схеме играем точный студийный сэмпл
+    const forest3DMounted =
+      typeof document !== 'undefined' && Boolean(document.querySelector('canvas[data-cam-pitch]'));
+    if (!forest3DMounted) {
+      const forestSfx =
+        actionType === 'fell_beeches'
+          ? 'felling_axes'
+          : actionType === 'crossfire'
+          ? 'rifle'
+          : actionType === 'dagger_charge'
+          ? 'blade'
+          : 'cannon';
+      playHistoricalSound(forestSfx, soundEnabled);
+    }
     const seg = splineSegments[selectedSplineIdx];
     const echAtSeg = splineEchelons.find((e) => e.segmentIdx === selectedSplineIdx) || null;
     const nextStep = ambushStep + 1;

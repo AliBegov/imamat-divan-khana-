@@ -7,7 +7,7 @@ import {
   FOLEY_SOUNDBOARD_CATALOG,
   computeBusGains
 } from '../../game/adaptiveAudioEngine.js';
-import { playHistoricalSound } from '../../game/audio.js';
+import { getStudioSfxBankStatus, playHistoricalSound, preloadStudioSfxBank } from '../../game/audio.js';
 
 export default function AudioMixerModal({
   adaptiveMusicState = null,
@@ -22,6 +22,7 @@ export default function AudioMixerModal({
 }) {
   const [lastAuditionedId, setLastAuditionedId] = useState(null);
   const [auditionLatencyMs, setAuditionLatencyMs] = useState(null);
+  const [bankStatus, setBankStatus] = useState(() => getStudioSfxBankStatus());
 
   const gains = computeBusGains(audioMixerConfig, soundEnabled);
   const activeLayerId = adaptiveMusicState?.layer || 'council';
@@ -37,6 +38,7 @@ export default function AudioMixerModal({
     const elapsed = Math.max(0.1, Number(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0).toFixed(1)));
     setLastAuditionedId(sfxId);
     setAuditionLatencyMs(elapsed);
+    preloadStudioSfxBank().then(() => setBankStatus(getStudioSfxBankStatus()));
   };
 
   const displayLatency = auditionLatencyMs ?? lastActionLatencyMs;
@@ -48,8 +50,8 @@ export default function AudioMixerModal({
           <div>
             <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 block">
               {t(
-                'АДАПТИВНЫЙ ЗВУК 4.0 • СОВЕТ → МАРШ → БОЙ • ZERO-ASSET WEB AUDIO DSP',
-                'ADAPTIVE AUDIO 4.0 • COUNCIL → MARCH → BATTLE • ZERO-ASSET WEB AUDIO DSP'
+                `СТУДИЙНЫЙ АУДИО-ДВИЖОК 5.0 • ${bankStatus.total} ЗАПИСИ CC0 • 3D HRTF И ЭХО УЩЕЛЬЯ`,
+                `STUDIO AUDIO ENGINE 5.0 • ${bankStatus.total} CC0 RECORDINGS • 3D HRTF & CANYON REVERB`
               )}
             </span>
             <h2 className="text-base sm:text-lg font-bold font-serif text-stone-100">
