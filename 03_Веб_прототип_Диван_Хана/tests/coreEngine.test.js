@@ -41,6 +41,22 @@ import {
   SEASON_CLIMATE_MODIFIERS
 } from '../src/data/campaignData.js';
 import {
+  GUNIB_SECTORS,
+  GUNIB_WAVE_META,
+  computeGunibRimIntegrity,
+  createInitialGunibState,
+  evaluateGunibVictoryStatus,
+  executeGunibPlateauAction
+} from '../src/game/gunibPlateauEngine.js';
+import {
+  HISTORICAL_CHALLENGES,
+  computeChallengeCompletionStats,
+  evaluateChallengeResult,
+  getChallengeById,
+  loadChallengeMedals,
+  saveChallengeMedal
+} from '../src/game/historicalChallenges.js';
+import {
   MOD_FILE_EXTENSION,
   MOD_PACKAGE_SCHEMA_VERSION,
   POST_CRIMEAN_ACT5_CRISES,
@@ -3274,4 +3290,151 @@ test('145. Steam Workshop .imamat-mod.json flagship & 60s Trailer Timeline v2.6 
     assert.equal(detectCyrillicLeaksInEnglishText(s.voEn).ok, true);
     assert.equal(detectCyrillicLeaksInEnglishText(s.lowerThirdEn).ok, true);
   });
+});
+
+test('146. Upper Gunib 1859 plateau catalog & createInitialGunibState honor 4 Crimean branches with 0 EN leaks', () => {
+  assert.equal(GUNIB_SECTORS.length, 4);
+  assert.equal(GUNIB_WAVE_META.length, 4);
+
+  GUNIB_SECTORS.forEach((s) => {
+    assert.equal(detectCyrillicLeaksInEnglishText(s.shortEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(s.nameEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(s.loreEn).ok, true);
+  });
+  GUNIB_WAVE_META.forEach((w) => {
+    assert.equal(detectCyrillicLeaksInEnglishText(w.titleEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(w.briefEn).ok, true);
+  });
+
+  const stTrabzon = createInitialGunibState({ postCrimeanBranch: 'trabzon_arsenal' });
+  const stParis = createInitialGunibState({ postCrimeanBranch: 'paris_neutrality' });
+  assert.ok(stTrabzon.powderReserve > stParis.powderReserve);
+  assert.equal(stTrabzon.columns.length, 3);
+  assert.equal(computeGunibRimIntegrity(stTrabzon), 97);
+  assert.equal(detectCyrillicLeaksInEnglishText(stTrabzon.lastActionSummaryEn).ok, true);
+});
+
+test('147. executeGunibPlateauAction drives all 5 plateau orders, resource guards & victory outcomes', () => {
+  let st = createInitialGunibState({ postCrimeanBranch: 'alazani_offensive' });
+  const r1 = executeGunibPlateauAction(st, 'rock_avalanche', 'gates', { gazyrCharges: 18 });
+  assert.equal(r1.blocked, false);
+  assert.equal(r1.resultDelta.powderUsed, 0);
+  assert.equal(r1.feedEvent.replayKind, 'gunib_avalanche');
+  assert.equal(detectCyrillicLeaksInEnglishText(r1.feedEvent.titleEn).ok, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(r1.feedEvent.subtitleEn).ok, true);
+  st = r1.nextState;
+  assert.equal(st.bouldersRemaining, 3);
+
+  const r2 = executeGunibPlateauAction(st, 'plateau_canister', 'cliff_trail', { gazyrCharges: 18 });
+  assert.equal(r2.blocked, false);
+  assert.equal(r2.resultDelta.powderUsed, 4);
+  st = r2.nextState;
+
+  const r3 = executeGunibPlateauAction(st, 'fog_sniper_screen', 'birch_grove', { gazyrCharges: 18 });
+  assert.equal(r3.blocked, false);
+  assert.equal(r3.resultDelta.gazyrUsed, 2);
+  st = r3.nextState;
+
+  const r4 = executeGunibPlateauAction(st, 'kindjal_countercharge', 'gates', { gazyrCharges: 16 });
+  assert.equal(r4.blocked, false);
+  st = r4.nextState;
+
+  // Проверка блокировки при нехватке газырей
+  const blockedSniper = executeGunibPlateauAction(st, 'fog_sniper_screen', 'gates', { gazyrCharges: 1 });
+  assert.equal(blockedSniper.blocked, true);
+
+  // Проверка развязки в Берёзовой роще (прорыв при высокой морали ветви alazani_offensive)
+  const r5 = executeGunibPlateauAction(st, 'parley_or_breakout', 'birch_grove', { gazyrCharges: 14 });
+  assert.equal(r5.blocked, false);
+  const verdict = evaluateGunibVictoryStatus(r5.nextState);
+  assert.equal(verdict.isVictory, true);
+  assert.ok(['repelled_storm', 'mountain_breakout', 'honorable_parley'].includes(verdict.outcomeKey));
+  assert.equal(detectCyrillicLeaksInEnglishText(verdict.headlineEn).ok, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(verdict.epilogueEn).ok, true);
+});
+
+test('148. resolveReplayCameraFocus & buildTacticalDebriefSummary support Upper Gunib 3D plateau natively', () => {
+  const focus = resolveReplayCameraFocus({ arena: 'gunib', sectorId: 'cliff_trail', replayKind: 'gunib_avalanche' }, 'gunib');
+  assert.equal(focus.arena, 'gunib');
+  assert.equal(focus.presetId, 'cliff_trail');
+  assert.ok(Math.abs(focus.panZ - -6.2) < 1e-6);
+
+  let st = createInitialGunibState({ postCrimeanBranch: 'shali_consolidation' });
+  st = executeGunibPlateauAction(st, 'rock_avalanche', 'gates', { gazyrCharges: 18 }).nextState;
+  st = executeGunibPlateauAction(st, 'plateau_canister', 'cliff_trail', { gazyrCharges: 18 }).nextState;
+  st = executeGunibPlateauAction(st, 'parley_or_breakout', 'birch_grove', { gazyrCharges: 18 }).nextState;
+
+  const summary = buildTacticalDebriefSummary({
+    tacticalMode: 'gunib_plateau',
+    activeTacticalNaibate: INITIAL_NAIBATES[0],
+    tacticalBattleSession: {
+      pressureDropAccum: st.pressureDropAccum,
+      capturedPowderPoods: 8,
+      capturedSilverRubles: 420,
+      expendedPowderPoods: 4,
+      garrisonCasualties: st.totalCasualties
+    },
+    gunibState: st
+  });
+  assert.equal(summary.isVictory, true);
+  assert.ok(summary.modeLabelRu.includes('Верхний Гуниб'));
+  assert.ok(summary.modeLabelEn.includes('Upper Gunib'));
+  assert.equal(detectCyrillicLeaksInEnglishText(summary.modeLabelEn).ok, true);
+});
+
+test('149. HISTORICAL_CHALLENGES covers all 5 trials across all 3 tactical 3D arenas with 0 EN Cyrillic leaks', () => {
+  assert.equal(HISTORICAL_CHALLENGES.length, 5);
+  const arenas = new Set(HISTORICAL_CHALLENGES.map((c) => c.arenaMode));
+  assert.equal(arenas.has('milyutin_siege'), true);
+  assert.equal(arenas.has('forest_spline'), true);
+  assert.equal(arenas.has('gunib_plateau'), true);
+
+  HISTORICAL_CHALLENGES.forEach((ch) => {
+    assert.ok(getChallengeById(ch.id));
+    [ch.difficultyEn, ch.badgeEn, ch.titleEn, ch.subtitleEn, ch.objectiveEn, ch.sRankCriteriaEn].forEach((str) => {
+      assert.equal(detectCyrillicLeaksInEnglishText(str).ok, true, `Cyrillic leak in ${ch.id}: ${str}`);
+    });
+  });
+});
+
+test('150. evaluateChallengeResult & saveChallengeMedal preserve best S/A/B/C rank and compute commander mastery tier', () => {
+  const mem = {};
+  const mockStorage = {
+    getItem: (k) => mem[k] || null,
+    setItem: (k, v) => {
+      mem[k] = String(v);
+    }
+  };
+
+  const dargoGold = evaluateChallengeResult('trial_dargo_1845', {
+    isVictory: true,
+    pressureDrop: 28,
+    finalCasualties: 22,
+    enemyLoss: 850,
+    severMapSupplyLine: true
+  });
+  assert.equal(dargoGold.grade, 'S');
+  assert.equal(dargoGold.completed, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(dargoGold.nextTipEn).ok, true);
+
+  saveChallengeMedal('trial_dargo_1845', dargoGold, mockStorage);
+  // Повторное прохождение с более слабым рангом B не должно ухудшать сохранённый ранг S
+  saveChallengeMedal(
+    'trial_dargo_1845',
+    { completed: true, grade: 'B', score: 300, completedAt: '2026-12-06T12:00:00Z' },
+    mockStorage
+  );
+  const loaded = loadChallengeMedals(mockStorage);
+  assert.equal(loaded.trial_dargo_1845.grade, 'S');
+  assert.equal(loaded.trial_dargo_1845.attempts, 2);
+
+  // Проходим все 5 испытаний на ранг S → звание «Великий Мудир Имамата (5/5 S)»
+  HISTORICAL_CHALLENGES.forEach((ch) => {
+    saveChallengeMedal(ch.id, { completed: true, grade: 'S', score: 1200 }, mockStorage);
+  });
+  const stats = computeChallengeCompletionStats(loadChallengeMedals(mockStorage));
+  assert.equal(stats.completedCount, 5);
+  assert.equal(stats.goldSCount, 5);
+  assert.ok(stats.tierRu.includes('5/5 S'));
+  assert.equal(detectCyrillicLeaksInEnglishText(stats.tierEn).ok, true);
 });

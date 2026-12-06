@@ -11,10 +11,19 @@ import { playHistoricalSound } from '../../game/audio.js';
 import { TACTICAL_STANCES } from '../../game/tacticalBattleEngine.js';
 import GorgeCutaway3DViewport from './GorgeCutaway3DViewport.jsx';
 import ForestAmbush3DViewport from './ForestAmbush3DViewport.jsx';
+import GunibPlateau3DViewport from './GunibPlateau3DViewport.jsx';
 import TacticalDebriefModal from '../modals/TacticalDebriefModal.jsx';
+import {
+  computeGunibRimIntegrity,
+  evaluateGunibVictoryStatus,
+  GUNIB_SECTORS,
+  GUNIB_WAVE_META
+} from '../../game/gunibPlateauEngine.js';
+import { evaluateChallengeResult } from '../../game/historicalChallenges.js';
 
 export default function SiegeTab({
   active3DTerrain,
+  activeChallenge = null,
   activeTacticalEncounter,
   activeTacticalNaibate,
   ambushLog,
@@ -28,6 +37,7 @@ export default function SiegeTab({
   deploymentStance = 'high_ridge',
   enemyAssaultVector = null,
   forestStealthPct = 75,
+  gunibState = null,
   handleApplyTacticalBattleResult,
   handleAutoResolveTacticalBattle,
   handleCanvasPointerDown,
@@ -35,19 +45,24 @@ export default function SiegeTab({
   handleCanvasPointerUp,
   handleChangeDeploymentStance,
   handleEnterTacticalDiorama,
+  handleGunibAction,
   handleLaunch3DProjectile,
   handleReloadGazyrs,
+  handleResetGunibBattle,
   handleResetSplineAmbush,
   handleSplineAmbushAction,
   handleTacticalAction,
+  lastGunibEvent = null,
   liveImperialColumns = [],
   mortarAngle3D = 58,
   naibates,
+  onOpenChallengesModal,
   selectedSiegeZone,
   selectedSplineIdx,
   setActiveTab,
   setCam3D,
   setDeployedSector: propSetDeployedSector,
+  setGunibSelectedSector,
   setMortarAngle3D,
   setSelectedSiegeZone,
   setSelectedSplineIdx,
@@ -145,23 +160,30 @@ export default function SiegeTab({
 
   const avgSplineCohesion =
     (splineEchelons || []).reduce((s, e) => s + e.cohesion, 0) / Math.max(1, (splineEchelons || []).length);
+  const gunibStatus = evaluateGunibVictoryStatus(gunibState);
+  const gunibRimIntegrity = computeGunibRimIntegrity(gunibState);
   const isBattleVictoryReady =
-    (tacticalBattleSession.pressureDropAccum || 0) >= 18 ||
-    (siegeState.russianMorale ?? 78) <= 48 ||
-    avgSplineCohesion <= 52;
-  const battleProgressPct = Math.min(
-    100,
-    Math.max(
-      8,
-      Math.round(
-        Math.max(
-          ((tacticalBattleSession.pressureDropAccum || 0) / 18) * 100,
-          ((82 - (siegeState.russianMorale ?? 78)) / 34) * 100,
-          ((72 - avgSplineCohesion) / 20) * 100
-        )
-      )
-    )
-  );
+    tacticalMode === 'gunib_plateau'
+      ? gunibStatus.isVictory || gunibStatus.readyToConclude
+      : (tacticalBattleSession.pressureDropAccum || 0) >= 18 ||
+        (siegeState.russianMorale ?? 78) <= 48 ||
+        avgSplineCohesion <= 52;
+  const battleProgressPct =
+    tacticalMode === 'gunib_plateau'
+      ? gunibStatus.progressPct
+      : Math.min(
+          100,
+          Math.max(
+            8,
+            Math.round(
+              Math.max(
+                ((tacticalBattleSession.pressureDropAccum || 0) / 18) * 100,
+                ((82 - (siegeState.russianMorale ?? 78)) / 34) * 100,
+                ((72 - avgSplineCohesion) / 20) * 100
+              )
+            )
+          )
+        );
   const maxGazyrs = tacticalBattleSession.maxGazyrCharges || 18;
   const curGazyrs = tacticalBattleSession.gazyrCharges ?? 18;
   const activeDoctrineId = tacticalBattleSession.battleDoctrine || 'lava_charge';
@@ -179,7 +201,9 @@ export default function SiegeTab({
       : '🦅 Cavalry & Kindjal Shock';
 
   const activeArenaModeKey =
-    tacticalMode === 'forest_spline'
+    tacticalMode === 'gunib_plateau'
+      ? 'gunib_plateau'
+      : tacticalMode === 'forest_spline'
       ? 'forest_spline'
       : siegeInline3D
       ? 'milyutin_3d'
@@ -216,7 +240,9 @@ export default function SiegeTab({
                     value={activeArenaModeKey}
                     onChange={(e) => {
                       const val = e.target.value;
-                      if (val === 'forest_spline') {
+                      if (val === 'gunib_plateau') {
+                        setTacticalMode('gunib_plateau');
+                      } else if (val === 'forest_spline') {
                         setTacticalMode('forest_spline');
                       } else if (val === 'milyutin_3d') {
                         setTacticalMode('milyutin_siege');
@@ -231,6 +257,7 @@ export default function SiegeTab({
                     <option value="milyutin_3d">💣 {t('3D-Разрез ущелья (WebGL)', '3D Gorge Cutaway (WebGL)')}</option>
                     <option value="milyutin_2d">🏰 {t('Оборона скального аула (План)', 'Rock Aul Siege (Plan)')}</option>
                     <option value="forest_spline">🌲 {t('Лесная засада (Ичкерия 3D)', 'Forest Ambush (Ichkeria 3D)')}</option>
+                    <option value="gunib_plateau">🏔️ {t('Верхний Гуниб 1859 (3D-Плато)', 'Upper Gunib 1859 (3D Plateau)')}</option>
                   </select>
 
                   <button
@@ -239,6 +266,16 @@ export default function SiegeTab({
                   >
                     {t('🔭 3D-Ущелье и Наводка Орудий', '🔭 3D Gorge & Artillery Aiming')}
                   </button>
+
+                  {onOpenChallengesModal && (
+                    <button
+                      type="button"
+                      onClick={onOpenChallengesModal}
+                      className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50"
+                    >
+                      🏆 {t('5 Испытаний', '5 Trials')}
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -513,7 +550,7 @@ export default function SiegeTab({
               )}
 
               {/* ЖИВАЯ ТАКТИЧЕСКАЯ ДУЭЛЬ — НАПРАВЛЕНИЕ ГЛАВНОГО УДАРА РИ И КОНТРУДАР НАИБА */}
-              {enemyAssaultVector && (
+              {enemyAssaultVector && tacticalMode !== 'gunib_plateau' && (
                 <div
                   className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[11px] border transition ${
                     deployedSector === enemyAssaultVector.counterSectorId
@@ -1699,9 +1736,275 @@ export default function SiegeTab({
               </div>
             )}
 
+            {/* Активная плашка режима «5 Испытаний Имамата» */}
+            {activeChallenge && (
+              <div className="rounded-xl bg-gradient-to-r from-amber-950/70 via-[#1a140d] to-emerald-950/60 border border-amber-400/65 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-lg">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-amber-300 font-extrabold">
+                    🏆 {t('АКТИВНОЕ ИСПЫТАНИЕ', 'ACTIVE TRIAL')} • {t(activeChallenge.titleRu, activeChallenge.titleEn)}
+                  </div>
+                  <div className="text-[11px] text-stone-200">
+                    {t(activeChallenge.objectiveRu, activeChallenge.objectiveEn)} —{' '}
+                    <span className="text-amber-200 font-mono">
+                      {t(activeChallenge.sRankCriteriaRu, activeChallenge.sRankCriteriaEn)}
+                    </span>
+                  </div>
+                </div>
+                {onOpenChallengesModal && (
+                  <button
+                    type="button"
+                    onClick={onOpenChallengesModal}
+                    className="px-2.5 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/45 text-amber-200 font-mono text-[10.5px] font-bold cursor-pointer shrink-0"
+                  >
+                    {t('Список 5 испытаний', 'All 5 Trials')}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* ТРЕТЬЯ 3D-АРЕНА: ВЕРХНИЙ ГУНИБ (АВГУСТ 1859): ПЛАТО-КРЕПОСТЬ 2350 М */}
+            {tacticalMode === 'gunib_plateau' && gunibState && (
+              <div className="hud-walnut-bezel bg-[#14110e] border border-amber-500/45 rounded-xl p-3 sm:p-4 shadow-2xl space-y-3.5">
+                {/* Шапка Верхнего Гуниба + индикатор волны и пост-крымской ветви */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-amber-500/20 pb-2.5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider">
+                      <span className="px-2 py-0.5 rounded bg-amber-400 text-stone-950 font-extrabold">
+                        🏔️ {t('ВЕРХНИЙ ГУНИБ • 25 АВГУСТА 1859 • 2350 М', 'UPPER GUNIB • 25 AUG 1859 • 2,350M')}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/50 text-indigo-200 font-bold">
+                        {t('Ветвь:', 'Branch:')} {t(gunibState.branchLabelRu, gunibState.branchLabelEn)}
+                      </span>
+                    </div>
+                    <h3 className="text-sm sm:text-base font-serif font-extrabold text-amber-100 mt-1">
+                      {t(gunibStatus.headlineRu, gunibStatus.headlineEn)}
+                    </h3>
+                    <p className="text-[11px] text-stone-300 mt-0.5">
+                      {t(
+                        (GUNIB_WAVE_META[Math.min(3, (gunibState.wave || 1) - 1)] || GUNIB_WAVE_META[0]).briefRu,
+                        (GUNIB_WAVE_META[Math.min(3, (gunibState.wave || 1) - 1)] || GUNIB_WAVE_META[0]).briefEn
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                    <div className="px-2.5 py-1 rounded-lg bg-stone-950 border border-amber-500/35 text-amber-200">
+                      {t('Волна', 'Wave')} <strong>{gunibState.wave}/{gunibState.maxWaves}</strong>
+                    </div>
+                    <div className="px-2.5 py-1 rounded-lg bg-stone-950 border border-emerald-500/35 text-emerald-200">
+                      {t('Обрыв', 'Rim')} <strong>{gunibRimIntegrity}%</strong>
+                    </div>
+                    <div className="px-2.5 py-1 rounded-lg bg-stone-950 border border-rose-500/35 text-rose-200">
+                      {t('Штурм РИ', 'Imp. Resolve')} <strong>{gunibState.imperialResolve}%</strong>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleResetGunibBattle?.()}
+                      className="px-2.5 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <RefreshCw className="w-3 h-3" /> {t('Сброс', 'Reset')}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Аппаратное 3D WebGL2 окно Верхнегунибского плато */}
+                <GunibPlateau3DViewport
+                  gunibState={gunibState}
+                  selectedSectorId={gunibState.selectedSectorId}
+                  setSelectedSectorId={(secId) => setGunibSelectedSector?.(secId)}
+                  battleFeed={tacticalBattleFeed}
+                  lastGunibEvent={lastGunibEvent}
+                  soundEnabled={soundEnabled}
+                  tacticalPaused={tacticalPaused}
+                  onTogglePause={setTacticalPaused ? () => setTacticalPaused((p) => !p) : undefined}
+                  t={t}
+                />
+
+                {/* 4 тактических сектора периметра плато + телеметрия 3 колонн Барятинского */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {GUNIB_SECTORS.map((sec) => {
+                    const secData = gunibState.sectors[sec.id] || { integrity: 100, threat: 40 };
+                    const col = (gunibState.columns || []).find((c) => c.sectorId === sec.id);
+                    const isSelected = gunibState.selectedSectorId === sec.id;
+                    return (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => setGunibSelectedSector?.(sec.id)}
+                        className={`text-left p-2.5 rounded-xl border cursor-pointer transition space-y-1.5 ${
+                          isSelected
+                            ? 'bg-amber-500/15 border-amber-400 shadow-lg'
+                            : 'bg-[#0f0c0a] border-stone-800 hover:border-amber-500/45'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 text-[11px] font-serif font-bold text-amber-100">
+                          <span className="truncate">{t(sec.shortRu, sec.shortEn)}</span>
+                          <span className="font-mono text-[10px] text-amber-300">{sec.elevationM}м</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] font-mono">
+                          <span className="text-emerald-300">
+                            {t('Рубеж:', 'Rim:')} {secData.integrity}%
+                          </span>
+                          <span className={secData.threat >= 60 ? 'text-rose-300 font-bold' : 'text-stone-400'}>
+                            {t('Угроза:', 'Threat:')} {secData.threat}%
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-stone-900 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              secData.integrity >= 70
+                                ? 'bg-emerald-400'
+                                : secData.integrity >= 45
+                                ? 'bg-amber-400'
+                                : 'bg-rose-500'
+                            }`}
+                            style={{ width: `${secData.integrity}%` }}
+                          />
+                        </div>
+                        {col ? (
+                          <div className="text-[10px] font-mono text-stone-300 leading-tight">
+                            {col.repelled ? (
+                              <span className="text-emerald-300 font-bold">
+                                ✓ {t('Колонна отброшена!', 'Column repelled!')}
+                              </span>
+                            ) : (
+                              <span>
+                                ⚔️ {t(col.nameRu, col.nameEn)}: <strong>{col.bayonets}</strong> ({col.distance} {t('саж.', 'sazh.')})
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="text-[10px] text-stone-400 leading-tight">
+                            {t('Штаб Имама, 400 мюридов и погреб', 'Imam HQ, 400 murids & vault')}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 5 исторических приказов обороны плато Верхний Гуниб */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => handleGunibAction?.('plateau_canister')}
+                    className="p-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-left cursor-pointer transition"
+                  >
+                    <div className="font-bold text-amber-300">
+                      💥 {t('1. Картечь с уступа', '1. Ledge Canister')}
+                    </div>
+                    <div className="text-[10.5px] text-stone-300 mt-1 leading-snug">
+                      {t(
+                        `Залп батареи (-4п пороха, осталось ${gunibState.canisterSalvosRemaining})`,
+                        `Battery salvo (-4p powder, ${gunibState.canisterSalvosRemaining} left)`
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleGunibAction?.('rock_avalanche')}
+                    className="p-2.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/50 text-left cursor-pointer transition"
+                  >
+                    <div className="font-bold text-orange-300">
+                      🪨 {t('2. Камнепад в теснину', '2. Rock Avalanche')}
+                    </div>
+                    <div className="text-[10.5px] text-stone-300 mt-1 leading-snug">
+                      {t(
+                        `0 пороха! Смести лестницы со скалы (${gunibState.bouldersRemaining} завалов)`,
+                        `0 powder! Sweep ladders off cliff (${gunibState.bouldersRemaining} piles)`
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleGunibAction?.('fog_sniper_screen')}
+                    className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-left cursor-pointer transition"
+                  >
+                    <div className="font-bold text-emerald-300">
+                      🎯 {t('3. Штуцеры в тумане', '3. Mist Rifle Screen')}
+                    </div>
+                    <div className="text-[10.5px] text-stone-300 mt-1 leading-snug">
+                      {t(
+                        'Точный огонь сквозь облака (-2 газыря, дух +5%, +4% рубежа)',
+                        'Aimed fire through cloud mist (-2 gazyrs, morale +5%, +4% rim)'
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleGunibAction?.('kindjal_countercharge')}
+                    className="p-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/45 text-left cursor-pointer transition"
+                  >
+                    <div className="font-bold text-rose-300">
+                      ⚔️ {t('4. Кинжальный контрудар', '4. Kindjal Charge')}
+                    </div>
+                    <div className="text-[10.5px] text-stone-300 mt-1 leading-snug">
+                      {t(
+                        'Сброс штурмующих с гребня без расхода пороха (дух +6%)',
+                        'Hurl stormers off the crest without powder (morale +6%)'
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleGunibAction?.('parley_or_breakout')}
+                    className="p-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/55 text-left cursor-pointer transition"
+                  >
+                    <div className="font-bold text-indigo-200">
+                      📜 {t('5. Берёзовая роща', '5. Birch Grove Fate')}
+                    </div>
+                    <div className="text-[10.5px] text-stone-300 mt-1 leading-snug">
+                      {t(
+                        'Почётный мир с Барятинским или прорыв (по 4 пост-крымским ветвям)',
+                        'Honorable parley or mountain breakout (shaped by 4 Crimean branches)'
+                      )}
+                    </div>
+                  </button>
+                </div>
+
+                {/* Итоговая сводка и кнопка разбора боя / награждения медалью */}
+                <div className="rounded-xl bg-[#0e0c0a] border border-amber-500/30 p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                  <div className="space-y-0.5 min-w-0 flex-1">
+                    <div className="font-mono text-[11px] text-amber-200 font-bold">
+                      {t(gunibState.lastActionSummaryRu, gunibState.lastActionSummaryEn)}
+                    </div>
+                    <div className="text-[11px] text-stone-400">
+                      {t(
+                        `Гарнизон: ${gunibState.muridDefenders} мюридов • Порох плато: ${gunibState.powderReserve} п • Потери РИ: -${gunibState.totalEnemyLoss} шт. • Предварительный ранг: ${gunibStatus.grade}`,
+                        `Garrison: ${gunibState.muridDefenders} murids • Plateau Powder: ${gunibState.powderReserve}p • Imp. Losses: -${gunibState.totalEnemyLoss} bay. • Projected Rank: ${gunibStatus.grade}`
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openBattleDebrief(null)}
+                    className={`px-3.5 py-2 rounded-xl font-serif font-extrabold text-xs cursor-pointer transition shadow-lg shrink-0 ${
+                      gunibStatus.readyToConclude
+                        ? 'bg-emerald-500 hover:bg-emerald-400 text-stone-950'
+                        : 'bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200'
+                    }`}
+                  >
+                    {gunibStatus.isVictory
+                      ? `🏆 ${t('Итоги Гуниба и Медаль →', 'Gunib Debrief & Medal →')}`
+                      : `📜 ${t('Разобрать бой и передать итог →', 'Review & Transmit Result →')}`}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {debriefState && (
               <TacticalDebriefModal
                 summary={debriefState.summary}
+                activeChallenge={activeChallenge}
+                challengeEvaluation={
+                  activeChallenge
+                    ? evaluateChallengeResult(activeChallenge.id, debriefState.summary, gunibState, stats3D)
+                    : null
+                }
                 soundEnabled={soundEnabled}
                 t={t}
                 onReturnToBattle={() => setDebriefState(null)}

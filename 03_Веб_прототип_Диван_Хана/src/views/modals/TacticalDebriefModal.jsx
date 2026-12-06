@@ -4,6 +4,8 @@ import { playHistoricalSound } from '../../game/audio.js';
 
 export default function TacticalDebriefModal({
   summary,
+  activeChallenge = null,
+  challengeEvaluation = null,
   onConfirmTransmit,
   onReturnToBattle,
   soundEnabled = true,
@@ -106,6 +108,27 @@ export default function TacticalDebriefModal({
 
         {/* Прокручиваемое тело карточки разбора */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-3 space-y-3">
+        {/* Наградная плашка режима «5 Испытаний Имамата» (если бой идёт в режиме Испытания) */}
+        {activeChallenge && challengeEvaluation && (
+          <div className="rounded-xl bg-gradient-to-r from-amber-950/75 via-[#1d150c] to-emerald-950/65 border border-amber-400/70 p-3 flex flex-wrap items-center justify-between gap-2.5 shadow-lg">
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-amber-300 font-extrabold">
+                🏆 {t('ИСПЫТАНИЕ ИМАМАТА', 'IMAMATE TRIAL')}: {t(activeChallenge.titleRu, activeChallenge.titleEn)}
+              </div>
+              <div className="text-[11px] text-stone-200 leading-snug">
+                {t(challengeEvaluation.nextTipRu, challengeEvaluation.nextTipEn)}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="px-2.5 py-1 rounded-lg bg-stone-950/90 border border-amber-500/45 text-[11px] font-mono text-amber-200 font-bold">
+                {t('Счёт:', 'Score:')} {challengeEvaluation.score}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-amber-400 text-stone-950 font-serif font-black text-xs">
+                {t('МЕДАЛЬ', 'MEDAL')} {challengeEvaluation.grade}
+              </span>
+            </div>
+          </div>
+        )}
         {/* 4-карточная сводка стратегических последствий на 3D-карте Кавказа */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
           <div className="rounded-xl bg-stone-950/85 border border-rose-500/35 p-2.5 space-y-1">

@@ -838,8 +838,29 @@ export function appendBattleFeedHistory(history = [], entry = null, maxEntries =
  * на конкретной точке боевой сводки (в 3D-Ущелье или Буковом лесу).
  */
 export function resolveReplayCameraFocus(entry = {}, arena = 'gorge') {
-  const safeArena = arena === 'forest' || entry.arena === 'forest' ? 'forest' : 'gorge';
-  const type = entry.type || (safeArena === 'forest' ? 'crossfire' : 'mortar_3d');
+  const safeArena =
+    arena === 'gunib' || entry.arena === 'gunib'
+      ? 'gunib'
+      : arena === 'forest' || entry.arena === 'forest'
+      ? 'forest'
+      : 'gorge';
+  const type = entry.type || entry.replayKind || (safeArena === 'forest' ? 'crossfire' : safeArena === 'gunib' ? 'gunib_canister' : 'mortar_3d');
+
+  if (safeArena === 'gunib') {
+    const sectorId = entry.sectorId || 'gates';
+    const gunibPresets = {
+      gates: { presetId: 'gates', yaw: 0.92, pitch: 0.42, zoom: 1.24, panX: 6.4, panZ: 1.4 },
+      cliff_trail: { presetId: 'cliff_trail', yaw: 0.08, pitch: 0.46, zoom: 1.22, panX: -0.6, panZ: -6.2 },
+      upper_aul: { presetId: 'upper_aul', yaw: -0.52, pitch: 0.44, zoom: 1.18, panX: 0.4, panZ: 0.4 },
+      birch_grove: { presetId: 'birch_grove', yaw: -1.18, pitch: 0.4, zoom: 1.2, panX: -6.2, panZ: 1.8 }
+    };
+    const chosen = gunibPresets[sectorId] || gunibPresets.gates;
+    return {
+      arena: 'gunib',
+      sectorId,
+      ...chosen
+    };
+  }
 
   if (safeArena === 'forest') {
     const sectorIdx = Number.isFinite(Number(entry.sectorIdx))
@@ -948,9 +969,11 @@ export function buildTacticalDebriefSummary({
   inHospitalZone = false,
   autoResolveOverride = null,
   battleFeed = [],
-  stats3D = {}
+  stats3D = {},
+  gunibState = null
 } = {}) {
   const isAuto = Boolean(autoResolveOverride && typeof autoResolveOverride.winOdds === 'number');
+  const isGunib = tacticalMode === 'gunib_plateau';
   const echelons = Array.isArray(splineEchelons) ? splineEchelons : [];
   const avgSplineCohesion =
     echelons.length > 0
@@ -961,8 +984,28 @@ export function buildTacticalDebriefSummary({
     ? Number(siegeState.russianMorale)
     : 100;
 
+  const gunibRepelled = isGunib && gunibState
+    ? (gunibState.columns || []).filter((c) => c.repelled || c.cohesion <= 26 || c.distance >= 95).length
+    : 0;
+  const gunibSectors = isGunib && gunibState ? Object.values(gunibState.sectors || {}) : [];
+  const gunibRim = gunibSectors.length
+    ? Math.round(gunibSectors.reduce((s, sec) => s + (sec.integrity || 0), 0) / gunibSectors.length)
+    : 100;
+  const gunibVictory = Boolean(
+    isGunib &&
+      gunibState &&
+      (gunibState.parleyStatus === 'repelled_storm' ||
+        gunibState.parleyStatus === 'mountain_breakout' ||
+        (gunibState.parleyStatus === 'honorable_parley' && gunibRim >= 60) ||
+        gunibRepelled >= (gunibState.columns || []).length ||
+        (gunibState.imperialResolve <= 42 && gunibRim >= 55) ||
+        (gunibState.pressureDropAccum >= 24 && gunibRim >= 50))
+  );
+
   const isVictory = isAuto
     ? Boolean(autoResolveOverride.isVictory)
+    : isGunib && gunibState
+    ? gunibVictory
     : pressureAccum >= 18 || russianMorale <= 48 || avgSplineCohesion <= 52;
 
   const pressureDrop = isAuto
@@ -1030,11 +1073,15 @@ export function buildTacticalDebriefSummary({
 
   const modeLabelRu = isAuto
     ? 'Автобой (расчёт Диван-ханы)'
+    : tacticalMode === 'gunib_plateau'
+    ? '3D-оборона плато Верхний Гуниб (2350 м)'
     : tacticalMode === 'forest_spline'
     ? 'Лесная засада в буковом дефиле'
     : 'Инженерная оборона в 3D-ущелье';
   const modeLabelEn = isAuto
     ? 'Auto-Resolve (Tactical Command)'
+    : tacticalMode === 'gunib_plateau'
+    ? '3D Upper Gunib Plateau Defense (2,350m)'
     : tacticalMode === 'forest_spline'
     ? 'Beech Forest Defile Ambush'
     : '3D Gorge Engineering Siege';

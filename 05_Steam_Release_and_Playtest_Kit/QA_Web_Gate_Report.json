@@ -1,13 +1,13 @@
 {
-  "sources_sha256": "bc197afb4566916c1dd853e64728a1c84d2e50a6dc6bd5ee93ab4488c245ebc2",
+  "sources_sha256": "f9f88d6c3ce374ba59c58588659da929b7c7e18eda33b4e2aa77e48f8c47f153",
   "stages": {
     "lint": {
       "passed": true,
-      "files": 80,
+      "files": 84,
       "errors": 0,
       "warnings": 0,
       "error_list": [],
-      "finished_at": "2026-12-06T11:13:10.145Z"
+      "finished_at": "2026-12-06T14:09:10.023Z"
     },
     "static_routes": {
       "passed": true,
@@ -18,8 +18,8 @@
           "missing": 0
         },
         "tacticalMode": {
-          "rendered": 2,
-          "targets": 2,
+          "rendered": 3,
+          "targets": 3,
           "missing": 0
         },
         "commandDockTab": {
@@ -29,7 +29,7 @@
         }
       },
       "problems": [],
-      "finished_at": "2026-12-06T11:13:10.334Z"
+      "finished_at": "2026-12-06T14:09:10.217Z"
     },
     "runtime_smoke": {
       "passed": true,
@@ -87,9 +87,9 @@
       "tabs_studio": 11,
       "problems": [],
       "screenshot": "QA_Web_Gate_Screenshot.png",
-      "finished_at": "2026-12-06T11:14:59.201Z"
+      "finished_at": "2026-12-06T14:11:15.394Z"
     }
   },
-  "source_files": 80,
+  "source_files": 84,
   "passed": true
 }

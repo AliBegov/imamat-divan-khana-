@@ -741,7 +741,9 @@ export function TitleScreen({
   onSelectScenario = null,
   difficultyWeight = 1.0,
   onChangeDifficulty = null,
-  onStartNextFestDemo = null
+  onStartNextFestDemo = null,
+  onOpenChallenges = null,
+  challengeClearedCount = 0
 }) {
   const activeScenario = scenarios.find((s) => s.id === activeScenarioId) || scenarios[2] || scenarios[0];
   const DIFFICULTY_TIERS = [
@@ -799,6 +801,15 @@ export function TitleScreen({
                 className="hud-menu-item border-amber-400/70 bg-amber-950/55 text-amber-200 hover:bg-amber-900/65"
               >
                 🎮 {t('Steam Next Fest Demo (Дарго 1845 • 8 ходов)', 'Steam Next Fest Demo (Dargo 1845 • 8 Turns)')}
+              </button>
+            )}
+            {onOpenChallenges && (
+              <button
+                onClick={onOpenChallenges}
+                className="hud-menu-item border-orange-400/75 bg-orange-950/50 text-amber-100 hover:bg-orange-900/60"
+              >
+                🏆 {t('5 Испытаний Имамата (3D Гуниб 1859)', '5 Imamate Trials (3D Gunib 1859)')}
+                <span className="ml-1.5 hud-num text-[10.5px] text-amber-300">({challengeClearedCount}/5)</span>
               </button>
             )}
             {onStartSpectator && (

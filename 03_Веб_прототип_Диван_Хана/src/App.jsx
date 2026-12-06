@@ -199,6 +199,19 @@ import MuseumCodexModal from './views/modals/MuseumCodexModal.jsx';
 import DispatchesModal from './views/modals/DispatchesModal.jsx';
 import ReleaseHubModal from './views/modals/ReleaseHubModal.jsx';
 import PlaytestFeedbackModal from './views/modals/PlaytestFeedbackModal.jsx';
+import HistoricalChallengesModal from './views/modals/HistoricalChallengesModal.jsx';
+import {
+  createInitialGunibState,
+  evaluateGunibVictoryStatus,
+  executeGunibPlateauAction
+} from './game/gunibPlateauEngine.js';
+import {
+  computeChallengeCompletionStats,
+  evaluateChallengeResult,
+  getChallengeById,
+  loadChallengeMedals,
+  saveChallengeMedal
+} from './game/historicalChallenges.js';
 import MapTab from './views/tabs/MapTab.jsx';
 import NizamsTab from './views/tabs/NizamsTab.jsx';
 import DiplomacyTab from './views/tabs/DiplomacyTab.jsx';
@@ -287,6 +300,11 @@ export default function App() {
   const [fieldManualSection, setFieldManualSection] = useState('doctrines');
   const [activeIronmanChallengeId, setActiveIronmanChallengeId] = useState(null);
   const [showTrailerPrevizModal, setShowTrailerPrevizModal] = useState(false);
+  const [showChallengesModal, setShowChallengesModal] = useState(false);
+  const [activeChallengeId, setActiveChallengeId] = useState(null);
+  const [challengeMedals, setChallengeMedals] = useState(() => loadChallengeMedals());
+  const [gunibState, setGunibState] = useState(() => createInitialGunibState());
+  const [lastGunibEvent, setLastGunibEvent] = useState(null);
   const [trailerShotIdx, setTrailerShotIdx] = useState(0);
   const [trailerAutoPlaying, setTrailerAutoPlaying] = useState(false);
   const [showMuseumCodexModal, setShowMuseumCodexModal] = useState(false);
@@ -9442,8 +9460,12 @@ export default function App() {
     setTacticalPaused(false);
     const avgSplineCohesion =
       splineEchelons.reduce((s, e) => s + e.cohesion, 0) / Math.max(1, splineEchelons.length);
+    const isGunibMode = tacticalMode === 'gunib_plateau';
+    const gunibEval = isGunibMode ? evaluateGunibVictoryStatus(gunibState) : null;
     const isVictory = isAuto
       ? Boolean(autoResolveOverride.isVictory)
+      : isGunibMode && gunibEval
+      ? gunibEval.isVictory
       : tacticalBattleSession.pressureDropAccum >= 18 ||
         siegeState.russianMorale <= 48 ||
         avgSplineCohesion <= 52;
@@ -9558,11 +9580,15 @@ export default function App() {
       isVictory,
       modeLabelRu: isAuto
         ? 'Автобой (расчёт Диван-ханы)'
+        : tacticalMode === 'gunib_plateau'
+        ? '3D-оборона плато Верхний Гуниб (2350 м)'
         : tacticalMode === 'forest_spline'
         ? 'Лесная засека в дефиле'
         : 'Инженерная оборона аула',
       modeLabelEn: isAuto
         ? 'Auto-Resolve (Tactical Command)'
+        : tacticalMode === 'gunib_plateau'
+        ? '3D Upper Gunib Plateau Defense (2,350m)'
         : tacticalMode === 'forest_spline'
         ? 'Forest Defile Ambush'
         : 'Fortified Aul Siege',
@@ -9663,17 +9689,179 @@ export default function App() {
       ...prev,
       totalPowderCapturedInTactics: prev.totalPowderCapturedInTactics + finalCapturedPowder
     }));
+
+    // Если бой шёл в режиме «5 Испытаний Имамата» — фиксируем заработанную медаль S/A/B/C
+    let trialMedalToast = null;
+    if (activeChallengeId) {
+      const debriefSnapshot = buildCurrentTacticalDebrief(autoResolveOverride);
+      const trialEval = evaluateChallengeResult(activeChallengeId, debriefSnapshot, gunibState, stats3D);
+      const nextMedals = saveChallengeMedal(activeChallengeId, trialEval);
+      setChallengeMedals(nextMedals);
+      const chObj = getChallengeById(activeChallengeId);
+      trialMedalToast = t(
+        `🏆 Испытание «${chObj?.titleRu || activeChallengeId}» завершено! Медаль: ${trialEval.grade} (Счёт: ${trialEval.score}).`,
+        `🏆 Trial “${chObj?.titleEn || activeChallengeId}” complete! Medal: ${trialEval.grade} (Score: ${trialEval.score}).`
+      );
+      setActiveChallengeId(null);
+    }
+
     setActiveTab('map');
     alertMsg(
-      isVictory
-        ? t(
-            `${isAuto ? 'Автобой: Победа!' : 'Победа!'} Натиск на «${activeTacticalNaibate.name}» -${pressureDrop}%, трофеи +${finalCapturedPowder}п пороха, +${finalCapturedSilver}₽.`,
-            `${isAuto ? 'Auto-Resolve Victory!' : 'Victory!'} Pressure on “${activeTacticalNaibate.nameEn || activeTacticalNaibate.name}” -${pressureDrop}%, spoils +${finalCapturedPowder}p powder, +${finalCapturedSilver}r.`
-          )
-        : t(
-            'Бой завершён. FTacticalBattleResult передан в Диван-хану.',
-            'Battle concluded. FTacticalBattleResult transmitted to Divan-Khana.'
-          )
+      trialMedalToast ||
+        (isVictory
+          ? t(
+              `${isAuto ? 'Автобой: Победа!' : 'Победа!'} Натиск на «${activeTacticalNaibate.name}» -${pressureDrop}%, трофеи +${finalCapturedPowder}п пороха, +${finalCapturedSilver}₽.`,
+              `${isAuto ? 'Auto-Resolve Victory!' : 'Victory!'} Pressure on “${activeTacticalNaibate.nameEn || activeTacticalNaibate.name}” -${pressureDrop}%, spoils +${finalCapturedPowder}p powder, +${finalCapturedSilver}r.`
+            )
+          : t(
+              'Бой завершён. FTacticalBattleResult передан в Диван-хану.',
+              'Battle concluded. FTacticalBattleResult transmitted to Divan-Khana.'
+            ))
+    );
+  };
+
+  // Приказ обороны на 3-й 3D-арене «Верхний Гуниб (1859): Плато-крепость 2350 м»
+  const handleGunibAction = (actionType) => {
+    const res = executeGunibPlateauAction(gunibState, actionType, gunibState.selectedSectorId, {
+      gazyrCharges: tacticalBattleSession.gazyrCharges ?? 18
+    });
+    if (res.blocked) {
+      alertMsg(t(res.reasonRu, res.reasonEn));
+      return;
+    }
+    setGunibState(res.nextState);
+    setLastGunibEvent(res.feedEvent);
+    setTacticalBattleFeed((prev) =>
+      appendBattleFeedHistory(prev, {
+        id: `gunib-${res.feedEvent.seq}`,
+        seq: res.feedEvent.seq,
+        arena: 'gunib',
+        type: res.feedEvent.replayKind,
+        replayKind: res.feedEvent.replayKind,
+        sectorId: res.feedEvent.sectorId,
+        icon: actionType === 'rock_avalanche' ? '🪨' : actionType === 'plateau_canister' ? '💥' : '⚔️',
+        titleRu: res.feedEvent.titleRu.replace(/^[^\p{L}\p{N}]+/u, ''),
+        titleEn: res.feedEvent.titleEn.replace(/^[^\p{L}\p{N}]+/u, ''),
+        detailRu: res.feedEvent.subtitleRu,
+        detailEn: res.feedEvent.subtitleEn,
+        soundCue: res.feedEvent.soundCue
+      })
+    );
+    setTacticalBattleSession((prev) => ({
+      ...prev,
+      gazyrCharges: Math.max(0, (prev.gazyrCharges ?? 18) - (res.resultDelta.gazyrUsed || 0)),
+      expendedPowderPoods: (prev.expendedPowderPoods || 0) + (res.resultDelta.powderUsed || 0),
+      capturedPowderPoods: (prev.capturedPowderPoods || 0) + (res.resultDelta.capturedPowder || 0),
+      capturedSilverRubles: (prev.capturedSilverRubles || 0) + (res.resultDelta.capturedSilver || 0),
+      garrisonCasualties: (prev.garrisonCasualties || 0) + (res.resultDelta.casualties || 0),
+      pressureDropAccum: (prev.pressureDropAccum || 0) + (res.resultDelta.pressureDrop || 0)
+    }));
+    playHistoricalSound(res.resultDelta.soundCue || 'cannon', soundEnabled);
+    alertMsg(t(res.nextState.lastActionSummaryRu, res.nextState.lastActionSummaryEn));
+  };
+
+  const handleResetGunibBattle = () => {
+    const branchKey =
+      crimeanDirective === 'paris_wait'
+        ? 'paris_neutrality'
+        : crimeanDirective === 'trabzon_channel'
+        ? 'trabzon_arsenal'
+        : crimeanDirective === 'alazani_strike'
+        ? 'alazani_offensive'
+        : 'shali_consolidation';
+    setGunibState(createInitialGunibState({ postCrimeanBranch: branchKey }));
+    setLastGunibEvent(null);
+    setTacticalBattleFeed((prev) => prev.filter((e) => e.arena !== 'gunib'));
+    setTacticalBattleSession((prev) => ({
+      ...prev,
+      gazyrCharges: prev.maxGazyrCharges || 18,
+      expendedPowderPoods: 0,
+      capturedPowderPoods: 0,
+      capturedSilverRubles: 0,
+      garrisonCasualties: 0,
+      pressureDropAccum: 0
+    }));
+  };
+
+  const setGunibSelectedSector = (sectorId) => {
+    setGunibState((prev) => ({ ...prev, selectedSectorId: sectorId }));
+  };
+
+  // Мгновенный запуск любого из «5 Испытаний Имамата» прямо в нужную 3D-арену
+  const handleLaunchHistoricalChallenge = (challenge) => {
+    if (!challenge) return;
+    setShowTitleScreen(false);
+    setShowChallengesModal(false);
+    setActiveChallengeId(challenge.id);
+    setTacticalPaused(false);
+    setConvoyStruckInBattle(false);
+    setTacticalBattleFeed([]);
+    setLastGunibEvent(null);
+    if (challenge.terrainId) setSelected3DTerrainId(challenge.terrainId);
+
+    const targetNaib = naibates.find((n) => n.id === challenge.naibateId) || naibates[0];
+    if (challenge.initialOverrides && targetNaib) {
+      setNaibates((prev) =>
+        prev.map((n) =>
+          n.id === targetNaib.id
+            ? {
+                ...n,
+                gunpowder: challenge.initialOverrides.gunpowder ?? n.gunpowder,
+                imperialPressure: challenge.initialOverrides.imperialPressure ?? n.imperialPressure,
+                underSiege: true
+              }
+            : n
+        )
+      );
+    }
+
+    setTacticalBattleSession({
+      naibateId: targetNaib?.id || 'salty',
+      engagedUnitId: selectedUnitId,
+      gazyrCharges: 18,
+      maxGazyrCharges: 18,
+      expendedPowderPoods: 0,
+      capturedPowderPoods: 0,
+      capturedSilverRubles: 0,
+      garrisonCasualties: 0,
+      pressureDropAccum: 0,
+      forcedMeleeMode: false
+    });
+    setTurnActionQuota((prev) => ({ ...prev, tacticalMovesUsed: 0 }));
+
+    if (challenge.arenaMode === 'gunib_plateau') {
+      setGunibState(
+        createInitialGunibState({
+          postCrimeanBranch: challenge.postCrimeanBranch || 'shali_consolidation',
+          difficulty: challenge.difficulty === 'legendary' ? 'standard' : challenge.difficulty
+        })
+      );
+      setTacticalMode('gunib_plateau');
+    } else if (challenge.arenaMode === 'forest_spline') {
+      setTacticalMode('forest_spline');
+      setDeploymentStance('canopy_stealth');
+      setForestStealthPct(100);
+    } else {
+      setTacticalMode('milyutin_siege');
+      setSiegeInline3D(true);
+      setDeploymentStance('high_ridge');
+      setSiegeState((prev) => ({
+        ...prev,
+        aulName: `${targetNaib?.name || 'Салты'} (${challenge.year})`,
+        aulNameEn: `${targetNaib?.nameEn || targetNaib?.name || 'Salty'} (${challenge.year})`,
+        russianMorale: challenge.initialOverrides?.russianMorale ?? 80,
+        russianMineDistance: challenge.initialOverrides?.russianMineDistance ?? 22,
+        blindageLayers: challenge.initialOverrides?.blindageLayers ?? 3
+      }));
+    }
+
+    setActiveTab('siege');
+    playHistoricalSound('horn', soundEnabled);
+    alertMsg(
+      t(
+        `🏆 Запущено испытание «${challenge.titleRu}»! Цель: ${challenge.objectiveRu}`,
+        `🏆 Launched Trial “${challenge.titleEn}”! Objective: ${challenge.objectiveEn}`
+      )
     );
   };
 
@@ -9710,7 +9898,8 @@ export default function App() {
       inHospitalZone,
       autoResolveOverride,
       battleFeed: tacticalBattleFeed,
-      stats3D
+      stats3D,
+      gunibState
     });
   };
 
@@ -12300,6 +12489,7 @@ struct FImamatCampaignSnapshot
       showReplayModal ||
       showFieldManualModal ||
       showTrailerPrevizModal ||
+      showChallengesModal ||
       showMuseumCodexModal ||
       showDispatchesModal ||
       showReleaseHubModal ||
@@ -12333,6 +12523,7 @@ struct FImamatCampaignSnapshot
           setShowTrailerPrevizModal(false);
           setTrailerAutoPlaying(false);
         }
+        setShowChallengesModal(false);
         setShowMuseumCodexModal(false);
         setShowDispatchesModal(false);
         setShowReleaseHubModal(false);
@@ -12660,6 +12851,15 @@ struct FImamatCampaignSnapshot
                         className="px-2 py-1.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 font-bold cursor-pointer text-left"
                       >
                         🏆 {t('Достижения', 'Achievements')} ({unlockedAchievementsCount}/12)
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowChallengesModal(true);
+                          setShowHeaderArchiveMenu(false);
+                        }}
+                        className="px-2 py-1.5 rounded bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/50 text-amber-200 font-bold cursor-pointer text-left col-span-2"
+                      >
+                        🏔️ {t('5 Испытаний Имамата (3D Гуниб 1859)', '5 Imamate Trials (3D Gunib 1859)')} ({computeChallengeCompletionStats(challengeMedals).completedCount}/5)
                       </button>
                       <button
                         onClick={() => {
@@ -13399,6 +13599,18 @@ struct FImamatCampaignSnapshot
       {/* МОДАЛЬНОЕ ОКНО: ИНТЕРАКТИВНЫЙ 60-СЕКУНДНЫЙ РАСКАДРОВЩИК И ПРЕВИЗ ТРЕЙЛЕРА STEAM (M16) */}
       {showTrailerPrevizModal && <TrailerPrevizModal {...{ handleExportSteamAnnouncementMd, handleExportTrailerEdl, handleExportTrailerSrt, setActiveTab, setShowTrailerPrevizModal, setTrailerAutoPlaying, setTrailerShotIdx, soundEnabled, t, trailerAutoPlaying, trailerShotIdx }} />}
 
+      {/* МОДАЛЬНОЕ ОКНО: 5 ИСТОРИЧЕСКИХ ИСПЫТАНИЙ ИМАМАТА (1839–1859) И ВХОД В 3D ПЛАТО ВЕРХНИЙ ГУНИБ */}
+      {showChallengesModal && (
+        <HistoricalChallengesModal
+          activeChallengeId={activeChallengeId}
+          challengeMedals={challengeMedals}
+          onLaunchChallenge={handleLaunchHistoricalChallenge}
+          onClose={() => setShowChallengesModal(false)}
+          soundEnabled={soundEnabled}
+          t={t}
+        />
+      )}
+
       {/* МОДАЛЬНОЕ ОКНО: ИНТЕРАКТИВНЫЙ АРХИВ-МУЗЕЙ КАВКАЗСКОЙ ВОЙНЫ (M17 — showMuseumCodexModal) */}
       {showMuseumCodexModal && <MuseumCodexModal {...{ museumActiveGallery, museumSelectedExhibitId, setActiveTab, setMuseumActiveGallery, setMuseumSelectedExhibitId, setSelected3DTerrainId, setShowMuseumCodexModal, soundEnabled, t }} />}
 
@@ -13504,7 +13716,7 @@ struct FImamatCampaignSnapshot
         {activeTab === 'diplomacy' && <DiplomacyTab {...{ activeEpisodeId, crimeanDirective, delayedConsequences, handleAwardOrder, handleOttomanDiplomacy, handleSelectCrimeanDirective, handleSummonDivanPacket, leaderStressData, naibRivalries, naibates, ottomanLogistics, resolvedPacketIds, resources, selectedNaibate, setActiveEpisodeId, setActiveTab, setSelectedNaibateId, t, turn }} />}
 
         {/* ---------------- ВКЛАДКА 4: БЕЗСЕТОЧНЫЙ ТАКТИЧЕСКИЙ СИМУЛЯТОР (ОСАДА МИЛЮТИНА + ЛЕСНОЙ СПЛАЙН) ---------------- */}
-        {activeTab === 'siege' && <SiegeTab {...{ active3DTerrain, activeTacticalEncounter, activeTacticalNaibate, ambushLog, ambushStep, autoResolveForecast, buildCurrentTacticalDebrief, cam3D, canvas3DRef, convoyStruckInBattle, deployedSector, deploymentStance, enemyAssaultVector, forestStealthPct, handleApplyTacticalBattleResult, handleAutoResolveTacticalBattle, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, handleChangeDeploymentStance, handleEnterTacticalDiorama, handleLaunch3DProjectile, handleReloadGazyrs, handleResetSplineAmbush, handleSplineAmbushAction, handleTacticalAction, liveImperialColumns: enrichedImperialColumns, mortarAngle3D, naibates, selectedSiegeZone, selectedSplineIdx, setActiveTab, setCam3D, setDeployedSector, setMortarAngle3D, setSelectedSiegeZone, setSelectedSplineIdx, setTacticalMode, setTacticalPaused, setUnicornAngle3D, siegeInline3D, setSiegeInline3D, siegeState, soundEnabled, splineEchelons, splineSegments, stats3D, t, tacticalBattleFeed, tacticalBattleSession, tacticalMode, tacticalModifiers, tacticalPaused, turnActionQuota, unicornAngle3D }} />}
+        {activeTab === 'siege' && <SiegeTab {...{ active3DTerrain, activeChallenge: getChallengeById(activeChallengeId), activeTacticalEncounter, activeTacticalNaibate, ambushLog, ambushStep, autoResolveForecast, buildCurrentTacticalDebrief, cam3D, canvas3DRef, convoyStruckInBattle, deployedSector, deploymentStance, enemyAssaultVector, forestStealthPct, gunibState, handleApplyTacticalBattleResult, handleAutoResolveTacticalBattle, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, handleChangeDeploymentStance, handleEnterTacticalDiorama, handleGunibAction, handleLaunch3DProjectile, handleReloadGazyrs, handleResetGunibBattle, handleResetSplineAmbush, handleSplineAmbushAction, handleTacticalAction, lastGunibEvent, liveImperialColumns: enrichedImperialColumns, mortarAngle3D, naibates, onOpenChallengesModal: () => setShowChallengesModal(true), selectedSiegeZone, selectedSplineIdx, setActiveTab, setCam3D, setDeployedSector, setGunibSelectedSector, setMortarAngle3D, setSelectedSiegeZone, setSelectedSplineIdx, setTacticalMode, setTacticalPaused, setUnicornAngle3D, siegeInline3D, setSiegeInline3D, siegeState, soundEnabled, splineEchelons, splineSegments, stats3D, t, tacticalBattleFeed, tacticalBattleSession, tacticalMode, tacticalModifiers, tacticalPaused, turnActionQuota, unicornAngle3D }} />}
 
         {/* ---------------- ВКЛАДКА 5: АРСЕНАЛ ВЕДЕНО, ЛИТЕЙНЫЙ ДВОР И ШТАБ ПРОТИВНИКА ---------------- */}
         {activeTab === 'arsenal' && <ArsenalTab {...{ arsenalItems, handleCraftArsenalItem, handleDisruptImperialColumn, imperialAi, naibates, t }} />}
@@ -13760,6 +13972,11 @@ struct FImamatCampaignSnapshot
           onChangeDifficulty={setSimDifficultyWeight}
           onContinue={() => setShowTitleScreen(false)}
           onStartNextFestDemo={handleStartNextFestDemo}
+          onOpenChallenges={() => {
+            setShowTitleScreen(false);
+            setShowChallengesModal(true);
+          }}
+          challengeClearedCount={computeChallengeCompletionStats(challengeMedals).completedCount}
           onStartSpectator={handleStartSpectatorCampaign}
           onLoadSave={() => {
             handleLoadCampaignState();
