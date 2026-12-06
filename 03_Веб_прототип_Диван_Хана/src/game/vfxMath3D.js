@@ -737,3 +737,402 @@ export function resolveDioramaHudBadges({ timeOfDay = 'day', weatherMode = 'clea
     nextWeatherMode
   };
 }
+
+const FOREST_REPLAY_SECTOR_X = [-11.2, -5.6, 0.0, 5.6, 11.2];
+
+/**
+ * Преобразует боевое событие 3D-диорамы в компактную двуязычную запись
+ * для живой ленты сводок с сохранением параметров повтора и точки фокуса.
+ */
+export function createBattleFeedEntry(
+  event = {},
+  { arena = 'gorge', day = 1, sectorNameRu = '', sectorNameEn = '' } = {}
+) {
+  const type = event.type || (arena === 'forest' ? 'crossfire' : 'mortar_3d');
+  const spec = resolveBattleCalloutSpec({ ...event, type });
+  const seq = Number.isFinite(Number(event.seq)) ? Number(event.seq) : 0;
+  const ts = Number.isFinite(Number(event.ts)) ? Number(event.ts) : Date.now();
+  const safeArena = arena === 'forest' ? 'forest' : 'gorge';
+  const sectorIdx = Number.isFinite(Number(event.sectorIdx))
+    ? Math.max(0, Math.min(4, Math.round(Number(event.sectorIdx))))
+    : 2;
+
+  let spotRu = 'Ущелье';
+  let spotEn = 'Gorge';
+  if (safeArena === 'forest') {
+    const cleanRu = String(sectorNameRu || '').replace(/^\d+\.\s*/, '').trim();
+    const cleanEn = String(sectorNameEn || '').replace(/^\d+\.\s*/, '').trim();
+    spotRu = cleanRu ? `#${sectorIdx + 1} ${cleanRu}` : `Сектор #${sectorIdx + 1}`;
+    spotEn = cleanEn ? `#${sectorIdx + 1} ${cleanEn}` : `Sector #${sectorIdx + 1}`;
+  } else if (type === 'camouflet_3d' || type === 'camouflet') {
+    spotRu = 'Срез сапы';
+    spotEn = 'Sap Cutaway';
+  } else if (type === 'sharpshooters') {
+    spotRu = 'Редуты РИ';
+    spotEn = 'Siege Redoubts';
+  } else if (type === 'night_sortie') {
+    spotRu = 'Мост и апроши';
+    spotEn = 'Bridge & Saps';
+  } else if (type === 'convoy_strike') {
+    spotRu = 'Обоз колонны';
+    spotEn = 'Imperial Convoy';
+  } else if (event.blockedByDeadZone) {
+    spotRu = 'Мёртвая зона';
+    spotEn = 'Cliff Dead Zone';
+  } else if (type === 'mortar_3d' || type === 'repair_blindage') {
+    spotRu = 'Аул и блиндаж';
+    spotEn = 'Aul & Blindage';
+  } else {
+    spotRu = 'Гребень скалы';
+    spotEn = 'Cliff Crest';
+  }
+
+  return {
+    id: `feed-${safeArena}-${seq || ts}`,
+    seq,
+    ts,
+    arena: safeArena,
+    day: Math.max(1, Math.round(Number(day) || 1)),
+    type,
+    icon: spec.icon,
+    titleRu: spec.titleRu,
+    titleEn: spec.titleEn,
+    detailRu: spec.detailRu,
+    detailEn: spec.detailEn,
+    tone: spec.tone,
+    spotRu,
+    spotEn,
+    sectorIdx: safeArena === 'forest' ? sectorIdx : undefined,
+    angleDeg: event.angleDeg,
+    blockedByDeadZone: Boolean(event.blockedByDeadZone),
+    blindageLayers: event.blindageLayers,
+    isCounterStrike: Boolean(event.isCounterStrike),
+    isAmbushHidden: Boolean(event.isAmbushHidden),
+    pressureDrop: Number(event.pressureDrop) || 0,
+    moraleDrop: Number(event.moraleDrop) || 0,
+    cohesionDrop: Number(event.cohesionDrop) || 0,
+    enemyCasualties: Number(event.enemyCasualties) || 0,
+    powderCaptured: Number(event.powderCaptured) || 0,
+    silverCaptured: Number(event.silverCaptured) || 0,
+    minePushed: Number(event.minePushed) || 0
+  };
+}
+
+/**
+ * Добавляет новую запись в живой журнал боя без дублей по seq/id и с ограничением длины.
+ */
+export function appendBattleFeedHistory(history = [], entry = null, maxEntries = 8) {
+  const list = Array.isArray(history) ? history : [];
+  if (!entry) return list.slice(0, maxEntries);
+  const exists = list.some(
+    (item) =>
+      (entry.seq > 0 && item.seq === entry.seq && item.arena === entry.arena) ||
+      (entry.id && item.id === entry.id)
+  );
+  if (exists) return list.slice(0, maxEntries);
+  return [entry, ...list].slice(0, Math.max(1, maxEntries));
+}
+
+/**
+ * Возвращает целевую позицию плавного перелёта 3D-камеры для повтора или фокуса
+ * на конкретной точке боевой сводки (в 3D-Ущелье или Буковом лесу).
+ */
+export function resolveReplayCameraFocus(entry = {}, arena = 'gorge') {
+  const safeArena = arena === 'forest' || entry.arena === 'forest' ? 'forest' : 'gorge';
+  const type = entry.type || (safeArena === 'forest' ? 'crossfire' : 'mortar_3d');
+
+  if (safeArena === 'forest') {
+    const sectorIdx = Number.isFinite(Number(entry.sectorIdx))
+      ? Math.max(0, Math.min(4, Math.round(Number(entry.sectorIdx))))
+      : 2;
+    const sx = FOREST_REPLAY_SECTOR_X[sectorIdx] ?? 0;
+    const sz = +(Math.sin(sx * 0.24) * 2.8 + Math.cos(sx * 0.11) * 1.2).toFixed(2);
+    const isCloseAssault = type === 'convoy_strike' || type === 'dagger_charge';
+    return {
+      arena: 'forest',
+      sectorIdx,
+      presetId: isCloseAssault ? 'convoy' : 'ridge',
+      yaw: isCloseAssault ? -0.18 : 0.28,
+      pitch: isCloseAssault ? 0.43 : 0.46,
+      zoom: isCloseAssault ? 1.62 : 1.44,
+      panX: sx,
+      panZ: sz
+    };
+  }
+
+  if (type === 'camouflet_3d' || type === 'camouflet') {
+    return {
+      arena: 'gorge',
+      presetId: 'cutaway',
+      yaw: 0.0,
+      pitch: 0.19,
+      zoom: 1.32,
+      panX: -0.6,
+      panZ: 0.6,
+      cutawayRatio: 0.56
+    };
+  }
+  if (type === 'sharpshooters') {
+    return {
+      arena: 'gorge',
+      presetId: 'redoubt',
+      yaw: 0.42,
+      pitch: 0.42,
+      zoom: 1.72,
+      panX: 5.4,
+      panZ: 0.1,
+      cutawayRatio: 0.98
+    };
+  }
+  if (type === 'night_sortie') {
+    return {
+      arena: 'gorge',
+      presetId: 'bridge',
+      yaw: 0.12,
+      pitch: 0.42,
+      zoom: 2.15,
+      panX: 2.2,
+      panZ: 0.6,
+      cutawayRatio: 0.98
+    };
+  }
+  if (type === 'convoy_strike') {
+    return {
+      arena: 'gorge',
+      presetId: 'redoubt',
+      yaw: 0.62,
+      pitch: 0.44,
+      zoom: 1.88,
+      panX: 10.6,
+      panZ: -0.2,
+      cutawayRatio: 0.98
+    };
+  }
+  if (type === 'mortar_3d' || type === 'repair_blindage') {
+    return {
+      arena: 'gorge',
+      presetId: 'aul',
+      yaw: -0.35,
+      pitch: 0.36,
+      zoom: 1.55,
+      panX: -4.8,
+      panZ: -0.25,
+      cutawayRatio: 0.98
+    };
+  }
+  return {
+    arena: 'gorge',
+    presetId: 'panorama',
+    yaw: -0.48,
+    pitch: 0.38,
+    zoom: 1.38,
+    panX: 0.4,
+    panZ: 0.2,
+    cutawayRatio: 0.98
+  };
+}
+
+/**
+ * Строит полную предпросмотр-карточку итогов сражения перед передачей FTacticalBattleResult
+ * в Диван-хану (100% совпадает с формулами ApplyTacticalBattleResult).
+ */
+export function buildTacticalDebriefSummary({
+  tacticalMode = 'milyutin_siege',
+  activeTacticalNaibate = {},
+  tacticalBattleSession = {},
+  siegeState = {},
+  splineEchelons = [],
+  convoyStruckInBattle = false,
+  engagedColumn = null,
+  engagedUnit = null,
+  inHospitalZone = false,
+  autoResolveOverride = null,
+  battleFeed = [],
+  stats3D = {}
+} = {}) {
+  const isAuto = Boolean(autoResolveOverride && typeof autoResolveOverride.winOdds === 'number');
+  const echelons = Array.isArray(splineEchelons) ? splineEchelons : [];
+  const avgSplineCohesion =
+    echelons.length > 0
+      ? echelons.reduce((s, e) => s + (e?.cohesion ?? 100), 0) / echelons.length
+      : 100;
+  const pressureAccum = Number(tacticalBattleSession.pressureDropAccum) || 0;
+  const russianMorale = Number.isFinite(Number(siegeState.russianMorale))
+    ? Number(siegeState.russianMorale)
+    : 100;
+
+  const isVictory = isAuto
+    ? Boolean(autoResolveOverride.isVictory)
+    : pressureAccum >= 18 || russianMorale <= 48 || avgSplineCohesion <= 52;
+
+  const pressureDrop = isAuto
+    ? Number(autoResolveOverride.totalPressureDrop) || 0
+    : isVictory
+    ? Math.max(22, pressureAccum)
+    : Math.max(8, pressureAccum);
+
+  const capturedPowder = isAuto
+    ? Number(autoResolveOverride.totalCapturedPowder) || 0
+    : Number(tacticalBattleSession.capturedPowderPoods) || 0;
+  const capturedSilver = isAuto
+    ? Number(autoResolveOverride.totalCapturedSilver) || 0
+    : Number(tacticalBattleSession.capturedSilverRubles) || 0;
+  const expendedPowder = Number(tacticalBattleSession.expendedPowderPoods) || 0;
+  const netPowderDelta = capturedPowder - expendedPowder;
+  const garrisonCasualties = isAuto
+    ? Number(autoResolveOverride.totalGarrisonCasualties) || 0
+    : Number(tacticalBattleSession.garrisonCasualties) || 0;
+  const seversSupplyLine = Boolean(
+    convoyStruckInBattle || (isAuto && autoResolveOverride.seversSupplyLine)
+  );
+
+  const enemyLoss = isAuto
+    ? Number(autoResolveOverride.estimatedEnemyLoss) || 0
+    : isVictory
+    ? 620 + Math.round(pressureDrop * 9)
+    : 280 + Math.round(pressureDrop * 5);
+
+  const rawSaberLoss = Math.max(
+    14,
+    Math.round((garrisonCasualties || 35) * (isVictory ? 0.35 : 0.6))
+  );
+  const squadSaberLoss = inHospitalZone
+    ? Math.max(8, Math.round(rawSaberLoss * 0.6))
+    : rawSaberLoss;
+
+  const currentPressure = Number.isFinite(Number(activeTacticalNaibate.imperialPressure))
+    ? Number(activeTacticalNaibate.imperialPressure)
+    : 65;
+  const nextPressure = isVictory
+    ? Math.max(15, currentPressure - pressureDrop)
+    : Math.min(96, currentPressure + 10);
+  const clearsSiege = isVictory && nextPressure < 80;
+
+  const currentBayonets = Number.isFinite(Number(engagedColumn?.bayonets))
+    ? Number(engagedColumn.bayonets)
+    : null;
+  const enemyRemainingBayonets =
+    currentBayonets !== null ? Math.max(550, currentBayonets - enemyLoss) : null;
+  const enemyForcedRetreat = Boolean(
+    engagedColumn && (isVictory || (enemyRemainingBayonets !== null && enemyRemainingBayonets <= 1400))
+  );
+
+  const authorityDelta = isVictory ? 5 : -4;
+  const imanDelta = isVictory ? 6 : 0;
+  const grade =
+    isVictory && (seversSupplyLine || pressureDrop >= 34 || garrisonCasualties <= 20)
+      ? 'S'
+      : isVictory
+      ? 'A'
+      : pressureDrop >= 12
+      ? 'B'
+      : 'C';
+
+  const modeLabelRu = isAuto
+    ? 'Автобой (расчёт Диван-ханы)'
+    : tacticalMode === 'forest_spline'
+    ? 'Лесная засада в буковом дефиле'
+    : 'Инженерная оборона в 3D-ущелье';
+  const modeLabelEn = isAuto
+    ? 'Auto-Resolve (Tactical Command)'
+    : tacticalMode === 'forest_spline'
+    ? 'Beech Forest Defile Ambush'
+    : '3D Gorge Engineering Siege';
+
+  const naibateNameRu = activeTacticalNaibate.name || 'Гергебиль';
+  const naibateNameEn = activeTacticalNaibate.nameEn || naibateNameRu;
+  const commanderRu = activeTacticalNaibate.naibName || 'Наиб округа';
+  const commanderEn = activeTacticalNaibate.naibNameEn || commanderRu;
+
+  const highlights = [];
+  const seenHighlights = new Set();
+  const pushHighlight = (icon, ru, en) => {
+    if (highlights.length >= 4 || seenHighlights.has(ru)) return;
+    seenHighlights.add(ru);
+    highlights.push({ icon, ru, en });
+  };
+  if (Array.isArray(battleFeed) && battleFeed.length > 0) {
+    battleFeed.forEach((ev) => {
+      if (highlights.length < 3) {
+        pushHighlight(
+          ev.icon || '⚔️',
+          `${ev.titleRu} — ${ev.detailRu}`,
+          `${ev.titleEn} — ${ev.detailEn}`
+        );
+      }
+    });
+  }
+  if ((stats3D.camoufletsDetonated || 0) > 0) {
+    pushHighlight(
+      '🧨',
+      `Подземных камуфлетов взорвано: ${stats3D.camoufletsDetonated}`,
+      `Subterranean camouflets detonated: ${stats3D.camoufletsDetonated}`
+    );
+  }
+  if ((stats3D.deadZoneBlocked || 0) > 0) {
+    pushHighlight(
+      '🛡️',
+      `Ядер остановлено мёртвой зоной скалы: ${stats3D.deadZoneBlocked}`,
+      `Cannonballs absorbed by cliff dead zone: ${stats3D.deadZoneBlocked}`
+    );
+  }
+  if (seversSupplyLine) {
+    pushHighlight(
+      '🥖',
+      'Сухарный и пороховой обоз колонны РИ отрезан на 3D-карте',
+      'Imperial column supply convoy severed on the 3D strategic map'
+    );
+  }
+
+  const readinessHintRu = isVictory
+    ? 'Решающее преимущество достигнуто — передача отчёта закрепит победу, трофеи и отступление колонны РИ.'
+    : `До полной победы не хватает ${Math.max(1, 18 - pressureAccum)}% снижения натиска (или уроните мораль РИ ≤ 48% / строй ≤ 52%). Можно вернуться в бой и дожать штурм.`;
+  const readinessHintEn = isVictory
+    ? 'Decisive advantage achieved — transmitting the report locks in victory, spoils, and the Imperial column retreat.'
+    : `Need ${Math.max(1, 18 - pressureAccum)}% more pressure reduction for full victory (or drop Imperial morale ≤ 48% / cohesion ≤ 52%). You can return to battle to press the advantage.`;
+
+  return {
+    isVictory,
+    isAuto,
+    grade,
+    verdictTitleRu: isVictory
+      ? `ПОБЕДА У РУБЕЖА «${naibateNameRu}»`
+      : `АРЬЕРГАРДНЫЙ БОЙ У «${naibateNameRu}»`,
+    verdictTitleEn: isVictory
+      ? `VICTORY AT “${naibateNameEn}”`
+      : `REARGUARD ENGAGEMENT AT “${naibateNameEn}”`,
+    modeLabelRu,
+    modeLabelEn,
+    naibateNameRu,
+    naibateNameEn,
+    commanderRu,
+    commanderEn,
+    engagedColumnNameRu: engagedColumn?.nameRu || null,
+    engagedColumnNameEn: engagedColumn?.nameEn || engagedColumn?.nameRu || null,
+    engagedUnitNameRu: engagedUnit?.nameRu || null,
+    engagedUnitNameEn: engagedUnit?.nameEn || engagedUnit?.nameRu || null,
+    pressureDrop,
+    currentPressure,
+    nextPressure,
+    clearsSiege,
+    enemyLoss,
+    enemyRemainingBayonets,
+    enemyForcedRetreat,
+    seversSupplyLine,
+    garrisonCasualties,
+    squadSaberLoss,
+    hospitalMitigated: Boolean(inHospitalZone),
+    expendedPowder,
+    capturedPowder,
+    netPowderDelta,
+    capturedSilver,
+    authorityDelta,
+    imanDelta,
+    earnsVeteranStar: isVictory,
+    capturesUnicorn: isVictory,
+    unlocksCopperBasinRelic: isVictory,
+    highlights: highlights.slice(0, 4),
+    readinessHintRu,
+    readinessHintEn
+  };
+}

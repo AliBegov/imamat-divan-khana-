@@ -11,6 +11,7 @@ import { playHistoricalSound } from '../../game/audio.js';
 import { TACTICAL_STANCES } from '../../game/tacticalBattleEngine.js';
 import GorgeCutaway3DViewport from './GorgeCutaway3DViewport.jsx';
 import ForestAmbush3DViewport from './ForestAmbush3DViewport.jsx';
+import TacticalDebriefModal from '../modals/TacticalDebriefModal.jsx';
 
 export default function SiegeTab({
   active3DTerrain,
@@ -19,6 +20,7 @@ export default function SiegeTab({
   ambushLog,
   ambushStep,
   autoResolveForecast,
+  buildCurrentTacticalDebrief,
   cam3D,
   canvas3DRef,
   convoyStruckInBattle = false,
@@ -60,6 +62,7 @@ export default function SiegeTab({
   splineSegments,
   stats3D,
   t,
+  tacticalBattleFeed = [],
   tacticalBattleSession,
   tacticalMode,
   tacticalModifiers,
@@ -70,9 +73,24 @@ export default function SiegeTab({
   const [localDeployedSector, setLocalDeployedSector] = useState('blindage');
   const [forest3DMode, setForest3DMode] = useState(true);
   const [battleOptionsOpen, setBattleOptionsOpen] = useState(false);
+  const [debriefState, setDebriefState] = useState(null);
   const battleOptionsRef = useRef(null);
   const deployedSector = propDeployedSector || localDeployedSector;
   const setDeployedSector = propSetDeployedSector || setLocalDeployedSector;
+
+  const openBattleDebrief = (autoOverride = null) => {
+    if (!buildCurrentTacticalDebrief) {
+      if (autoOverride && handleAutoResolveTacticalBattle) handleAutoResolveTacticalBattle();
+      else handleApplyTacticalBattleResult?.(autoOverride);
+      return;
+    }
+    playHistoricalSound('paper', soundEnabled);
+    setBattleOptionsOpen(false);
+    setDebriefState({
+      summary: buildCurrentTacticalDebrief(autoOverride),
+      autoResolveOverride: autoOverride
+    });
+  };
 
   useEffect(() => {
     if (!battleOptionsOpen) return undefined;
@@ -238,7 +256,7 @@ export default function SiegeTab({
                   </button>
 
                   <button
-                    onClick={() => handleApplyTacticalBattleResult()}
+                    onClick={() => openBattleDebrief(null)}
                     className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-[11px] uppercase tracking-wide shadow-md cursor-pointer transition"
                   >
                     {t('★ Завершить бой', '★ Finish Battle')}
@@ -326,8 +344,7 @@ export default function SiegeTab({
                           <button
                             type="button"
                             onClick={() => {
-                              handleAutoResolveTacticalBattle();
-                              setBattleOptionsOpen(false);
+                              openBattleDebrief(autoResolveForecast);
                             }}
                             className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-sky-200 font-serif font-bold cursor-pointer transition"
                           >
@@ -487,7 +504,7 @@ export default function SiegeTab({
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleApplyTacticalBattleResult()}
+                    onClick={() => openBattleDebrief(null)}
                     className="px-3.5 py-1 rounded-lg bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 hover:from-amber-200 hover:to-amber-500 text-stone-950 font-serif font-extrabold text-xs cursor-pointer shadow-md"
                   >
                     🏆 {t('Принять победу →', 'Claim Victory →')}
@@ -605,6 +622,7 @@ export default function SiegeTab({
                           siegeState={siegeState}
                           soundEnabled={soundEnabled}
                           stats3D={stats3D}
+                          battleFeed={tacticalBattleFeed}
                           deployedSector={deployedSector}
                           tacticalPaused={tacticalPaused}
                           onTogglePause={setTacticalPaused ? () => setTacticalPaused((p) => !p) : undefined}
@@ -1435,6 +1453,7 @@ export default function SiegeTab({
                       setSelectedSplineIdx={setSelectedSplineIdx}
                       soundEnabled={soundEnabled}
                       stats3D={stats3D}
+                      battleFeed={tacticalBattleFeed}
                       tacticalPaused={tacticalPaused}
                       onTogglePause={setTacticalPaused ? () => setTacticalPaused((p) => !p) : undefined}
                       deploymentStance={deploymentStance}
@@ -1678,6 +1697,24 @@ export default function SiegeTab({
                   ))}
                 </div>
               </div>
+            )}
+
+            {debriefState && (
+              <TacticalDebriefModal
+                summary={debriefState.summary}
+                soundEnabled={soundEnabled}
+                t={t}
+                onReturnToBattle={() => setDebriefState(null)}
+                onConfirmTransmit={() => {
+                  const override = debriefState.autoResolveOverride;
+                  setDebriefState(null);
+                  if (override) {
+                    handleApplyTacticalBattleResult(override);
+                  } else {
+                    handleApplyTacticalBattleResult();
+                  }
+                }}
+              />
             )}
           </div>
   );

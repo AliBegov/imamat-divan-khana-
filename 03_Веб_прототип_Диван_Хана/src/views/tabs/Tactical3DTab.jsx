@@ -31,6 +31,7 @@ export default function Tactical3DTab({
   soundEnabled = true,
   stats3D,
   t,
+  tacticalBattleFeed = [],
   tacticalPaused = false,
   unicornAngle3D
 }) {
@@ -259,6 +260,7 @@ export default function Tactical3DTab({
                     siegeState={siegeState}
                     soundEnabled={soundEnabled}
                     stats3D={stats3D}
+                    battleFeed={tacticalBattleFeed}
                     tacticalPaused={tacticalPaused}
                     onTogglePause={setTacticalPaused ? () => setTacticalPaused((p) => !p) : undefined}
                     deploymentStance={deploymentStance}
@@ -289,7 +291,7 @@ export default function Tactical3DTab({
                     </div>
                   </div>
 
-                  <div className="hidden sm:block absolute bottom-3 right-3 bg-[#120f0c]/88 border border-amber-500/35 rounded px-2.5 py-1 text-[10px] font-serif text-amber-100/90 pointer-events-none">
+                  <div className="hidden md:block absolute top-3 right-3 bg-[#120f0c]/88 border border-amber-500/35 rounded px-2.5 py-1 text-[10px] font-serif text-amber-100/90 pointer-events-none">
                     {t(
                       'Зажмите ЛКМ / палец для вращения 3D-ущелья',
                       'Drag LMB / Touch to orbit 3D gorge'

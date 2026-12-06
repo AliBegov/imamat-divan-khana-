@@ -17,6 +17,7 @@ import {
 import {
   resolveBattleCalloutSpec,
   resolveDioramaHudBadges,
+  resolveReplayCameraFocus,
   stepDioramaCameraGlide,
   stepFloatingCallouts
 } from '../../game/vfxMath3D.js';
@@ -112,6 +113,7 @@ export default function GorgeCutaway3DViewport({
   siegeState,
   soundEnabled = true,
   stats3D,
+  battleFeed = [],
   deployedSector = 'blindage',
   tacticalPaused = false,
   onTogglePause,
@@ -131,8 +133,13 @@ export default function GorgeCutaway3DViewport({
   const [activePreset, setActivePreset] = useState('panorama');
   const [tallCinema, setTallCinema] = useState(false);
   const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(false);
+  const [activeReplayBanner, setActiveReplayBanner] = useState(null);
   const [projectedCallouts, setProjectedCallouts] = useState([]);
   const cameraMenuRef = useRef(null);
+  const feedMenuRef = useRef(null);
+  const sceneApiRef = useRef(null);
+  const replayTimerRef = useRef(null);
   const panOffsetRef = useRef({ x: -0.4, z: 0.0 });
   const camGlideGoalRef = useRef(null);
   const liveCamRef = useRef({
@@ -156,6 +163,24 @@ export default function GorgeCutaway3DViewport({
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [cameraMenuOpen]);
+
+  useEffect(() => {
+    if (!feedOpen) return undefined;
+    const handleOutside = (ev) => {
+      if (feedMenuRef.current && !feedMenuRef.current.contains(ev.target)) {
+        setFeedOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [feedOpen]);
+
+  useEffect(
+    () => () => {
+      if (replayTimerRef.current) clearTimeout(replayTimerRef.current);
+    },
+    []
+  );
 
   const latestRef = useRef({
     cam3D,
@@ -246,6 +271,56 @@ export default function GorgeCutaway3DViewport({
     const idx = GORGE_PRESET_LIST.findIndex(([id]) => id === activePreset);
     const nextId = GORGE_PRESET_LIST[(idx + 1) % GORGE_PRESET_LIST.length][0];
     applyTacticalPreset(nextId);
+  };
+
+  const focusBattleFeedEntry = (entry) => {
+    if (!entry) return;
+    const focus = resolveReplayCameraFocus(entry, 'gorge');
+    if (focus.presetId) setActivePreset(focus.presetId);
+    camGlideGoalRef.current = {
+      yaw: focus.yaw,
+      pitch: focus.pitch,
+      zoom: focus.zoom,
+      panX: focus.panX,
+      panZ: focus.panZ,
+      cutawayRatio: focus.cutawayRatio ?? 0.98
+    };
+    if (setCam3D) {
+      setCam3D((prev) => ({ ...prev, autoRotate: false }));
+    }
+    playHistoricalSound('paper', Boolean(latestRef.current.soundEnabled));
+  };
+
+  const replayBattleFeedEntry = (entry) => {
+    if (!entry) return;
+    unlockSpatialBattleAudio(Boolean(latestRef.current.soundEnabled && latestRef.current.spatialAudioOn));
+    focusBattleFeedEntry(entry);
+    if (latestRef.current.tacticalPaused && onTogglePause) {
+      onTogglePause();
+    }
+    const isCutawayShot = entry.type === 'camouflet_3d' || entry.type === 'camouflet';
+    const fireReplay = () => {
+      sceneApiRef.current?.trigger3DShot?.(
+        entry.type,
+        entry.angleDeg,
+        entry.blockedByDeadZone,
+        entry
+      );
+    };
+    if (isCutawayShot) {
+      setTimeout(fireReplay, 200);
+    } else {
+      fireReplay();
+    }
+    setActiveReplayBanner({
+      icon: entry.icon,
+      titleRu: entry.titleRu,
+      titleEn: entry.titleEn,
+      spotRu: entry.spotRu,
+      spotEn: entry.spotEn
+    });
+    if (replayTimerRef.current) clearTimeout(replayTimerRef.current);
+    replayTimerRef.current = setTimeout(() => setActiveReplayBanner(null), 3800);
   };
 
   useEffect(() => {
@@ -2106,6 +2181,10 @@ export default function GorgeCutaway3DViewport({
       });
     };
 
+    sceneApiRef.current = {
+      trigger3DShot
+    };
+
     // Управление камерой (ЛКМ — орбита, ПКМ / Shift+ЛКМ — панорама, Колесо — зум)
     let dragging = false;
     let dragMode = 'orbit';
@@ -2983,6 +3062,7 @@ export default function GorgeCutaway3DViewport({
       if (composer) composer.dispose();
       pbrPack.dispose();
       renderer.dispose();
+      sceneApiRef.current = null;
     };
   }, [selected3DTerrainId, setCam3D]);
 
@@ -3007,6 +3087,8 @@ export default function GorgeCutaway3DViewport({
   });
   const activePresetMeta =
     GORGE_PRESET_LIST.find(([id]) => id === activePreset) || GORGE_PRESET_LIST[0];
+  const gorgeFeed = (battleFeed || []).filter((item) => item.arena === 'gorge');
+  const latestGorgeFeed = gorgeFeed[0] || null;
 
   return (
     <div
@@ -3049,12 +3131,22 @@ export default function GorgeCutaway3DViewport({
         ))}
       </div>
 
-      {/* Индикатор Тактической Паузы (Space) поверх 3D-ущелья */}
-      {tacticalPaused && (
+      {/* Индикатор Тактической Паузы (Space) или активного 3D-повтора залпа */}
+      {tacticalPaused ? (
         <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-lg bg-amber-500/95 border border-amber-200 text-stone-950 font-serif font-extrabold text-[11px] uppercase tracking-wider shadow-xl pointer-events-none animate-pulse whitespace-nowrap">
           ⏸ {t('ТАКТИЧЕСКАЯ ПАУЗА — ОСМОТР И ПРИКАЗЫ (SPACE)', 'TACTICAL PAUSE — INSPECT & ORDER (SPACE)')}
         </div>
-      )}
+      ) : activeReplayBanner ? (
+        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-lg bg-[#181108]/95 border border-amber-400/85 text-amber-100 font-serif font-extrabold text-[10.5px] shadow-xl pointer-events-none whitespace-nowrap flex items-center gap-1.5">
+          <span className="text-amber-400">🎬 {t('ПОВТОР:', 'REPLAY:')}</span>
+          <span>
+            {activeReplayBanner.icon} {t(activeReplayBanner.titleRu, activeReplayBanner.titleEn)}
+          </span>
+          <span className="text-[9.5px] text-amber-300/85 hidden sm:inline">
+            • {t(activeReplayBanner.spotRu, activeReplayBanner.spotEn)}
+          </span>
+        </div>
+      ) : null}
 
       {/* Компактная нижняя панель HUD 3D-ущелья: ракурсы, время суток, погода в 1 клик + Пауза */}
       <div className="absolute bottom-2 left-2 right-2 z-20 flex items-end justify-between gap-2 pointer-events-none">
@@ -3230,6 +3322,129 @@ export default function GorgeCutaway3DViewport({
                   {tallCinema ? t('🗗 Компактно', '🗗 Compact') : t('🖥️ Крупный план', '🖥️ Cinema')}
                 </button>
               </div>
+            </div>
+          )}
+        </div>
+
+        {/* Правый нижний HUD 3D-ущелья: 1-клик повтор последнего залпа и живой журнал боевых сводок */}
+        <div ref={feedMenuRef} className="pointer-events-auto relative flex items-center gap-1.5 shrink-0">
+          {latestGorgeFeed && (
+            <button
+              type="button"
+              onClick={() => replayBattleFeedEntry(latestGorgeFeed)}
+              className="px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg bg-amber-500/20 hover:bg-amber-400 hover:text-stone-950 text-amber-100 border-amber-400/65 flex items-center gap-1"
+              title={t(
+                `Повторить последний залп и сфокусироваться: ${latestGorgeFeed.titleRu}`,
+                `Replay latest strike & focus camera: ${latestGorgeFeed.titleEn}`
+              )}
+            >
+              <span>↻</span>
+              <span className="hidden sm:inline">{t('Повтор', 'Replay')}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setFeedOpen((v) => !v)}
+            className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1 ${
+              feedOpen
+                ? 'bg-amber-400 text-stone-950 border-amber-200'
+                : 'bg-[#120e0a]/90 hover:bg-[#1d1711]/95 text-amber-200 border-amber-500/45'
+            }`}
+            title={t('Живой журнал боевых сводок с повтором и наведением камеры', 'Live combat feed with instant 3D replay & focus')}
+          >
+            <span>📜</span>
+            <span className="hidden sm:inline">{t('Сводка', 'Feed')}</span>
+            <span className="hud-num px-1 py-0.2 rounded bg-black/35 text-[9.5px]">
+              {gorgeFeed.length}
+            </span>
+          </button>
+
+          {feedOpen && (
+            <div className="absolute right-0 bottom-full mb-2 w-[min(90vw,350px)] max-h-[255px] overflow-y-auto bg-[#120e0a]/96 backdrop-blur-xl border border-amber-500/55 rounded-xl p-2.5 shadow-2xl space-y-1.5 text-[10.5px] z-30">
+              <div className="flex items-center justify-between border-b border-stone-800 pb-1">
+                <span className="text-[10px] font-serif uppercase tracking-wider text-amber-300 font-bold">
+                  📜 {t('Живой журнал боя (3D-Ущелье)', 'Live Combat Feed (3D Gorge)')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFeedOpen(false)}
+                  className="text-stone-400 hover:text-white text-[10px] px-1 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              {gorgeFeed.length === 0 ? (
+                <div className="py-2 space-y-2 text-stone-300">
+                  <p className="text-[10.5px] leading-snug">
+                    {t(
+                      'Отдайте боевой приказ или произведите выстрел — каждая сводка запишется здесь для мгновенного повтора и фокуса камеры.',
+                      'Issue a tactical order or fire a battery — each strike logs here for instant 3D camera focus and replay.'
+                    )}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        applyTacticalPreset('cutaway');
+                        setFeedOpen(false);
+                      }}
+                      className="px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-amber-500/35 text-amber-200 font-serif font-bold text-[10px] cursor-pointer"
+                    >
+                      ⛏️ {t('Осмотреть сапу', 'Inspect Sap')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        applyTacticalPreset('redoubt');
+                        setFeedOpen(false);
+                      }}
+                      className="px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-amber-500/35 text-amber-200 font-serif font-bold text-[10px] cursor-pointer"
+                    >
+                      💣 {t('Редуты РИ', 'Siege Redoubts')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {gorgeFeed.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="rounded-lg bg-stone-900/90 border border-amber-500/25 p-2 space-y-1"
+                    >
+                      <div className="flex items-start justify-between gap-1.5">
+                        <div className="min-w-0">
+                          <div className="font-serif font-extrabold text-amber-100 leading-tight truncate">
+                            {ev.icon} {t(ev.titleRu, ev.titleEn)}
+                          </div>
+                          <div className="text-[9.5px] text-stone-300 hud-num leading-snug">
+                            {t(ev.detailRu, ev.detailEn)}
+                          </div>
+                        </div>
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 whitespace-nowrap shrink-0">
+                          {t(ev.spotRu, ev.spotEn)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-end gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => focusBattleFeedEntry(ev)}
+                          className="px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-100 font-serif font-bold text-[9.5px] cursor-pointer transition"
+                        >
+                          🎯 {t('Точка', 'Focus')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => replayBattleFeedEntry(ev)}
+                          className="px-2 py-0.5 rounded bg-amber-500/25 hover:bg-amber-400 hover:text-stone-950 border border-amber-400/60 text-amber-100 font-serif font-bold text-[9.5px] cursor-pointer transition"
+                        >
+                          ↻ {t('Повторить залп', 'Replay Volley')}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

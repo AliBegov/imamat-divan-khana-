@@ -44,12 +44,16 @@ import {
 } from '../src/data/theaterEntities.js';
 import { SEASONS, SEASONS_EN } from '../src/data/appContent.js';
 import {
+  appendBattleFeedHistory,
+  buildTacticalDebriefSummary,
   buildTerrainRibbonGeometryData,
   computeParabolicArcPoint,
   computeSpatialWeatherAudioProfile,
+  createBattleFeedEntry,
   resolveBattleCalloutSpec,
   resolveDioramaHudBadges,
   resolveHudWeatherPillMeta,
+  resolveReplayCameraFocus,
   resolveSeasonalAtmosphereConfig,
   sampleTerrainRoutePoints,
   selectPrimary3DHotspot,
@@ -2858,4 +2862,155 @@ test('132. ADAPTIVE_MUSIC_LAYERS neutral orchestral metadata is 100% EN Cyrillic
     ['descRu', 'descEn']
   ]);
   assert.equal(audit.ok, true, `ADAPTIVE_MUSIC_LAYERS EN audit issues: ${JSON.stringify(audit)}`);
+});
+
+test('133. createBattleFeedEntry & appendBattleFeedHistory normalize RU/EN feed entries without duplicates or EN leaks', () => {
+  const gorgeEntry = createBattleFeedEntry(
+    { seq: 11, type: 'camouflet_3d', minePushed: 5.5, moraleDrop: 14, isCounterStrike: true, ts: 1000 },
+    { arena: 'gorge', day: 3 }
+  );
+  const forestEntry = createBattleFeedEntry(
+    {
+      seq: 12,
+      type: 'crossfire',
+      sectorIdx: 3,
+      enemyCasualties: 180,
+      cohesionDrop: 24,
+      isAmbushHidden: true,
+      ts: 2000
+    },
+    { arena: 'forest', day: 2, sectorNameRu: 'Буковая теснина', sectorNameEn: 'Beech Defile' }
+  );
+
+  assert.equal(gorgeEntry.arena, 'gorge');
+  assert.equal(gorgeEntry.spotRu, 'Срез сапы');
+  assert.equal(gorgeEntry.spotEn, 'Sap Cutaway');
+  assert.equal(forestEntry.arena, 'forest');
+  assert.equal(forestEntry.sectorIdx, 3);
+  assert.ok(forestEntry.spotEn.includes('#4') && forestEntry.spotEn.includes('Beech Defile'));
+
+  [gorgeEntry, forestEntry].forEach((entry) => {
+    assert.equal(detectCyrillicLeaksInEnglishText(entry.titleEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(entry.detailEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(entry.spotEn).ok, true);
+  });
+
+  let hist = appendBattleFeedHistory([], gorgeEntry, 3);
+  hist = appendBattleFeedHistory(hist, gorgeEntry, 3); // duplicate seq ignored
+  assert.equal(hist.length, 1);
+  hist = appendBattleFeedHistory(hist, forestEntry, 3);
+  assert.equal(hist.length, 2);
+  assert.equal(hist[0].seq, 12);
+  const capped = [1, 2, 3, 4].reduce(
+    (acc, n) => appendBattleFeedHistory(acc, createBattleFeedEntry({ seq: 20 + n, type: 'mortar_3d' }, { arena: 'gorge' }), 3),
+    hist
+  );
+  assert.equal(capped.length, 3);
+  assert.equal(capped[0].seq, 24);
+});
+
+test('134. resolveReplayCameraFocus returns exact gorge cutaway/redoubt/convoy and forest road targets', () => {
+  const camFocus = resolveReplayCameraFocus({ type: 'camouflet_3d' }, 'gorge');
+  assert.equal(camFocus.presetId, 'cutaway');
+  assert.ok(camFocus.cutawayRatio < 0.7, 'Camouflet replay must open geological rock cutaway');
+
+  const sniperFocus = resolveReplayCameraFocus({ type: 'sharpshooters' }, 'gorge');
+  assert.equal(sniperFocus.presetId, 'redoubt');
+  assert.ok(sniperFocus.panX > 4.0);
+
+  const convoyFocus = resolveReplayCameraFocus({ type: 'convoy_strike' }, 'gorge');
+  assert.ok(convoyFocus.panX > 9.0, 'Convoy strike focus must pan to Imperial supply wagons');
+
+  const forestFocus = resolveReplayCameraFocus({ type: 'dagger_charge', sectorIdx: 4 }, 'forest');
+  assert.equal(forestFocus.arena, 'forest');
+  assert.equal(forestFocus.sectorIdx, 4);
+  assert.equal(forestFocus.panX, 11.2);
+  assert.equal(forestFocus.presetId, 'convoy');
+  assert.ok(forestFocus.zoom >= 1.55);
+});
+
+test('135. buildTacticalDebriefSummary computes exact victory FTacticalBattleResult preview, grade & hospital mitigation', () => {
+  const feed = [
+    createBattleFeedEntry({ seq: 1, type: 'camouflet_3d', minePushed: 5.5, moraleDrop: 14 }, { arena: 'gorge' })
+  ];
+  const summary = buildTacticalDebriefSummary({
+    tacticalMode: 'milyutin_siege',
+    activeTacticalNaibate: {
+      id: 'gergebil',
+      name: 'Гергебиль',
+      nameEn: 'Gergebil',
+      naibName: 'Идрис Гергебильский',
+      naibNameEn: 'Idris of Gergebil',
+      imperialPressure: 86
+    },
+    tacticalBattleSession: {
+      expendedPowderPoods: 6,
+      capturedPowderPoods: 24,
+      capturedSilverRubles: 90,
+      garrisonCasualties: 20,
+      pressureDropAccum: 26
+    },
+    siegeState: { russianMorale: 42 },
+    convoyStruckInBattle: true,
+    engagedColumn: { nameRu: 'Колонна Аргутинского', nameEn: 'Argutinsky Column', bayonets: 2100 },
+    engagedUnit: { nameRu: 'Сотня муртазеков', nameEn: 'Murtazek Squadron' },
+    inHospitalZone: true,
+    battleFeed: feed,
+    stats3D: { camoufletsDetonated: 1, deadZoneBlocked: 2 }
+  });
+
+  assert.equal(summary.isVictory, true);
+  assert.equal(summary.grade, 'S');
+  assert.equal(summary.pressureDrop, 26);
+  assert.equal(summary.nextPressure, 60);
+  assert.equal(summary.clearsSiege, true);
+  assert.equal(summary.enemyLoss, 620 + 26 * 9);
+  assert.equal(summary.enemyRemainingBayonets, 2100 - (620 + 26 * 9));
+  assert.equal(summary.enemyForcedRetreat, true);
+  assert.equal(summary.seversSupplyLine, true);
+  assert.equal(summary.netPowderDelta, 18);
+  assert.equal(summary.hospitalMitigated, true);
+  assert.equal(summary.squadSaberLoss, 8);
+  assert.equal(summary.authorityDelta, 5);
+  assert.equal(summary.imanDelta, 6);
+  assert.equal(summary.capturesUnicorn, true);
+  assert.ok(summary.highlights.length >= 2);
+  assert.equal(detectCyrillicLeaksInEnglishText(summary.verdictTitleEn).ok, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(summary.readinessHintEn).ok, true);
+});
+
+test('136. buildTacticalDebriefSummary handles rearguard hold readiness hint and auto-resolve overrides cleanly', () => {
+  const hold = buildTacticalDebriefSummary({
+    tacticalMode: 'forest_spline',
+    activeTacticalNaibate: { name: 'Ичкерия', nameEn: 'Ichkeria', imperialPressure: 72 },
+    tacticalBattleSession: { pressureDropAccum: 9, expendedPowderPoods: 4, capturedPowderPoods: 0, garrisonCasualties: 30 },
+    siegeState: { russianMorale: 80 },
+    splineEchelons: [{ cohesion: 84 }, { cohesion: 76 }]
+  });
+  assert.equal(hold.isVictory, false);
+  assert.equal(hold.grade, 'C');
+  assert.equal(hold.authorityDelta, -4);
+  assert.ok(hold.readinessHintRu.includes('9%'), 'Hold hint must report remaining pressure drop needed');
+  assert.equal(detectCyrillicLeaksInEnglishText(hold.readinessHintEn).ok, true);
+
+  const auto = buildTacticalDebriefSummary({
+    tacticalMode: 'milyutin_siege',
+    activeTacticalNaibate: { name: 'Салты', nameEn: 'Salty', imperialPressure: 82 },
+    tacticalBattleSession: { expendedPowderPoods: 4 },
+    autoResolveOverride: {
+      winOdds: 78,
+      isVictory: true,
+      totalPressureDrop: 24,
+      totalCapturedPowder: 18,
+      totalCapturedSilver: 60,
+      totalGarrisonCasualties: 18,
+      estimatedEnemyLoss: 840,
+      seversSupplyLine: false
+    }
+  });
+  assert.equal(auto.isAuto, true);
+  assert.equal(auto.isVictory, true);
+  assert.equal(auto.enemyLoss, 840);
+  assert.equal(auto.netPowderDelta, 14);
+  assert.equal(auto.modeLabelEn, 'Auto-Resolve (Tactical Command)');
 });

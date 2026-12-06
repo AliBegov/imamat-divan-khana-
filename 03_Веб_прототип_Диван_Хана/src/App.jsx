@@ -76,6 +76,11 @@ import {
   resolveConvoyStrikeOutcome
 } from './game/tacticalBattleEngine.js';
 import {
+  appendBattleFeedHistory,
+  buildTacticalDebriefSummary,
+  createBattleFeedEntry
+} from './game/vfxMath3D.js';
+import {
   activateSingleKunakRing,
   buildReadableAiIntentVectors,
   buildReconSources
@@ -796,6 +801,8 @@ export default function App() {
             ? prev.lastShotEvent
             : {
                 seq: (prev.lastShotEvent?.seq || 0) + 1,
+                arena: 'gorge',
+                day: siegeState.day,
                 type: 'camouflet_3d',
                 angleDeg: 0,
                 minePushed: 5.5,
@@ -824,6 +831,8 @@ export default function App() {
         deadZoneBlocked: blockedByDeadZone ? prev.deadZoneBlocked + 1 : prev.deadZoneBlocked,
         lastShotEvent: {
           seq: (prev.lastShotEvent?.seq || 0) + 1,
+          arena: 'gorge',
+          day: siegeState.day,
           type: shotType,
           angleDeg,
           blockedByDeadZone,
@@ -9220,6 +9229,19 @@ export default function App() {
   const [deploymentStance, setDeploymentStance] = useState('high_ridge');
   const [forestStealthPct, setForestStealthPct] = useState(75);
   const [convoyStruckInBattle, setConvoyStruckInBattle] = useState(false);
+  const [tacticalBattleFeed, setTacticalBattleFeed] = useState([]);
+
+  useEffect(() => {
+    const evt = stats3D.lastShotEvent;
+    if (!evt || !evt.seq) return;
+    const entry = createBattleFeedEntry(evt, {
+      arena: evt.arena === 'forest' ? 'forest' : 'gorge',
+      day: evt.day || 1,
+      sectorNameRu: evt.sectorNameRu || '',
+      sectorNameEn: evt.sectorNameEn || ''
+    });
+    setTacticalBattleFeed((prev) => appendBattleFeedHistory(prev, entry, 8));
+  }, [stats3D.lastShotEvent]);
 
   // Горячая клавиша Space: Тактическая пауза в 3D-сражениях (как в Total War)
   useEffect(() => {
@@ -9398,6 +9420,7 @@ export default function App() {
     setTacticalMode(isForest ? 'forest_spline' : 'milyutin_siege');
     setTacticalPaused(false);
     setConvoyStruckInBattle(false);
+    setTacticalBattleFeed([]);
     setDeploymentStance(isForest ? 'canopy_stealth' : 'high_ridge');
     setForestStealthPct(isForest ? 100 : 55);
     const localSquadron = liveFieldUnits.find(
@@ -9644,6 +9667,7 @@ export default function App() {
 
     setActiveTacticalEncounter(null);
     setConvoyStruckInBattle(false);
+    setTacticalBattleFeed([]);
 
     setNaibates((prev) =>
       prev.map((n) => {
@@ -9716,6 +9740,38 @@ export default function App() {
   // Автобой из тактической ставки (Спринт 5 — использует расстановку, высоту, скрытность, 18 газырей и мораль)
   const handleAutoResolveTacticalBattle = () => {
     handleApplyTacticalBattleResult(autoResolveForecast);
+  };
+
+  // Предпросмотр итоговой карточки разбора боя перед передачей FTacticalBattleResult в Диван-хану
+  const buildCurrentTacticalDebrief = (autoResolveOverride = null) => {
+    const engagedColId =
+      tacticalBattleSession.engagedColumnId ||
+      activeTacticalEncounter?.columnId ||
+      liveImperialColumns.find((c) => c.targetNaibateId === tacticalBattleSession.naibateId)?.id ||
+      liveImperialColumns[0]?.id;
+    const engagedUnitId =
+      tacticalBattleSession.engagedUnitId ||
+      activeTacticalEncounter?.unitId ||
+      selectedUnitId;
+    const engagedColumn = liveImperialColumns.find((c) => c.id === engagedColId) || null;
+    const engagedUnit = liveFieldUnits.find((u) => u.id === engagedUnitId) || null;
+    const inHospitalZone = engagedUnit
+      ? Boolean(sampleHospitalBonusAtPoint(engagedUnit.x, engagedUnit.y, fieldHospitals).inHospitalZone)
+      : false;
+    return buildTacticalDebriefSummary({
+      tacticalMode,
+      activeTacticalNaibate,
+      tacticalBattleSession,
+      siegeState,
+      splineEchelons,
+      convoyStruckInBattle,
+      engagedColumn,
+      engagedUnit,
+      inHospitalZone,
+      autoResolveOverride,
+      battleFeed: tacticalBattleFeed,
+      stats3D
+    });
   };
 
   const handleTacticalAction = (actionType, bypassQuota = false) => {
@@ -9833,6 +9889,8 @@ export default function App() {
       ...prev,
       lastShotEvent: {
         seq: (prev.lastShotEvent?.seq || 0) + 1,
+        arena: 'gorge',
+        day: siegeState.day,
         type: actionType === 'camouflet' ? 'camouflet_3d' : actionType,
         ...calloutTelemetry,
         ts: Date.now()
@@ -9994,16 +10052,14 @@ export default function App() {
         );
       }
 
-      const vibrationStatus =
+      const vibrationStatusRu =
         nextMineDist <= 4.5
-          ? t(
-              `КРИТИЧЕСКАЯ ТРЕВОГА ТАЗА: САПЁРЫ У ФУНДАМЕНТА (${nextMineDist} саж.)!`,
-              `CRITICAL BASIN ALARM: ENEMY SAPPERS AT FOUNDATION (${nextMineDist} sazh.)!`
-            )
-          : t(
-              `Колебания воды в медном тазу: подкоп на дистанции ${nextMineDist} саж.`,
-              `Copper basin water ripples: enemy mine gallery at ${nextMineDist} sazhens.`
-            );
+          ? `КРИТИЧЕСКАЯ ТРЕВОГА ТАЗА: САПЁРЫ У ФУНДАМЕНТА (${nextMineDist} саж.)!`
+          : `Колебания воды в медном тазу: подкоп на дистанции ${nextMineDist} саж.`;
+      const vibrationStatusEn =
+        nextMineDist <= 4.5
+          ? `CRITICAL BASIN ALARM: ENEMY SAPPERS AT FOUNDATION (${nextMineDist} sazh.)!`
+          : `Copper basin water ripples: enemy mine gallery at ${nextMineDist} sazhens.`;
 
       return {
         ...prev,
@@ -10012,8 +10068,8 @@ export default function App() {
         blindageLayers: nextBlindage,
         russianMineDistance: nextMineDist,
         counterMineProgress: nextCounter,
-        basinVibration: vibrationStatus,
-        basinVibrationEn: undefined,
+        basinVibration: vibrationStatusRu,
+        basinVibrationEn: vibrationStatusEn,
         garrisonMorale: nextGarrisonMorale,
         russianMorale: nextRussianMorale,
         battleLog: [logEntry, ...prev.battleLog]
@@ -10122,8 +10178,12 @@ export default function App() {
       ...prev,
       lastShotEvent: {
         seq: (prev.lastShotEvent?.seq || 0) + 1,
+        arena: 'forest',
+        day: nextStep,
         type: actionType,
         sectorIdx: selectedSplineIdx,
+        sectorNameRu: seg?.name || '',
+        sectorNameEn: seg?.nameEn || seg?.name || '',
         ...forestCalloutTelemetry,
         ts: Date.now()
       }
@@ -10278,6 +10338,7 @@ export default function App() {
     setSplineEchelons(INITIAL_SPLINE_ECHELONS);
     setSelectedSplineIdx(1);
     setAmbushStep(1);
+    setTacticalBattleFeed((prev) => prev.filter((item) => item.arena !== 'forest'));
     setTurnActionQuota((prev) => ({
       ...prev,
       tacticalMovesUsed: 0
@@ -13503,7 +13564,7 @@ struct FImamatCampaignSnapshot
         {activeTab === 'diplomacy' && <DiplomacyTab {...{ activeEpisodeId, crimeanDirective, delayedConsequences, handleAwardOrder, handleOttomanDiplomacy, handleSelectCrimeanDirective, handleSummonDivanPacket, leaderStressData, naibRivalries, naibates, ottomanLogistics, resolvedPacketIds, resources, selectedNaibate, setActiveEpisodeId, setActiveTab, setSelectedNaibateId, t, turn }} />}
 
         {/* ---------------- ВКЛАДКА 4: БЕЗСЕТОЧНЫЙ ТАКТИЧЕСКИЙ СИМУЛЯТОР (ОСАДА МИЛЮТИНА + ЛЕСНОЙ СПЛАЙН) ---------------- */}
-        {activeTab === 'siege' && <SiegeTab {...{ active3DTerrain, activeTacticalEncounter, activeTacticalNaibate, ambushLog, ambushStep, autoResolveForecast, cam3D, canvas3DRef, convoyStruckInBattle, deployedSector, deploymentStance, enemyAssaultVector, forestStealthPct, handleApplyTacticalBattleResult, handleAutoResolveTacticalBattle, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, handleChangeDeploymentStance, handleEnterTacticalDiorama, handleLaunch3DProjectile, handleReloadGazyrs, handleResetSplineAmbush, handleSplineAmbushAction, handleTacticalAction, liveImperialColumns: enrichedImperialColumns, mortarAngle3D, naibates, selectedSiegeZone, selectedSplineIdx, setActiveTab, setCam3D, setDeployedSector, setMortarAngle3D, setSelectedSiegeZone, setSelectedSplineIdx, setTacticalMode, setTacticalPaused, setUnicornAngle3D, siegeInline3D, setSiegeInline3D, siegeState, soundEnabled, splineEchelons, splineSegments, stats3D, t, tacticalBattleSession, tacticalMode, tacticalModifiers, tacticalPaused, turnActionQuota, unicornAngle3D }} />}
+        {activeTab === 'siege' && <SiegeTab {...{ active3DTerrain, activeTacticalEncounter, activeTacticalNaibate, ambushLog, ambushStep, autoResolveForecast, buildCurrentTacticalDebrief, cam3D, canvas3DRef, convoyStruckInBattle, deployedSector, deploymentStance, enemyAssaultVector, forestStealthPct, handleApplyTacticalBattleResult, handleAutoResolveTacticalBattle, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, handleChangeDeploymentStance, handleEnterTacticalDiorama, handleLaunch3DProjectile, handleReloadGazyrs, handleResetSplineAmbush, handleSplineAmbushAction, handleTacticalAction, liveImperialColumns: enrichedImperialColumns, mortarAngle3D, naibates, selectedSiegeZone, selectedSplineIdx, setActiveTab, setCam3D, setDeployedSector, setMortarAngle3D, setSelectedSiegeZone, setSelectedSplineIdx, setTacticalMode, setTacticalPaused, setUnicornAngle3D, siegeInline3D, setSiegeInline3D, siegeState, soundEnabled, splineEchelons, splineSegments, stats3D, t, tacticalBattleFeed, tacticalBattleSession, tacticalMode, tacticalModifiers, tacticalPaused, turnActionQuota, unicornAngle3D }} />}
 
         {/* ---------------- ВКЛАДКА 5: АРСЕНАЛ ВЕДЕНО, ЛИТЕЙНЫЙ ДВОР И ШТАБ ПРОТИВНИКА ---------------- */}
         {activeTab === 'arsenal' && <ArsenalTab {...{ arsenalItems, handleCraftArsenalItem, handleDisruptImperialColumn, imperialAi, naibates, t }} />}
@@ -13572,7 +13633,7 @@ struct FImamatCampaignSnapshot
         {activeTab === 'archive_ballistics' && <ArchiveBallisticsTab {...{ activatedFigurePerks, ballisticsConfig, ballisticsSimData, copyTextSafe, handleActivateFigurePerk, selectedFigureId, selectedHistoricalFigure, setActiveTab, setBallisticsConfig, setSelectedFigureId, studioMode, t }} />}
 
         {/* ---------------- ВКЛАДКА 11: ИНТЕРАКТИВНЫЙ 3D-ПОЛИГОН И РАЗРЕЗ СКАЛЫ МИЛЮТИНА (ЭТАП 2) ---------------- */}
-        {activeTab === '3d_tactical' && <Tactical3DTab {...{ active3DTerrain, cam3D, canvas3DRef, deploymentStance, forestStealthPct, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, handleLaunch3DProjectile, handleTacticalAction, mortarAngle3D, selected3DTerrainId, setActiveTab, setCam3D, setMortarAngle3D, setSelected3DTerrainId, setTacticalPaused, setUnicornAngle3D, siegeState, soundEnabled, stats3D, t, tacticalPaused, unicornAngle3D }} />}
+        {activeTab === '3d_tactical' && <Tactical3DTab {...{ active3DTerrain, cam3D, canvas3DRef, deploymentStance, forestStealthPct, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, handleLaunch3DProjectile, handleTacticalAction, mortarAngle3D, selected3DTerrainId, setActiveTab, setCam3D, setMortarAngle3D, setSelected3DTerrainId, setTacticalPaused, setUnicornAngle3D, siegeState, soundEnabled, stats3D, t, tacticalBattleFeed, tacticalPaused, unicornAngle3D }} />}
       </main>
 
       {/* ===== ИГРОВЫЕ ОВЕРЛЕИ: заставка смены хода, меню паузы (Esc) и титульный экран ===== */}

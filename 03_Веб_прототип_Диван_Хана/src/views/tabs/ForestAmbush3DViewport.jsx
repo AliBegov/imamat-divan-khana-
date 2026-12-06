@@ -17,6 +17,7 @@ import {
 import {
   resolveBattleCalloutSpec,
   resolveDioramaHudBadges,
+  resolveReplayCameraFocus,
   stepDioramaCameraGlide,
   stepFloatingCallouts
 } from '../../game/vfxMath3D.js';
@@ -107,6 +108,7 @@ export default function ForestAmbush3DViewport({
   setSelectedSplineIdx,
   soundEnabled = true,
   stats3D,
+  battleFeed = [],
   tacticalPaused = false,
   onTogglePause,
   deploymentStance = 'canopy_stealth',
@@ -121,7 +123,11 @@ export default function ForestAmbush3DViewport({
   const [activePreset, setActivePreset] = useState('defile');
   const [tallCinema, setTallCinema] = useState(false);
   const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(false);
+  const [activeReplayBanner, setActiveReplayBanner] = useState(null);
   const cameraMenuRef = useRef(null);
+  const feedMenuRef = useRef(null);
+  const replayTimerRef = useRef(null);
   const [projectedBadges, setProjectedBadges] = useState([]);
   const [projectedCallouts, setProjectedCallouts] = useState([]);
   const camGlideGoalRef = useRef(null);
@@ -138,6 +144,24 @@ export default function ForestAmbush3DViewport({
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [cameraMenuOpen]);
+
+  useEffect(() => {
+    if (!feedOpen) return undefined;
+    const handleOutside = (ev) => {
+      if (feedMenuRef.current && !feedMenuRef.current.contains(ev.target)) {
+        setFeedOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [feedOpen]);
+
+  useEffect(
+    () => () => {
+      if (replayTimerRef.current) clearTimeout(replayTimerRef.current);
+    },
+    []
+  );
 
   const cameraCtrlRef = useRef({
     yaw: -0.24,
@@ -241,6 +265,45 @@ export default function ForestAmbush3DViewport({
       panX: sx,
       panZ: sampleRoadZ(sx)
     };
+  };
+
+  const focusBattleFeedEntry = (entry) => {
+    if (!entry) return;
+    const focus = resolveReplayCameraFocus(entry, 'forest');
+    if (setSelectedSplineIdx && Number.isFinite(focus.sectorIdx)) {
+      setSelectedSplineIdx(focus.sectorIdx);
+    }
+    if (focus.presetId) setActivePreset(focus.presetId);
+    camGlideGoalRef.current = {
+      yaw: focus.yaw,
+      pitch: focus.pitch,
+      zoom: focus.zoom,
+      panX: focus.panX,
+      panZ: focus.panZ
+    };
+    playHistoricalSound('paper', Boolean(latestPropsRef.current.soundEnabled));
+  };
+
+  const replayBattleFeedEntry = (entry) => {
+    if (!entry) return;
+    unlockSpatialBattleAudio(
+      Boolean(latestPropsRef.current.soundEnabled && latestPropsRef.current.spatialAudioOn)
+    );
+    const focus = resolveReplayCameraFocus(entry, 'forest');
+    focusBattleFeedEntry(entry);
+    if (latestPropsRef.current.tacticalPaused && onTogglePause) {
+      onTogglePause();
+    }
+    sceneApiRef.current?.triggerAmbushSpectacle?.(entry.type, focus.sectorIdx, entry);
+    setActiveReplayBanner({
+      icon: entry.icon,
+      titleRu: entry.titleRu,
+      titleEn: entry.titleEn,
+      spotRu: entry.spotRu,
+      spotEn: entry.spotEn
+    });
+    if (replayTimerRef.current) clearTimeout(replayTimerRef.current);
+    replayTimerRef.current = setTimeout(() => setActiveReplayBanner(null), 3800);
   };
 
   useEffect(() => {
@@ -2182,11 +2245,21 @@ export default function ForestAmbush3DViewport({
           </span>
         </div>
 
-        {tacticalPaused && (
+        {tacticalPaused ? (
           <div className="px-3 py-1 rounded-lg bg-amber-500/95 border border-amber-200 text-stone-950 font-serif font-extrabold text-[11px] uppercase tracking-wider shadow-xl animate-pulse">
             ⏸ {t('ТАКТИЧЕСКАЯ ПАУЗА — ОСМОТР И ПРИКАЗЫ (SPACE)', 'TACTICAL PAUSE — INSPECT & ORDER (SPACE)')}
           </div>
-        )}
+        ) : activeReplayBanner ? (
+          <div className="px-3 py-1 rounded-lg bg-[#09150f]/95 border border-emerald-400/85 text-emerald-100 font-serif font-extrabold text-[10.5px] shadow-xl flex items-center gap-1.5">
+            <span className="text-amber-300">🎬 {t('ПОВТОР:', 'REPLAY:')}</span>
+            <span>
+              {activeReplayBanner.icon} {t(activeReplayBanner.titleRu, activeReplayBanner.titleEn)}
+            </span>
+            <span className="text-[9.5px] text-emerald-300/85 hidden sm:inline">
+              • {t(activeReplayBanner.spotRu, activeReplayBanner.spotEn)}
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {/* Интерактивные тактические маркеры 5 участков Ичкерийской лесной тропы поверх 3D-дороги */}
@@ -2405,6 +2478,123 @@ export default function ForestAmbush3DViewport({
             </div>
           )}
         </div>
+
+        {/* Правый нижний HUD 3D-леса: 1-клик повтор последней засады и живой журнал боевых сводок */}
+        {(() => {
+          const forestFeed = (battleFeed || []).filter((item) => item.arena === 'forest');
+          const latestForestFeed = forestFeed[0] || null;
+          return (
+            <div ref={feedMenuRef} className="pointer-events-auto relative flex items-center gap-1.5 shrink-0">
+              {latestForestFeed && (
+                <button
+                  type="button"
+                  onClick={() => replayBattleFeedEntry(latestForestFeed)}
+                  className="px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg bg-emerald-500/20 hover:bg-emerald-400 hover:text-stone-950 text-emerald-100 border-emerald-400/65 flex items-center gap-1"
+                  title={t(
+                    `Повторить последний удар и сфокусироваться: ${latestForestFeed.titleRu}`,
+                    `Replay latest strike & focus camera: ${latestForestFeed.titleEn}`
+                  )}
+                >
+                  <span>↻</span>
+                  <span className="hidden sm:inline">{t('Повтор', 'Replay')}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setFeedOpen((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1 ${
+                  feedOpen
+                    ? 'bg-emerald-400 text-stone-950 border-emerald-200'
+                    : 'bg-[#090f0c]/90 hover:bg-[#101c16]/95 text-emerald-200 border-emerald-500/45'
+                }`}
+                title={t('Живой журнал лесной засады с повтором и наведением камеры', 'Live forest ambush feed with instant 3D replay & focus')}
+              >
+                <span>📜</span>
+                <span className="hidden sm:inline">{t('Сводка', 'Feed')}</span>
+                <span className="hud-num px-1 py-0.2 rounded bg-black/35 text-[9.5px]">
+                  {forestFeed.length}
+                </span>
+              </button>
+
+              {feedOpen && (
+                <div className="absolute right-0 bottom-full mb-2 w-[min(90vw,350px)] max-h-[255px] overflow-y-auto bg-[#090f0c]/96 backdrop-blur-xl border border-emerald-500/55 rounded-xl p-2.5 shadow-2xl space-y-1.5 text-[10.5px] z-30">
+                  <div className="flex items-center justify-between border-b border-stone-800 pb-1">
+                    <span className="text-[10px] font-serif uppercase tracking-wider text-emerald-300 font-bold">
+                      📜 {t('Живой журнал боя (Буковый лес)', 'Live Combat Feed (Beech Forest)')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setFeedOpen(false)}
+                      className="text-stone-400 hover:text-white text-[10px] px-1 cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  {forestFeed.length === 0 ? (
+                    <div className="py-2 space-y-2 text-stone-300">
+                      <p className="text-[10.5px] leading-snug">
+                        {t(
+                          'Повалите буки, дайте перекрёстный залп или ударьте по обозу — сводка запишется здесь для мгновенного повтора и фокуса сектора.',
+                          'Fell beeches, open crossfire, or raid the convoy — each strike logs here for instant 3D sector focus and replay.'
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          focusForestSectorSmoothly(selectedSplineIdx);
+                          setFeedOpen(false);
+                        }}
+                        className="px-2 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-emerald-500/35 text-emerald-200 font-serif font-bold text-[10px] cursor-pointer"
+                      >
+                        🎯 {t(`Фокус на секторе #${selectedSplineIdx + 1}`, `Focus Sector #${selectedSplineIdx + 1}`)}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {forestFeed.map((ev) => (
+                        <div
+                          key={ev.id}
+                          className="rounded-lg bg-stone-900/90 border border-emerald-500/25 p-2 space-y-1"
+                        >
+                          <div className="flex items-start justify-between gap-1.5">
+                            <div className="min-w-0">
+                              <div className="font-serif font-extrabold text-emerald-100 leading-tight truncate">
+                                {ev.icon} {t(ev.titleRu, ev.titleEn)}
+                              </div>
+                              <div className="text-[9.5px] text-stone-300 hud-num leading-snug">
+                                {t(ev.detailRu, ev.detailEn)}
+                              </div>
+                            </div>
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 whitespace-nowrap shrink-0">
+                              {t(ev.spotRu, ev.spotEn)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-end gap-1.5 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => focusBattleFeedEntry(ev)}
+                              className="px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-100 font-serif font-bold text-[9.5px] cursor-pointer transition"
+                            >
+                              🎯 {t('Точка', 'Focus')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => replayBattleFeedEntry(ev)}
+                              className="px-2 py-0.5 rounded bg-emerald-500/25 hover:bg-emerald-400 hover:text-stone-950 border border-emerald-400/60 text-emerald-100 font-serif font-bold text-[9.5px] cursor-pointer transition"
+                            >
+                              ↻ {t('Повторить залп', 'Replay Strike')}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
