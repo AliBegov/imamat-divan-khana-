@@ -287,10 +287,13 @@ export function computePostCrimeanAftermath({
   activeScenarioId = 'camp_1845',
   activeEpisodeId = 'ep_1845_dargo',
   crimeanDirective = null,
-  shaliHeld = true
+  shaliHeld = true,
+  postCrimeanOverrides = null,
+  forcePostCrimeanEra = false
 } = {}) {
   const tNum = Number(turn) || 1;
   const isPostCrimeanEra =
+    Boolean(forcePostCrimeanEra) ||
     (activeScenarioId === 'camp_1845' && tNum >= 9) ||
     activeScenarioId === 'camp_1857' ||
     activeScenarioId === 'camp_1859' ||
@@ -312,11 +315,31 @@ export function computePostCrimeanAftermath({
     };
   }
 
-  const legacy =
+  const baseLegacy =
     (crimeanDirective && POST_CRIMEAN_LEGACIES[crimeanDirective]) ||
     POST_CRIMEAN_LEGACIES.historical_missed;
+  const customOv =
+    postCrimeanOverrides && typeof postCrimeanOverrides === 'object'
+      ? postCrimeanOverrides[baseLegacy.id] || null
+      : null;
+  const legacy = customOv
+    ? {
+        ...baseLegacy,
+        powderDelta: customOv.powderDelta ?? baseLegacy.powderDelta,
+        provisionsHeldDelta: customOv.provisionsHeldDelta ?? baseLegacy.provisionsHeldDelta,
+        provisionsSiegedDelta:
+          customOv.provisionsHeldDelta !== undefined
+            ? Math.round(customOv.provisionsHeldDelta * 0.5)
+            : baseLegacy.provisionsSiegedDelta,
+        strikePressurePctDelta:
+          customOv.strikePressurePctDelta ?? baseLegacy.strikePressurePctDelta,
+        clearingPenaltyMult: customOv.clearingPenaltyMult ?? baseLegacy.clearingPenaltyMult,
+        stressDelta: customOv.stressDelta ?? baseLegacy.stressDelta,
+        frictionDelta: customOv.frictionDelta ?? baseLegacy.frictionDelta
+      }
+    : baseLegacy;
   const stressDelta =
-    legacy.id === 'historical_missed'
+    legacy.id === 'historical_missed' && !customOv
       ? tNum <= 11
         ? legacy.stressDelta
         : 0
@@ -348,7 +371,9 @@ export function computeOttomanLogisticsBreakdown({
   turn = 0,
   crimeanDirective = null,
   isWinterClimate = false,
-  naibates = []
+  naibates = [],
+  postCrimeanOverrides = null,
+  forcePostCrimeanEra = false
 } = {}) {
   const support = Math.max(0, Math.min(100, Number(ottomanSupport) || 0));
   const isCrimeanWindow =
@@ -366,7 +391,9 @@ export function computeOttomanLogisticsBreakdown({
     activeScenarioId,
     activeEpisodeId,
     crimeanDirective,
-    shaliHeld
+    shaliHeld,
+    postCrimeanOverrides,
+    forcePostCrimeanEra
   });
 
   const goldDeliveryPct = Math.max(
@@ -656,7 +683,9 @@ export function computeBaseTurnEconomy({
   ottomanSupport = 0,
   activeScenarioId = 'camp_1845',
   activeEpisodeId = 'ep_1845_dargo',
-  crimeanDirective = null
+  crimeanDirective = null,
+  postCrimeanOverrides = null,
+  forcePostCrimeanEra = false
 }) {
   const mods = nizamModifiers || {
     powderPerTurnBonus: 0,
@@ -678,7 +707,9 @@ export function computeBaseTurnEconomy({
     turn: nextTurnNum,
     crimeanDirective,
     isWinterClimate,
-    naibates
+    naibates,
+    postCrimeanOverrides,
+    forcePostCrimeanEra
   });
 
   const totalMurtazeksUpkeepPool = naibates.reduce((s, n) => s + (n.murtazeks || 0), 0);

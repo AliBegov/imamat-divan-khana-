@@ -32,10 +32,24 @@ import {
 import {
   CAMPAIGN_SCENARIOS,
   IMPERIAL_GENERALS,
+  INITIAL_HISTORICAL_CRISES,
   INITIAL_NAIBATES,
   INITIAL_NIZAMS,
   SEASON_CLIMATE_MODIFIERS
 } from '../src/data/campaignData.js';
+import {
+  MOD_FILE_EXTENSION,
+  MOD_PACKAGE_SCHEMA_VERSION,
+  POST_CRIMEAN_ACT5_CRISES,
+  POST_CRIMEAN_BRANCH_IDS,
+  buildCommunityModPreset,
+  buildModCrisesQueue,
+  createDefaultPostCrimeanConfig,
+  createSamplePostCrimeanDilemma,
+  evaluateModFourBranchBalance,
+  serializeCommunityModPackage,
+  validateAndNormalizeModPackage
+} from '../src/game/modBuilderEngine.js';
 import { getInitialEpisodeIdForScenario } from '../src/data/historicalEpisodes.js';
 import {
   INITIAL_IMPERIAL_COLUMNS,
@@ -3013,4 +3027,143 @@ test('136. buildTacticalDebriefSummary handles rearguard hold readiness hint and
   assert.equal(auto.enemyLoss, 840);
   assert.equal(auto.netPowderDelta, 14);
   assert.equal(auto.modeLabelEn, 'Auto-Resolve (Tactical Command)');
+});
+
+test('137. Mod Builder 2.0 presets & postCrimeanConfig defaults cover all 4 branches & 5 eras with 0 EN Cyrillic leaks', () => {
+  const def = createDefaultPostCrimeanConfig();
+  assert.equal(def.startingBranchMode, 'player_choice');
+  assert.equal(def.startInPostCrimeanEra, false);
+  assert.deepEqual(Object.keys(def.branchOverrides).sort(), [...POST_CRIMEAN_BRANCH_IDS].sort());
+  assert.equal(Object.keys(def.crisisOverrides).length, POST_CRIMEAN_ACT5_CRISES.length);
+
+  const post1856 = buildCommunityModPreset('post_paris_1856', INITIAL_NAIBATES);
+  assert.equal(post1856.postCrimeanConfig.startInPostCrimeanEra, true);
+  assert.equal(post1856.postCrimeanConfig.startingBranchMode, 'black_sea_corridor');
+  assert.equal(post1856.postCrimeanConfig.customDilemmas.length, 1);
+
+  ['akhulgo_1839', 'golden_age_1843', 'historical_1845', 'post_paris_1856', 'baryatinsky_1857'].forEach(
+    (presetId) => {
+      const pr = buildCommunityModPreset(presetId, INITIAL_NAIBATES);
+      assert.equal(pr.naibates.length, INITIAL_NAIBATES.length);
+      assert.equal(detectCyrillicLeaksInEnglishText(pr.titleEn).ok, true);
+      assert.equal(detectCyrillicLeaksInEnglishText(pr.yearLabelEn).ok, true);
+    }
+  );
+  const dil = createSamplePostCrimeanDilemma(1);
+  assert.equal(detectCyrillicLeaksInEnglishText(dil.titleEn).ok, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(dil.contextEn).ok, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(dil.optionA.labelEn).ok, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(dil.optionB.labelEn).ok, true);
+});
+
+test('138. evaluateModFourBranchBalance projects accurate 4-branch survival, detects branch skew & hardcore mods', () => {
+  const canon = buildCommunityModPreset('historical_1845', INITIAL_NAIBATES);
+  const canonPreview = evaluateModFourBranchBalance(canon);
+  assert.equal(canonPreview.branches.length, 4);
+  assert.equal(canonPreview.verdictId, 'balanced');
+  assert.ok(canonPreview.healthScore >= 80, `Expected canon health >= 80, got ${canonPreview.healthScore}`);
+  assert.equal(detectCyrillicLeaksInEnglishText(canonPreview.verdictEn).ok, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(canonPreview.adviceEn).ok, true);
+
+  // Skew one single branch heavily to trigger branch imbalance detection
+  const skewed = buildCommunityModPreset('historical_1845', INITIAL_NAIBATES);
+  skewed.postCrimeanConfig.branchOverrides.black_sea_corridor.powderDelta = 24;
+  skewed.postCrimeanConfig.branchOverrides.black_sea_corridor.strikePressurePctDelta = -20;
+  const skewedPreview = evaluateModFourBranchBalance(skewed);
+  assert.equal(skewedPreview.verdictId, 'skewed');
+  assert.ok(skewedPreview.branchSpreadPct > 22);
+
+  // Extreme 1857 Baryatinsky preset registers hardcore survival challenge
+  const hard = buildCommunityModPreset('baryatinsky_1857', INITIAL_NAIBATES);
+  const hardPreview = evaluateModFourBranchBalance(hard);
+  assert.equal(hardPreview.verdictId, 'hardcore');
+  assert.ok(hardPreview.avgMasterSurvivalPct < canonPreview.avgMasterSurvivalPct - 20);
+});
+
+test('139. serializeCommunityModPackage & validateAndNormalizeModPackage handle .imamat-mod.json round-trip & v1 migration', () => {
+  const post1856 = buildCommunityModPreset('post_paris_1856', INITIAL_NAIBATES);
+  const pkg = serializeCommunityModPackage(post1856);
+  assert.ok(pkg.filename.endsWith(MOD_FILE_EXTENSION));
+  assert.equal(pkg.payload.schemaVersion, MOD_PACKAGE_SCHEMA_VERSION);
+  assert.equal(pkg.payload.fourBranchBalancePreview.branches.length, 4);
+
+  const reimported = validateAndNormalizeModPackage(pkg.json, INITIAL_NAIBATES);
+  assert.equal(reimported.ok, true);
+  assert.equal(reimported.migratedFromV1, false);
+  assert.equal(reimported.draft.modId, post1856.modId);
+  assert.equal(reimported.draft.postCrimeanConfig.startingBranchMode, 'black_sea_corridor');
+  assert.equal(reimported.draft.postCrimeanConfig.customDilemmas.length, 1);
+
+  // Legacy v1 UE5 JSON auto-migration
+  const legacyV1 = JSON.stringify({
+    schemaVersion: 'ImamatCustomScenarioMod_UE5_5_v1',
+    modId: 'Mod_Legacy_1845',
+    titleRu: 'Легаси мод',
+    titleEn: 'Legacy Mod',
+    initialResources: { gunpowder: 220, provisions: 1500, silver: 700, authority: 88, ottomanSupport: 50 },
+    DT_Naibates_1845: INITIAL_NAIBATES
+  });
+  const migrated = validateAndNormalizeModPackage(legacyV1, INITIAL_NAIBATES);
+  assert.equal(migrated.ok, true);
+  assert.equal(migrated.migratedFromV1, true);
+  assert.ok(migrated.draft.postCrimeanConfig.branchOverrides.black_sea_corridor);
+
+  // Safe rejection of corrupt or schema-invalid payloads
+  assert.equal(validateAndNormalizeModPackage('{bad-json', INITIAL_NAIBATES).ok, false);
+  assert.equal(validateAndNormalizeModPackage('{"modId":"empty"}', INITIAL_NAIBATES).ok, false);
+});
+
+test('140. buildModCrisesQueue applies Act V enable/turn overrides and injects bilingual community dilemmas', () => {
+  const post1856 = buildCommunityModPreset('post_paris_1856', INITIAL_NAIBATES);
+  post1856.postCrimeanConfig.crisisOverrides.crisis_gunib_council_1859.enabled = false;
+  post1856.postCrimeanConfig.crisisOverrides.crisis_paris_baryatinsky_1856.unlockTurn = 2;
+
+  const queue = buildModCrisesQueue(INITIAL_HISTORICAL_CRISES, post1856.postCrimeanConfig);
+  assert.equal(queue.some((c) => c.id === 'crisis_gunib_council_1859'), false);
+  const paris = queue.find((c) => c.id === 'crisis_paris_baryatinsky_1856');
+  assert.equal(paris?.unlockTurn, 2);
+
+  const custom = queue.find((c) => c.isCommunityModDilemma);
+  assert.ok(custom, 'Custom 1856-1859 community dilemma must be injected into live crises queue');
+  assert.equal(custom.options.length, 2);
+  assert.equal(detectCyrillicLeaksInEnglishText(custom.titleEn).ok, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(custom.actBadgeEn).ok, true);
+  assert.equal(detectCyrillicLeaksInEnglishText(custom.options[0].effectSummaryEn).ok, true);
+});
+
+test('141. computePostCrimeanAftermath & computeBaseTurnEconomy honor Mod Builder 2.0 branch overrides live', () => {
+  const customOverrides = createDefaultPostCrimeanConfig().branchOverrides;
+  customOverrides.black_sea_corridor.powderDelta = 14;
+  customOverrides.black_sea_corridor.strikePressurePctDelta = -12;
+
+  const aft = computePostCrimeanAftermath({
+    turn: 1,
+    activeScenarioId: 'camp_1845',
+    crimeanDirective: 'black_sea_corridor',
+    shaliHeld: true,
+    postCrimeanOverrides: customOverrides,
+    forcePostCrimeanEra: true
+  });
+  assert.equal(aft.isPostCrimeanEra, true);
+  assert.equal(aft.powderDelta, 14);
+  assert.equal(aft.strikePressurePctDelta, -12);
+
+  const ecoCanon = computeBaseTurnEconomy({
+    nextTurnNum: 10,
+    nizamModifiers: { powderPerTurnBonus: 0, provisionsPerTurnBonus: 0, silverPerTurnBonus: 0 },
+    seasonClimate: { powderMod: 0, provisionsMod: 0, imperialPressureMod: 0 },
+    naibates: INITIAL_NAIBATES,
+    ottomanSupport: 48,
+    crimeanDirective: 'black_sea_corridor'
+  });
+  const ecoMod = computeBaseTurnEconomy({
+    nextTurnNum: 10,
+    nizamModifiers: { powderPerTurnBonus: 0, provisionsPerTurnBonus: 0, silverPerTurnBonus: 0 },
+    seasonClimate: { powderMod: 0, provisionsMod: 0, imperialPressureMod: 0 },
+    naibates: INITIAL_NAIBATES,
+    ottomanSupport: 48,
+    crimeanDirective: 'black_sea_corridor',
+    postCrimeanOverrides: customOverrides
+  });
+  assert.equal(ecoMod.powderDelta - ecoCanon.powderDelta, 9, 'Custom +14 vs canon +5 must add exactly +9 powder/turn');
 });

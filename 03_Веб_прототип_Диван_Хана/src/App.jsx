@@ -81,6 +81,14 @@ import {
   createBattleFeedEntry
 } from './game/vfxMath3D.js';
 import {
+  buildCommunityModPreset,
+  buildModCrisesQueue,
+  createDefaultPostCrimeanConfig,
+  normalizePostCrimeanConfig,
+  serializeCommunityModPackage,
+  validateAndNormalizeModPackage
+} from './game/modBuilderEngine.js';
+import {
   activateSingleKunakRing,
   buildReadableAiIntentVectors,
   buildReconSources
@@ -338,8 +346,13 @@ export default function App() {
   ]);
   const [modSelectedNaibateId, setModSelectedNaibateId] = useState('khunzakh');
   const [modImportJsonText, setModImportJsonText] = useState('');
-  const [modDraft, setModDraft] = useState({
+  const [activeModPostCrimeanState, setActiveModPostCrimeanState] = useState({
+    overrides: null,
+    forcePostCrimeanEra: false
+  });
+  const [modDraft, setModDraft] = useState(() => ({
     modId: 'custom_imamat_1845_mod',
+    author: 'Divan-Khana Community Kit',
     titleRu: 'Пользовательская кампания Диван-ханы (1845)',
     titleEn: 'Custom Divan-Khana Campaign (1845)',
     yearLabel: '1845 г. — Авторский сценарий (Mod)',
@@ -352,8 +365,9 @@ export default function App() {
       authority: 86,
       ottomanSupport: 48
     },
-    naibates: INITIAL_NAIBATES
-  });
+    naibates: INITIAL_NAIBATES,
+    postCrimeanConfig: createDefaultPostCrimeanConfig()
+  }));
   const [playtestTelemetry, setPlaytestTelemetry] = useState({
     sessionId: `imamat-pt-${Date.now().toString(36)}`,
     minVedenoPowderPoods: 195,
@@ -1842,73 +1856,12 @@ export default function App() {
 
   const handleApplyModPreset = (presetType) => {
     playHistoricalSound('seal', soundEnabled, { volume: audioMixerConfig.masterVolume });
-    if (presetType === 'default_1845' || presetType === 'historical_1845') {
-      setModDraft({
-        modId: 'custom_imamat_1845_mod',
-        titleRu: '1845: Даргинский поход М. С. Воронцова (Канон)',
-        titleEn: '1845: Vorontsov’s Dargo Expedition (Canon)',
-        yearLabel: '1845 г. — Даргинский поход (Эталон)',
-        yearLabelEn: '1845 — Dargo Expedition (Reference)',
-        generalIdx: 0,
-        resources: { gunpowder: 195, provisions: 1420, silver: 680, authority: 86, ottomanSupport: 48 },
-        naibates: INITIAL_NAIBATES
-      });
-    } else if (presetType === 'akhulgo_1839') {
-      setModDraft({
-        modId: 'Mod_1839_Akhulgo_Siege',
-        titleRu: '1839: Осада Ахульго (Генерал П. Х. Граббе)',
-        titleEn: '1839: Siege of Akhulgo (Gen. P. Kh. Grabbe)',
-        yearLabel: '1839 г. — 80 дней обороны скалы Ахульго',
-        yearLabelEn: '1839 — 80-Day Defense of Mount Akhulgo',
-        generalIdx: 1,
-        resources: { gunpowder: 110, provisions: 680, silver: 310, authority: 82, ottomanSupport: 25 },
-        naibates: INITIAL_NAIBATES.map((n) => ({
-          ...n,
-          gunpowder: Math.max(18, n.gunpowder - 12),
-          imperialPressure: Math.min(92, n.imperialPressure + 16),
-          underSiege: n.id === 'gunib' || n.id === 'karata' || n.imperialPressure + 16 >= 78,
-          traits: { ...n.traits, courage: Math.min(100, n.traits.courage + 6) }
-        }))
-      });
-    } else if (presetType === 'abundant_powder_1843' || presetType === 'golden_age_1843') {
-      setModDraft({
-        modId: 'Mod_1843_Avaria_Uprising',
-        titleRu: '1843: Сверкающий Газават и освобождение Аварии',
-        titleEn: '1843: The Shining Ghazawat & Liberation of Avaria',
-        yearLabel: '1843 г. — Золотой век Имамата (Ген. Р. К. Фрейтаг)',
-        yearLabelEn: '1843 — Golden Age of the Imamate (Gen. R. K. Freytag)',
-        generalIdx: 2,
-        resources: { gunpowder: 345, provisions: 1950, silver: 1120, authority: 95, ottomanSupport: 70 },
-        naibates: INITIAL_NAIBATES.map((n) => ({
-          ...n,
-          gunpowder: n.gunpowder + 30,
-          murtazeks: n.murtazeks + 120,
-          imperialPressure: Math.max(20, n.imperialPressure - 15),
-          underSiege: false,
-          traits: { ...n.traits, iman: Math.min(100, n.traits.iman + 8) }
-        }))
-      });
-    } else if (presetType === 'extreme_siege_1859' || presetType === 'baryatinsky_1857') {
-      setModDraft({
-        modId: 'Mod_1857_Baryatinsky_Endgame',
-        titleRu: '1857–1859: Просеки Барятинского и оборона Ведено',
-        titleEn: '1857–1859: Baryatinsky’s Clearings & Defense of Vedeno',
-        yearLabel: '1857–1859 гг. — Системная блокада просек',
-        yearLabelEn: '1857–1859 — Systemic Blockade & Clearings',
-        generalIdx: 3,
-        resources: { gunpowder: 85, provisions: 520, silver: 210, authority: 74, ottomanSupport: 15 },
-        naibates: INITIAL_NAIBATES.map((n) => ({
-          ...n,
-          gunpowder: Math.max(12, n.gunpowder - 18),
-          imperialPressure: Math.min(94, n.imperialPressure + 20),
-          underSiege: n.imperialPressure + 20 >= 78
-        }))
-      });
-    }
+    setModDraft(buildCommunityModPreset(presetType, INITIAL_NAIBATES));
   };
 
   const handleApplyCustomModScenario = () => {
     playHistoricalSound('horn', soundEnabled, { volume: audioMixerConfig.masterVolume });
+    const postCfg = normalizePostCrimeanConfig(modDraft.postCrimeanConfig);
     setTurn(1);
     setActiveEnvoys([]);
     setResources({ ...modDraft.resources });
@@ -1920,6 +1873,16 @@ export default function App() {
       generalIdx: modDraft.generalIdx,
       turnsUntilStrike: 2
     }));
+    const lockedBranch =
+      postCfg.startingBranchMode && postCfg.startingBranchMode !== 'player_choice'
+        ? postCfg.startingBranchMode
+        : null;
+    setCrimeanDirective(lockedBranch);
+    setActiveModPostCrimeanState({
+      overrides: postCfg.branchOverrides,
+      forcePostCrimeanEra: Boolean(postCfg.startInPostCrimeanEra)
+    });
+    setCrises(buildModCrisesQueue(INITIAL_HISTORICAL_CRISES, postCfg));
     setCampaignHistoryLog([
       {
         turn: 1,
@@ -1935,108 +1898,71 @@ export default function App() {
         totalStress: 32,
         victoryScore: 74,
         siegesCount: nextNaibs.filter((n) => n.underSiege).length,
-        eventRu: `Запущен мод-сценарий: ${modDraft.titleRu}`,
-        eventEn: `Launched Mod Scenario: ${modDraft.titleEn}`
+        eventRu: `Запущен мод-сценарий 2.0: ${modDraft.titleRu}`,
+        eventEn: `Launched Mod 2.0 Scenario: ${modDraft.titleEn}`
       }
     ]);
     setReplaySelectedTurnIdx(0);
+    const customCount = postCfg.customDilemmas.length;
     setChronicle((prev) => [
       {
         id: `mod-launch-${Date.now()}`,
         turn: 1,
         category: 'nizam',
-        sender: 'Конструктор сценариев и модов (DT_Naibates_1845)',
-        senderEn: 'Custom Scenario & Mod Builder (DT_Naibates_1845)',
+        sender: 'Конструктор сценариев Mod Builder 2.0 (.imamat-mod.json)',
+        senderEn: 'Mod Builder 2.0 Scenario Studio (.imamat-mod.json)',
         title: `Запущен пользовательский мод: ${modDraft.titleRu}`,
         titleEn: `Launched Custom Mod: ${modDraft.titleEn}`,
-        text: `Стартовый запас пороха в Ведено: ${modDraft.resources.gunpowder} пуд., казна Байт аль-маль: ${modDraft.resources.silver} руб. серебром, командующий РИ: ${chosenGen.name}.`,
-        textEn: `Starting Vedeno gunpowder: ${modDraft.resources.gunpowder} poods, Bayt al-Mal treasury: ${modDraft.resources.silver} silver rubles, Imperial commander: ${chosenGen.nameEn}.`
+        text: `Стартовый порох в Ведено: ${modDraft.resources.gunpowder} пуд., казна Байт аль-маль: ${modDraft.resources.silver}₽, командующий РИ: ${chosenGen.name}.${postCfg.startInPostCrimeanEra ? ' Активирована пост-крымская эпоха 1856–1859 гг.' : ''}${customCount > 0 ? ` Загружено дилемм сообщества: ${customCount}.` : ''}`,
+        textEn: `Starting Vedeno gunpowder: ${modDraft.resources.gunpowder} poods, Bayt al-Mal treasury: ${modDraft.resources.silver}r, Imperial commander: ${chosenGen.nameEn}.${postCfg.startInPostCrimeanEra ? ' Post-Crimean 1856–1859 era active.' : ''}${customCount > 0 ? ` Community dilemmas loaded: ${customCount}.` : ''}`
       },
       ...prev
     ]);
     setShowModBuilderModal(false);
     alertMsg(
       t(
-        `Применён пользовательский сценарий «${modDraft.titleRu}» (10 наибств обновлены)!`,
-        `Applied custom mod scenario “${modDraft.titleEn}” (10 Naibates updated)!`
+        `Применён сценарий Mod Builder 2.0 «${modDraft.titleRu}» (10 наибств и 4 ветви 1856–1859 активны)!`,
+        `Applied Mod Builder 2.0 scenario “${modDraft.titleEn}” (10 Naibates & 4 1856–1859 branches active)!`
       )
     );
   };
 
   const handleExportCustomModJson = () => {
-    const payload = {
-      schemaVersion: 'ImamatCustomScenarioMod_UE5_5_v1',
-      exportedAtUtc: new Date().toISOString(),
-      modId: modDraft.modId,
-      titleRu: modDraft.titleRu,
-      titleEn: modDraft.titleEn,
-      yearLabel: modDraft.yearLabel,
-      yearLabelEn: modDraft.yearLabelEn,
-      generalIdx: modDraft.generalIdx,
-      initialResources: modDraft.resources,
-      DT_Naibates_1845: modDraft.naibates
-    };
-    const jsonStr = JSON.stringify(payload, null, 2);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const pkg = serializeCommunityModPackage(modDraft);
+    const blob = new Blob([pkg.json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${modDraft.modId || 'Imamat_CustomScenario_Mod'}.json`;
+    link.download = pkg.filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     alertMsg(
       t(
-        `Экспортирован JSON-файл модификации: ${modDraft.modId}.json`,
-        `Exported custom mod JSON package: ${modDraft.modId}.json`
+        `Экспортирован пакет сообщества: ${pkg.filename}`,
+        `Exported community mod package: ${pkg.filename}`
       )
     );
   };
 
-  const handleImportCustomModJson = () => {
-    try {
-      const parsed = JSON.parse(modImportJsonText);
-      const importedNaibates = Array.isArray(parsed.DT_Naibates_1845)
-        ? parsed.DT_Naibates_1845
-        : Array.isArray(parsed.naibates)
-        ? parsed.naibates
-        : null;
-      if (!importedNaibates || importedNaibates.length === 0) {
-        alertMsg(
-          t(
-            'Ошибка: JSON не содержит массива DT_Naibates_1845 или naibates.',
-            'Error: JSON does not contain a valid DT_Naibates_1845 or naibates array.'
-          )
-        );
-        return;
-      }
-      setModDraft((prev) => ({
-        ...prev,
-        modId: parsed.modId || prev.modId,
-        titleRu: parsed.titleRu || prev.titleRu,
-        titleEn: parsed.titleEn || prev.titleEn,
-        yearLabel: parsed.yearLabel || prev.yearLabel,
-        yearLabelEn: parsed.yearLabelEn || prev.yearLabelEn,
-        generalIdx: typeof parsed.generalIdx === 'number' ? parsed.generalIdx : prev.generalIdx,
-        resources: parsed.initialResources || parsed.resources || prev.resources,
-        naibates: importedNaibates
-      }));
-      playHistoricalSound('seal', soundEnabled, { volume: audioMixerConfig.masterVolume });
-      alertMsg(
-        t(
-          `Модификация «${parsed.titleRu || parsed.modId || 'Custom Mod'}» успешно загружена в конструктор!`,
-          `Mod “${parsed.titleEn || parsed.modId || 'Custom Mod'}” loaded into Mod Builder!`
-        )
-      );
-    } catch {
-      alertMsg(
-        t(
-          'Ошибка разбора JSON: проверьте корректность синтаксиса мод-пакета.',
-          'JSON Parse Error: please verify the mod package syntax.'
-        )
-      );
+  const handleImportCustomModJson = (rawOverride = null) => {
+    const rawText = typeof rawOverride === 'string' ? rawOverride : modImportJsonText;
+    const res = validateAndNormalizeModPackage(rawText, INITIAL_NAIBATES);
+    if (!res.ok) {
+      alertMsg(t(res.errorRu, res.errorEn));
+      return;
     }
+    setModDraft(res.draft);
+    playHistoricalSound('seal', soundEnabled, { volume: audioMixerConfig.masterVolume });
+    const warnSuffixRu = res.migratedFromV1 ? ' (автомиграция v1 → 2.0)' : '';
+    const warnSuffixEn = res.migratedFromV1 ? ' (auto-migrated v1 → 2.0)' : '';
+    alertMsg(
+      t(
+        `Модификация «${res.draft.titleRu}» загружена в Mod Builder 2.0${warnSuffixRu}!`,
+        `Mod “${res.draft.titleEn}” loaded into Mod Builder 2.0${warnSuffixEn}!`
+      )
+    );
   };
 
 
@@ -2497,6 +2423,7 @@ export default function App() {
     setEpisodesState(createInitialEpisodesState());
     setActiveEpisodeId(epObj.id);
     setCrimeanDirective(null);
+    setActiveModPostCrimeanState({ overrides: null, forcePostCrimeanEra: false });
     setActiveEpisodeModal(false);
     setCapitalNaibateId(epObj.capitalNaibateId || 'vedeno');
     setCapitalLabelRu(epObj.capitalLabelRu || 'Дарго-Ведено');
@@ -2634,9 +2561,20 @@ export default function App() {
       turn,
       crimeanDirective,
       isWinterClimate: winterNow,
-      naibates
+      naibates,
+      postCrimeanOverrides: activeModPostCrimeanState.overrides,
+      forcePostCrimeanEra: activeModPostCrimeanState.forcePostCrimeanEra
     });
-  }, [resources.ottomanSupport, activeScenarioId, activeEpisodeId, turn, crimeanDirective, naibates]);
+  }, [
+    resources.ottomanSupport,
+    activeScenarioId,
+    activeEpisodeId,
+    turn,
+    crimeanDirective,
+    naibates,
+    activeModPostCrimeanState.overrides,
+    activeModPostCrimeanState.forcePostCrimeanEra
+  ]);
 
   // Математическая модель давления и нагрузки на лидера (Шамиля), включая флаг Зульмата (>=80%), голод, Крымскую директиву и наследие 1856–1859 гг.
   const leaderStressData = useMemo(
@@ -7999,7 +7937,9 @@ export default function App() {
       ottomanSupport: resources.ottomanSupport,
       activeScenarioId,
       activeEpisodeId,
-      crimeanDirective
+      crimeanDirective,
+      postCrimeanOverrides: activeModPostCrimeanState.overrides,
+      forcePostCrimeanEra: activeModPostCrimeanState.forcePostCrimeanEra
     });
     let powderDelta = baseEco.powderDelta;
     let provisionsDelta = baseEco.provisionsDelta;
