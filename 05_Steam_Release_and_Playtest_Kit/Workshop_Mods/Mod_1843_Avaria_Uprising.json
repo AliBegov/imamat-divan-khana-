@@ -1,7 +1,9 @@
 {
-  "schemaVersion": "ImamatCustomScenarioMod_UE5_5_v1",
-  "exportedAtUtc": "2026-12-06T10:55:10.987066+00:00",
+  "schemaVersion": "ImamatCommunityMod_v2",
+  "format": "imamat-mod",
+  "exportedAtUtc": "2026-12-06T11:13:34.627431+00:00",
   "modId": "Mod_1843_Avaria_Uprising",
+  "author": "Divan-Khana Official Steam Workshop Pack",
   "titleRu": "1843: Сверкающий Газават и освобождение Аварии (Ген. Р. К. Фрейтаг)",
   "titleEn": "1843: The Shining Ghazawat & Liberation of Avaria (Gen. R. K. Freytag)",
   "yearLabel": "1843 г. — Золотой век Имамата",
@@ -43,9 +45,9 @@
       "OrdersAwarded": [
         "Лев Газавата"
       ],
-      "gunpowder": 75,
-      "murtazeks": 520,
-      "imperialPressure": 40,
+      "gunpowder": 72,
+      "murtazeks": 600,
+      "imperialPressure": 43,
       "underSiege": false
     },
     {
@@ -76,9 +78,9 @@
       "OrdersAwarded": [
         "Звезда Шамиля I ст."
       ],
-      "gunpowder": 75,
-      "murtazeks": 520,
-      "imperialPressure": 40,
+      "gunpowder": 66,
+      "murtazeks": 510,
+      "imperialPressure": 52,
       "underSiege": false
     },
     {
@@ -107,9 +109,9 @@
         "Pride": 52.0
       },
       "OrdersAwarded": [],
-      "gunpowder": 75,
-      "murtazeks": 520,
-      "imperialPressure": 40,
+      "gunpowder": 60,
+      "murtazeks": 640,
+      "imperialPressure": 64,
       "underSiege": false
     },
     {
@@ -140,9 +142,9 @@
       "OrdersAwarded": [
         "Шашка Чести"
       ],
-      "gunpowder": 75,
-      "murtazeks": 520,
-      "imperialPressure": 40,
+      "gunpowder": 84,
+      "murtazeks": 630,
+      "imperialPressure": 37,
       "underSiege": false
     },
     {
@@ -173,9 +175,9 @@
       "OrdersAwarded": [
         "Печать Мудира"
       ],
-      "gunpowder": 75,
-      "murtazeks": 520,
-      "imperialPressure": 40,
+      "gunpowder": 78,
+      "murtazeks": 530,
+      "imperialPressure": 59,
       "underSiege": false
     },
     {
@@ -206,9 +208,9 @@
       "OrdersAwarded": [
         "Печать Мудира"
       ],
-      "gunpowder": 75,
-      "murtazeks": 520,
-      "imperialPressure": 40,
+      "gunpowder": 98,
+      "murtazeks": 680,
+      "imperialPressure": 29,
       "underSiege": false
     },
     {
@@ -240,8 +242,8 @@
         "Знамя Мудира"
       ],
       "gunpowder": 75,
-      "murtazeks": 520,
-      "imperialPressure": 40,
+      "murtazeks": 720,
+      "imperialPressure": 48,
       "underSiege": false
     },
     {
@@ -273,9 +275,9 @@
         "Звезда Шамиля I ст.",
         "Лев Газавата"
       ],
-      "gunpowder": 75,
-      "murtazeks": 520,
-      "imperialPressure": 40,
+      "gunpowder": 92,
+      "murtazeks": 660,
+      "imperialPressure": 49,
       "underSiege": false
     },
     {
@@ -306,9 +308,9 @@
       "OrdersAwarded": [
         "Печать Мудира"
       ],
-      "gunpowder": 75,
-      "murtazeks": 520,
-      "imperialPressure": 40,
+      "gunpowder": 90,
+      "murtazeks": 540,
+      "imperialPressure": 33,
       "underSiege": false
     },
     {
@@ -339,10 +341,67 @@
       "OrdersAwarded": [
         "Шашка Чести"
       ],
-      "gunpowder": 75,
-      "murtazeks": 520,
-      "imperialPressure": 40,
+      "gunpowder": 80,
+      "murtazeks": 580,
+      "imperialPressure": 54,
       "underSiege": false
     }
-  ]
+  ],
+  "postCrimeanConfig": {
+    "startingBranchMode": "player_choice",
+    "startInPostCrimeanEra": false,
+    "branchOverrides": {
+      "historical_missed": {
+        "powderDelta": 0,
+        "provisionsHeldDelta": 0,
+        "strikePressurePctDelta": 0,
+        "clearingPenaltyMult": 1.0,
+        "stressDelta": 2,
+        "frictionDelta": 0
+      },
+      "black_sea_corridor": {
+        "powderDelta": 5,
+        "provisionsHeldDelta": 0,
+        "strikePressurePctDelta": -4,
+        "clearingPenaltyMult": 1.0,
+        "stressDelta": 0,
+        "frictionDelta": 4
+      },
+      "kakheti_tiflis_thrust": {
+        "powderDelta": 0,
+        "provisionsHeldDelta": -36,
+        "strikePressurePctDelta": -9,
+        "clearingPenaltyMult": 1.0,
+        "stressDelta": 5,
+        "frictionDelta": 0
+      },
+      "shali_fortress_rear": {
+        "powderDelta": -2,
+        "provisionsHeldDelta": 60,
+        "strikePressurePctDelta": 4,
+        "clearingPenaltyMult": 0.8,
+        "stressDelta": -6,
+        "frictionDelta": 0
+      }
+    },
+    "crisisOverrides": {
+      "crisis_jamaluddin_karata_1856": {
+        "enabled": true,
+        "unlockTurn": 11
+      },
+      "crisis_paris_baryatinsky_1856": {
+        "enabled": true,
+        "unlockTurn": 12
+      },
+      "crisis_vedeno_siege_1859": {
+        "enabled": true,
+        "unlockTurn": 14
+      },
+      "crisis_gunib_council_1859": {
+        "enabled": true,
+        "unlockTurn": 15
+      }
+    },
+    "customDilemmas": []
+  }
 }

@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   TARGET_RESOLUTION_MATRIX,
@@ -56,7 +59,7 @@ import {
   INITIAL_LIVE_FIELD_UNITS,
   INITIAL_RIVER_BRIDGES
 } from '../src/data/theaterEntities.js';
-import { SEASONS, SEASONS_EN } from '../src/data/appContent.js';
+import { SEASONS, SEASONS_EN, STEAM_TRAILER_STORYBOARD_SHOTS } from '../src/data/appContent.js';
 import {
   appendBattleFeedHistory,
   buildTacticalDebriefSummary,
@@ -3166,4 +3169,109 @@ test('141. computePostCrimeanAftermath & computeBaseTurnEconomy honor Mod Builde
     postCrimeanOverrides: customOverrides
   });
   assert.equal(ecoMod.powderDelta - ecoCanon.powderDelta, 9, 'Custom +14 vs canon +5 must add exactly +9 powder/turn');
+});
+
+const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+test('142. STEAM_TRAILER_STORYBOARD_SHOTS (v2.6) syncs 4-branch 1853-1859, 3D VFX, Audio 5.1 & Mod Builder 2.0 with 0 EN leaks', () => {
+  assert.equal(STEAM_TRAILER_STORYBOARD_SHOTS.length, 6);
+  const allEn = STEAM_TRAILER_STORYBOARD_SHOTS.map(
+    (s) => `${s.titleEn} ${s.audioLayerEn} ${s.voiceoverEn}`
+  ).join(' ');
+  assert.ok(allEn.includes('4-Season') || allEn.includes('4 seasons') || allEn.includes('winter blizzards'));
+  assert.ok(allEn.includes('Audio 5.1'));
+  assert.ok(allEn.includes('Replay'));
+  assert.ok(allEn.includes('FTacticalBattleResult'));
+  assert.ok(allEn.includes('1853–1859') && allEn.includes('Mod Builder 2.0'));
+  assert.ok(allEn.includes('Steam Next Fest'));
+
+  STEAM_TRAILER_STORYBOARD_SHOTS.forEach((shot) => {
+    assert.equal(detectCyrillicLeaksInEnglishText(shot.titleEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(shot.audioLayerEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(shot.voiceoverEn).ok, true);
+  });
+});
+
+test('143. UE5 DT_CrimeanWindow_1853_1856 & DT_PostCrimeanBranches_1856_1859 match turnEngine 4-branch math & benchmarks', () => {
+  const dtDir = path.join(REPO_ROOT_DIR, '04_UE5_ImamatWargame', 'Content', 'DataTables');
+  const dirRows = JSON.parse(fs.readFileSync(path.join(dtDir, 'DT_CrimeanWindow_1853_1856.json'), 'utf8'));
+  const branchRows = JSON.parse(fs.readFileSync(path.join(dtDir, 'DT_PostCrimeanBranches_1856_1859.json'), 'utf8'));
+
+  assert.equal(dirRows.length, CRIMEAN_WINDOW_DIRECTIVES.length);
+  assert.equal(branchRows.length, 4);
+
+  CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859.forEach((bench) => {
+    const ueRow = branchRows.find((r) => r.BranchID === bench.id);
+    assert.ok(ueRow, `Missing UE5 row for branch ${bench.id}`);
+    assert.equal(ueRow.MonteCarloMasterSurvivalPct, bench.masterSurvivalPct);
+    assert.equal(ueRow.MonteCarloMilitarySurvivalPct, bench.militarySurvivalPct);
+    const leg = POST_CRIMEAN_LEGACIES[bench.id];
+    assert.equal(ueRow.PowderDeltaPerTurn, leg.powderDelta);
+    assert.equal(ueRow.StrikePressurePctDelta, leg.strikePressurePctDelta);
+    assert.equal(ueRow.ClearingPenaltyMult, leg.clearingPenaltyMult);
+    assert.equal(detectCyrillicLeaksInEnglishText(ueRow.TitleEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(ueRow.TriumphEpilogueEn).ok, true);
+  });
+});
+
+test('144. UE5 ST_ImamatMaster_RU_EN ships >= 90 synced RU/EN rows incl. 1853-1859, Audio 5.1, Replays & Mod Builder 2.0', () => {
+  const stPath = path.join(
+    REPO_ROOT_DIR,
+    '04_UE5_ImamatWargame',
+    'Content',
+    'DataTables',
+    'ST_ImamatMaster_RU_EN.json'
+  );
+  const rows = JSON.parse(fs.readFileSync(stPath, 'utf8'));
+  assert.ok(rows.length >= 90, `Expected >= 90 String Table rows, got ${rows.length}`);
+  const keys = new Set(rows.map((r) => r.Key || r.Name));
+  [
+    'CRIMEAN_DIR_01_BLACK_SEA',
+    'POST_CRIMEAN_02_TRABZON',
+    'POST_CRIMEAN_03_ALAZANI',
+    'POST_CRIMEAN_04_SHALI_GRANARY',
+    'AUDIO_51_STUDIO_ENGINE',
+    'TACTICAL_LIVE_FEED_REPLAY',
+    'TACTICAL_DEBRIEF_RESULT_CARD',
+    'MOD_BUILDER_20_STUDIO',
+    'NEXT_FEST_DEMO_HOOK'
+  ].forEach((k) => assert.ok(keys.has(k), `Missing UE5 String Table key: ${k}`));
+
+  rows.forEach((r) => {
+    assert.equal(
+      detectCyrillicLeaksInEnglishText(r.TranslationEN || '').ok,
+      true,
+      `Cyrillic leak in UE5 StringTable EN row ${r.Key}: ${r.TranslationEN}`
+    );
+  });
+});
+
+test('145. Steam Workshop .imamat-mod.json flagship & 60s Trailer Timeline v2.6 validate cleanly', () => {
+  const modPath = path.join(
+    REPO_ROOT_DIR,
+    '05_Steam_Release_and_Playtest_Kit',
+    'Workshop_Mods',
+    'Mod_1856_PostParis_Crossroads.imamat-mod.json'
+  );
+  const rawMod = fs.readFileSync(modPath, 'utf8');
+  const validated = validateAndNormalizeModPackage(rawMod, INITIAL_NAIBATES);
+  assert.equal(validated.ok, true);
+  assert.equal(validated.migratedFromV1, false);
+  assert.equal(validated.draft.postCrimeanConfig.startingBranchMode, 'black_sea_corridor');
+  assert.equal(validated.draft.postCrimeanConfig.customDilemmas.length, 1);
+
+  const timelinePath = path.join(
+    REPO_ROOT_DIR,
+    '05_Steam_Release_and_Playtest_Kit',
+    'Trailer_PostProduction',
+    'Imamat_Steam_Trailer_60s_Timeline.json'
+  );
+  const tl = JSON.parse(fs.readFileSync(timelinePath, 'utf8'));
+  assert.equal(tl.schemaVersion, 'ImamatTrailerPostProd_v2.6');
+  assert.equal(tl.shotsCount, 6);
+  tl.shots.forEach((s) => {
+    assert.equal(detectCyrillicLeaksInEnglishText(s.titleEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(s.voEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(s.lowerThirdEn).ok, true);
+  });
 });

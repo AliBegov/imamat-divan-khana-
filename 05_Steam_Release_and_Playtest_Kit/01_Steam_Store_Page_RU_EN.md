@@ -36,6 +36,10 @@
   * Слушайте вибрацию воды в **медном тазу Сафарова**, чтобы засечь подземную русскую сапу и подорвать встречный горн (**камуфлет**) под галереей сапёров!
 * **Инвариант «18 нагрудных газырей» (`UGazyrAmmunitionComponent`) и Лесной сплайн Дарго:**
   В бою на груди каждого горца ровно **18 газырей** с отмеренным зарядом крупнозернистого пороха. Когда расстрелян последний 18-й заряд, дистанционный бой прекращается — отряд автоматически обнажает шашки и кинжалы *базалай* для отчаянной рукопашной схватки (+35% к ударному натиску) в буковых завалах «Сухарной экспедиции».
+* **Крымское окно 1853–1859 гг. (4 пост-крымские ветви) и Mod Builder 2.0:**
+  Примите решающую директиву в разгар Восточной войны (*Прорыв к Черноморью*, *Удар на Тифлис*, *Житницы Шали* или *Исторический путь*) — каждая меняет финал 1856–1859 гг. против 200-тысячной армии кн. Барятинского и проверена на **24 000 симуляций Монте-Карло**. Встроенный **Mod Builder 2.0** позволяет настраивать все 4 ветви, создавать дилеммы 1856–1859 гг., видеть живой прогноз баланса и обмениваться сценариями `.imamat-mod.json`.
+* **4-сезонный 3D-эффект, студийный звук 5.1 и 3D-повторы боя:**
+  Весенний туман, золотой листопад, горный ливень и зимняя пурга на 3D-столе Кавказа; параболические дуги мортир, 3D-ленты марша, живой журнал боя с **1-клик повтором залпа и фокусом камеры** и итоговой карточкой разбора перед передачей `FTacticalBattleResult`; **студийный аудио-движок 5.1** (33 офлайн-записи CC0 1.0: 24 фоли + 6 полевых петель природы + 3 нейтральные оркестровые кинотемы + 3D HRTF).
 
 ---
 
@@ -65,6 +69,10 @@ There is no instant radio command and no guaranteed obedience. Every order you i
   * Track enemy sapper picks using **Safarov’s copper water basin** and detonate underground **camouflet** counter-mines to collapse Imperial tunnels before they breach your watchtowers.
 * **The 18-Gazyr Tactical Invariant & Dargo Forest Ambush:**
   Every warrior carries exactly **18 measured breast-pocket cartridges (*Gazyrs*)**. Once the 18th cartridge is spent, ranged fire ceases—forcing an immediate, lethal *Kindjal* and *Shashka* melee charge (+35% shock impact) against stretched artillery trains in the beech forests of Dargo.
+* **4-Branch Crimean Window (1853–1859) & Mod Builder 2.0 (`.imamat-mod.json`):**
+  Choose your strategic directive during the Eastern War (*Black Sea Corridor*, *Kakheti–Tiflis Thrust*, *Shali Rear Granaries*, or the *Historical Path*)—reshaped into 4 balanced 1856–1859 endgames against Prince Baryatinsky’s army validated across **24,000 Monte Carlo campaigns**. Tune all 4 branches, craft custom 1856–1859 dilemmas, preview live 4-branch balance, and share `.imamat-mod.json` community packages.
+* **4-Season 3D VFX, Studio Audio 5.1 & 1-Click 3D Battle Replays:**
+  Experience spring mist, autumn leaves, mountain rain, and winter blizzards across the 3D Caucasus table; glowing march ribbons, parabolic shell arcs, a **Live 3D Combat Feed** with **1-click volley replay & camera focus**, and a full **Tactical Debrief Card** before transmitting `FTacticalBattleResult`—backed by **Studio Audio Engine 5.1** (33 offline CC0 1.0 recordings: 24 foley + 6 real nature loops + 3 neutral cinematic orchestral stems + 3D HRTF).
 
 ---
 

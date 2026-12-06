@@ -18,7 +18,14 @@ import sys
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # После модуляризации веб-прототипа каноничные таблицы живут в отдельном ES-модуле без JSX
 CAMPAIGN_DATA_PATH = os.path.join(BASE_DIR, "03_Веб_прототип_Диван_Хана", "src", "data", "campaignData.js")
+TURN_ENGINE_PATH = os.path.join(BASE_DIR, "03_Веб_прототип_Диван_Хана", "src", "game", "turnEngine.js")
 OUTPUT_DIR = os.path.join(BASE_DIR, "04_UE5_ImamatWargame", "Content", "DataTables")
+
+TURN_ENGINE_TABLES = [
+    "CRIMEAN_WINDOW_DIRECTIVES",
+    "POST_CRIMEAN_LEGACIES",
+    "CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859",
+]
 
 EXPORTED_TABLES = [
     "TACTICAL_3D_TERRAINS",
@@ -40,12 +47,13 @@ EXPORTED_TABLES = [
 ]
 
 
-def extract_js_constants_via_node(module_path: str) -> dict:
+def extract_js_constants_via_node(module_path: str, table_names: list[str] | None = None) -> dict:
     # Импортируем ES-модуль данных напрямую в Node.js (без вырезания текста по маркерам)
+    names_list = table_names if table_names is not None else EXPORTED_TABLES
     module_url = pathlib.Path(module_path).resolve().as_uri()
     js_eval_script = (
         f"const d = await import({json.dumps(module_url)});\n"
-        f"const names = {json.dumps(EXPORTED_TABLES)};\n"
+        f"const names = {json.dumps(names_list)};\n"
         "const missing = names.filter((n) => !(n in d));\n"
         "if (missing.length) { console.error('Missing exports: ' + missing.join(', ')); process.exit(2); }\n"
         "process.stdout.write(JSON.stringify(Object.fromEntries(names.map((n) => [n, d[n]]))));\n"
@@ -284,8 +292,11 @@ def main():
             "Name": seg["id"],
             "SegmentID": seg["id"],
             "SegmentName": seg["name"],
+            "SegmentNameEn": seg.get("nameEn", seg["name"]),
             "ElevationLabel": seg["elevation"],
+            "ElevationLabelEn": seg.get("elevationEn", seg["elevation"]),
             "WidthDescription": seg["widthDesc"],
+            "WidthDescriptionEn": seg.get("widthDescEn", seg["widthDesc"]),
             "InitialAbatisBarricades": int(seg["barricades"]),
             "InitialAmbushSquads": int(seg["ambushSquads"]),
             "MapCoordinates": f"(X={sx:.1f},Y={sy:.1f},Z=0.0)",
@@ -294,9 +305,10 @@ def main():
         "DT_SplineAmbushSegments",
         spline_rows,
         [
-            "Name", "SegmentID", "SegmentName", "ElevationLabel",
-            "WidthDescription", "InitialAbatisBarricades",
-            "InitialAmbushSquads", "MapCoordinates"
+            "Name", "SegmentID", "SegmentName", "SegmentNameEn",
+            "ElevationLabel", "ElevationLabelEn",
+            "WidthDescription", "WidthDescriptionEn",
+            "InitialAbatisBarricades", "InitialAmbushSquads", "MapCoordinates"
         ],
     )
 
@@ -365,6 +377,96 @@ def main():
             "OptionBLabel", "OptionBPowderDelta", "OptionBSilverDelta",
             "OptionBProvisionsDelta", "OptionBAuthorityDelta",
             "OptionBTargetNaibateID", "OptionBImanDelta", "OptionBPrideDelta"
+        ],
+    )
+
+    # 9 & 10. Крымское окно (1853–1856) и 4 пост-крымские ветви (1856–1859) из turnEngine.js
+    turn_raw = extract_js_constants_via_node(TURN_ENGINE_PATH, TURN_ENGINE_TABLES)
+
+    crimean_dir_rows = []
+    for d in turn_raw["CRIMEAN_WINDOW_DIRECTIVES"]:
+        crimean_dir_rows.append({
+            "Name": d["id"],
+            "DirectiveID": d["id"],
+            "TitleRu": d["titleRu"],
+            "TitleEn": d["titleEn"],
+            "ShortRu": d["shortRu"],
+            "ShortEn": d["shortEn"],
+            "DescriptionRu": d["descRu"],
+            "DescriptionEn": d["descEn"],
+            "AftermathPreviewRu": d.get("aftermathPreviewRu", ""),
+            "AftermathPreviewEn": d.get("aftermathPreviewEn", ""),
+            "MunitionsPctDelta": int(d.get("munitionsPctDelta", 0)),
+            "GoldPctDelta": int(d.get("goldPctDelta", 0)),
+            "SecondFrontDelta": int(d.get("secondFrontDelta", 0)),
+            "PowderDelta": int(d.get("powderDelta", 0)),
+            "ProvisionsHeldBonus": int(d.get("provisionsHeldBonus", 0)),
+            "ProvisionsSiegedBonus": int(d.get("provisionsSiegedBonus", 0)),
+            "SilverBonus": int(d.get("silverBonus", 0)),
+            "StressDelta": int(d.get("stressDelta", 0)),
+            "FrictionDelta": int(d.get("frictionDelta", 0)),
+        })
+    write_ue5_datatable(
+        "DT_CrimeanWindow_1853_1856",
+        crimean_dir_rows,
+        [
+            "Name", "DirectiveID", "TitleRu", "TitleEn", "ShortRu", "ShortEn",
+            "DescriptionRu", "DescriptionEn", "AftermathPreviewRu", "AftermathPreviewEn",
+            "MunitionsPctDelta", "GoldPctDelta", "SecondFrontDelta", "PowderDelta",
+            "ProvisionsHeldBonus", "ProvisionsSiegedBonus", "SilverBonus",
+            "StressDelta", "FrictionDelta",
+        ],
+    )
+
+    bench_by_id = {
+        b["id"]: b for b in turn_raw["CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859"]
+    }
+    post_crimean_rows = []
+    for bid, leg in turn_raw["POST_CRIMEAN_LEGACIES"].items():
+        b = bench_by_id.get(bid, {})
+        post_crimean_rows.append({
+            "Name": bid,
+            "BranchID": bid,
+            "TitleRu": leg["titleRu"],
+            "TitleEn": leg["titleEn"],
+            "ShortRu": leg["shortRu"],
+            "ShortEn": leg["shortEn"],
+            "DescriptionRu": leg["descRu"],
+            "DescriptionEn": leg["descEn"],
+            "PowderDeltaPerTurn": int(leg.get("powderDelta", 0)),
+            "ProvisionsHeldDelta": int(leg.get("provisionsHeldDelta", 0)),
+            "ProvisionsSiegedDelta": int(leg.get("provisionsSiegedDelta", 0)),
+            "SilverDeltaEarly": int(leg.get("silverDeltaEarly", 0)),
+            "StressDeltaPerTurn": int(leg.get("stressDelta", 0)),
+            "FrictionDeltaPerTurn": int(leg.get("frictionDelta", 0)),
+            "StrikePressurePctDelta": int(leg.get("strikePressurePctDelta", 0)),
+            "ClearingPenaltyMult": float(leg.get("clearingPenaltyMult", 1.0)),
+            "MunitionsPctDelta": int(leg.get("munitionsPctDelta", 0)),
+            "MonteCarloMasterSurvivalPct": float(b.get("masterSurvivalPct", 64.0)),
+            "MonteCarloMilitarySurvivalPct": float(b.get("militarySurvivalPct", 32.4)),
+            "MonteCarloMilitaryZulmatPct": float(b.get("militaryZulmatPct", 2.4)),
+            "MonteCarloMasterPowderT20": float(b.get("masterPowderT20", 206.3)),
+            "MonteCarloMasterSiegesT20": float(b.get("masterSiegesT20", 2.87)),
+            "MonteCarloMilitaryStressT20": float(b.get("militaryStressT20", 46.7)),
+            "TriumphEpilogueRu": leg.get("triumphEpilogueRu", ""),
+            "TriumphEpilogueEn": leg.get("triumphEpilogueEn", ""),
+            "LastStandEpilogueRu": leg.get("lastStandEpilogueRu", ""),
+            "LastStandEpilogueEn": leg.get("lastStandEpilogueEn", ""),
+        })
+    write_ue5_datatable(
+        "DT_PostCrimeanBranches_1856_1859",
+        post_crimean_rows,
+        [
+            "Name", "BranchID", "TitleRu", "TitleEn", "ShortRu", "ShortEn",
+            "DescriptionRu", "DescriptionEn", "PowderDeltaPerTurn",
+            "ProvisionsHeldDelta", "ProvisionsSiegedDelta", "SilverDeltaEarly",
+            "StressDeltaPerTurn", "FrictionDeltaPerTurn", "StrikePressurePctDelta",
+            "ClearingPenaltyMult", "MunitionsPctDelta",
+            "MonteCarloMasterSurvivalPct", "MonteCarloMilitarySurvivalPct",
+            "MonteCarloMilitaryZulmatPct", "MonteCarloMasterPowderT20",
+            "MonteCarloMasterSiegesT20", "MonteCarloMilitaryStressT20",
+            "TriumphEpilogueRu", "TriumphEpilogueEn",
+            "LastStandEpilogueRu", "LastStandEpilogueEn",
         ],
     )
 

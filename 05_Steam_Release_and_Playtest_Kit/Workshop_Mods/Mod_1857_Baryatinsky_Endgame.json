@@ -1,7 +1,9 @@
 {
-  "schemaVersion": "ImamatCustomScenarioMod_UE5_5_v1",
-  "exportedAtUtc": "2026-12-06T10:55:10.987235+00:00",
+  "schemaVersion": "ImamatCommunityMod_v2",
+  "format": "imamat-mod",
+  "exportedAtUtc": "2026-12-06T11:13:34.627621+00:00",
   "modId": "Mod_1857_Baryatinsky_Endgame",
+  "author": "Divan-Khana Official Steam Workshop Pack",
   "titleRu": "1857–1859: Просеки Барятинского и оборона Ведено (Кн. А. И. Барятинский)",
   "titleEn": "1857–1859: Baryatinsky's Clearings & Defense of Vedeno (Prince A. I. Baryatinsky)",
   "yearLabel": "1857–1859 гг. — Системная блокада просек и Джайляу",
@@ -43,9 +45,9 @@
       "OrdersAwarded": [
         "Лев Газавата"
       ],
-      "gunpowder": 22,
-      "imperialPressure": 75,
-      "underSiege": false
+      "gunpowder": 24,
+      "imperialPressure": 78,
+      "underSiege": true
     },
     {
       "Name": "benoy",
@@ -75,9 +77,10 @@
       "OrdersAwarded": [
         "Звезда Шамиля I ст."
       ],
-      "gunpowder": 22,
-      "imperialPressure": 75,
-      "underSiege": false
+      "gunpowder": 18,
+      "imperialPressure": 87,
+      "underSiege": true,
+      "pastureAccess": false
     },
     {
       "Name": "shali",
@@ -105,9 +108,10 @@
         "Pride": 52.0
       },
       "OrdersAwarded": [],
-      "gunpowder": 22,
-      "imperialPressure": 75,
-      "underSiege": false
+      "gunpowder": 12,
+      "imperialPressure": 94,
+      "underSiege": true,
+      "pastureAccess": false
     },
     {
       "Name": "karata",
@@ -137,8 +141,8 @@
       "OrdersAwarded": [
         "Шашка Чести"
       ],
-      "gunpowder": 22,
-      "imperialPressure": 75,
+      "gunpowder": 36,
+      "imperialPressure": 72,
       "underSiege": false
     },
     {
@@ -169,9 +173,9 @@
       "OrdersAwarded": [
         "Печать Мудира"
       ],
-      "gunpowder": 22,
-      "imperialPressure": 75,
-      "underSiege": false
+      "gunpowder": 30,
+      "imperialPressure": 94,
+      "underSiege": true
     },
     {
       "Name": "teletl",
@@ -201,8 +205,8 @@
       "OrdersAwarded": [
         "Печать Мудира"
       ],
-      "gunpowder": 22,
-      "imperialPressure": 75,
+      "gunpowder": 50,
+      "imperialPressure": 64,
       "underSiege": false
     },
     {
@@ -233,9 +237,9 @@
       "OrdersAwarded": [
         "Знамя Мудира"
       ],
-      "gunpowder": 22,
-      "imperialPressure": 75,
-      "underSiege": false
+      "gunpowder": 27,
+      "imperialPressure": 83,
+      "underSiege": true
     },
     {
       "Name": "vedeno",
@@ -266,9 +270,10 @@
         "Звезда Шамиля I ст.",
         "Лев Газавата"
       ],
-      "gunpowder": 22,
-      "imperialPressure": 75,
-      "underSiege": false
+      "gunpowder": 44,
+      "imperialPressure": 84,
+      "underSiege": true,
+      "pastureAccess": false
     },
     {
       "Name": "gunib",
@@ -298,8 +303,8 @@
       "OrdersAwarded": [
         "Печать Мудира"
       ],
-      "gunpowder": 22,
-      "imperialPressure": 75,
+      "gunpowder": 42,
+      "imperialPressure": 68,
       "underSiege": false
     },
     {
@@ -330,9 +335,66 @@
       "OrdersAwarded": [
         "Шашка Чести"
       ],
-      "gunpowder": 22,
-      "imperialPressure": 75,
-      "underSiege": false
+      "gunpowder": 32,
+      "imperialPressure": 89,
+      "underSiege": true
     }
-  ]
+  ],
+  "postCrimeanConfig": {
+    "startingBranchMode": "historical_missed",
+    "startInPostCrimeanEra": true,
+    "branchOverrides": {
+      "historical_missed": {
+        "powderDelta": 0,
+        "provisionsHeldDelta": 0,
+        "strikePressurePctDelta": 0,
+        "clearingPenaltyMult": 1.0,
+        "stressDelta": 2,
+        "frictionDelta": 0
+      },
+      "black_sea_corridor": {
+        "powderDelta": 5,
+        "provisionsHeldDelta": 0,
+        "strikePressurePctDelta": -4,
+        "clearingPenaltyMult": 1.0,
+        "stressDelta": 0,
+        "frictionDelta": 4
+      },
+      "kakheti_tiflis_thrust": {
+        "powderDelta": 0,
+        "provisionsHeldDelta": -36,
+        "strikePressurePctDelta": -9,
+        "clearingPenaltyMult": 1.0,
+        "stressDelta": 5,
+        "frictionDelta": 0
+      },
+      "shali_fortress_rear": {
+        "powderDelta": -2,
+        "provisionsHeldDelta": 60,
+        "strikePressurePctDelta": 4,
+        "clearingPenaltyMult": 0.8,
+        "stressDelta": -6,
+        "frictionDelta": 0
+      }
+    },
+    "crisisOverrides": {
+      "crisis_jamaluddin_karata_1856": {
+        "enabled": true,
+        "unlockTurn": 1
+      },
+      "crisis_paris_baryatinsky_1856": {
+        "enabled": true,
+        "unlockTurn": 2
+      },
+      "crisis_vedeno_siege_1859": {
+        "enabled": true,
+        "unlockTurn": 4
+      },
+      "crisis_gunib_council_1859": {
+        "enabled": true,
+        "unlockTurn": 6
+      }
+    },
+    "customDilemmas": []
+  }
 }

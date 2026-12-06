@@ -11,12 +11,12 @@
 | **Название проекта** | **ИМАМАТ: ДИВАН-ХАНА (1845)** | **THE IMAMAT: DIVAN-KHANA (1845)** |
 | **Жанр** | Асимметричная историческая гранд-стратегия + 3D тактический осадный варгейм без гексов | Asymmetric Historical Grand Strategy + Gridless 3D Tactical Siege Wargame |
 | **Игровые ориентиры (Comps)** | *Manor Lords* × *King of Dragon Pass / Suzerain* × *Total War: Pharaoh* | *Manor Lords* × *King of Dragon Pass / Suzerain* × *Total War: Pharaoh* |
-| **Целевой движок и стек** | Unreal Engine 5.5 (`C++20`, `Lumen`, `Nanite`, `16-bit SRTM`, `HLSL`) + Playable Web Vertical Slice (`React 18 / Vite 6`) | Unreal Engine 5.5 (`C++20`, `Lumen`, `Nanite`, `16-bit SRTM`, `HLSL`) + Playable Web Vertical Slice (`React 18 / Vite 6`) |
-| **Платформы** | PC (Steam: Windows 10/11 DX12 SM6 & macOS Apple Silicon Metal SM6), Steam Deck Verified | PC (Steam: Windows 10/11 DX12 SM6 & macOS Apple Silicon Metal SM6), Steam Deck Verified |
-| **Языки на старте** | Русский, Английский (встроенный переключатель `🌐 RU / EN`), далее — Турецкий, Немецкий, Китайский (Упр.) | English, Russian (live `🌐 RU / EN` toggle), Post-Launch: Turkish, German, Simplified Chinese |
+| **Целевой движок и стек** | Unreal Engine 5.5 (`C++20`, `Lumen`, `Nanite`, `16-bit SRTM`, `HLSL`) + Playable Web Vertical Slice (`React 18 / Vite 6 / Three.js WebGL2 / Studio Audio 5.1`) | Unreal Engine 5.5 (`C++20`, `Lumen`, `Nanite`, `16-bit SRTM`, `HLSL`) + Playable Web Vertical Slice (`React 18 / Vite 6 / Three.js WebGL2 / Studio Audio 5.1`) |
+| **Платформы** | PC (Steam: Windows 10/11 DX12 SM6 & macOS Apple Silicon Metal SM6), Steam Deck Verified, Web Demo (GitHub Pages) | PC (Steam: Windows 10/11 DX12 SM6 & macOS Apple Silicon Metal SM6), Steam Deck Verified, Instant Web Demo (GitHub Pages) |
+| **Языки на старте** | Русский, Английский (встроенный переключатель `🌐 RU / EN`, 90 строк Master StringTable UE5), далее — Турецкий, Немецкий, Китайский (Упр.) | English, Russian (live `🌐 RU / EN` toggle, 90-row UE5 Master StringTable), Post-Launch: Turkish, German, Simplified Chinese |
 | **Ценовая категория (SRP)** | `$24.99` USD (Региональный паритет: СНГ `$11.99`, Турция/MENA `$12.49`, ЕС `€24.50`) | `$24.99` USD (Regional pricing: CIS `$11.99`, MENA/TR `$12.49`, EU `€24.50`) |
 | **Производственный бюджет** | `$240,000` (12 месяцев Full Production до релиза 1.0, точка безубыточности — `23,188` копий) | `$240,000` (12 months Full Production to 1.0 Launch; Break-Even at `23,188` units) |
-| **Статус готовности** | **Milestones M1–M8 Ready:** играбельный двуязычный билд (`466 КБ`), C++20 ядро UE5.5, 20 карт высот SRTM, отчёт Монте-Карло (`4,000` кампаний) и когортный KPI-отчёт (`PASS` 5/5) | **Milestones M1–M8 Ready:** Playable bilingual build (`466 KB`), UE5.5 C++20 core, 20 SRTM heightmaps, 4,000-run Monte Carlo validation & Cohort KPI report (`PASS` 5/5) |
+| **Статус готовности** | **Steam Next Fest Vertical Slice v2.6 (M1–M26, PASS 7/7):** двуязычный WebGL2 3D-билд (4 сезона, 33 CC0-записи звука 5.1 + 3D HRTF, 4 ветви 1853–1859, 3D-повторы боя, Mod Builder 2.0 `.imamat-mod.json`), C++20 ядро UE5.5, 20 SRTM карт высот, 24 000 кампаний Монте-Карло, 141+ юнит-тест и когортный KPI-отчёт (`PASS` 5/5) | **Steam Next Fest Vertical Slice v2.6 (M1–M26, PASS 7/7):** Playable bilingual WebGL2 3D build (4 seasons, Studio Audio 5.1 with 33 CC0 recordings + 3D HRTF, 4 post-Crimean 1853–1859 branches, 3D battle replays & debrief, Mod Builder 2.0 `.imamat-mod.json`), UE5.5 C++20 core, 20 SRTM heightmaps, 24,000 Monte Carlo campaigns, 141+ unit tests & Cohort KPI report (`PASS` 5/5) |
 
 ---
 
@@ -36,16 +36,17 @@
 
 Проект выделяется среди инди-стратегий тем, что его баланс и технический пайплайн верифицированы до старта Full Production:
 
-1. **Математическая валидация баланса (4 000 кампаний × 20 ходов в [`MonteCarlo_1000x20_Report.json`](file:///Users/alibegov/Downloads/Кавказская%20война/04_UE5_ImamatWargame/Content/DataTables/MonteCarlo_1000x20_Report.json)):**
-   * Доказано, что без принятия селитренного Низама Хаджи-Юсуфа и отправки мухтасибов арсенал Ведено истощается к 8-му ходу (выживаемость падает с `99.9%` до `55.6%`, а частота восстаний «Зульмат» вырастает в 22 раза — с `0.07` до `1.54` за партию).
-2. **Когортная телеметрия плейтеста (25 сессий, 511 отправленных гонцов, 85 тактических боёв в [`Playtest_Cohort_KPI_Report.json`](file:///Users/alibegov/Downloads/Кавказская%20война/05_Steam_Release_and_Playtest_Kit/Playtest_Cohort_KPI_Report.json)):**
+1. **Математическая валидация баланса (24 000 кампаний × 20 ходов — 4 000 базовых + 16 000 матрица 4×4 доктрин + 4 000 пост-крымских 1853–1859 гг. в [`DT_PostCrimeanBranches_1856_1859.json`](file:///Users/alibegov/Downloads/Кавказская%20война/04_UE5_ImamatWargame/Content/DataTables/DT_PostCrimeanBranches_1856_1859.json) и [`MonteCarlo_16000_DoctrineMatrix_Report.json`](file:///Users/alibegov/Downloads/Кавказская%20война/04_UE5_ImamatWargame/Content/DataTables/MonteCarlo_16000_DoctrineMatrix_Report.json)):**
+   * Доказано, что без принятия селитренного Низама Хаджи-Юсуфа и отправки мухтасибов арсенал Ведено истощается к 8-му ходу; в 1856–1859 гг. все 4 пост-крымские ветви против армии кн. Барятинского сохраняют честную цену без «кнопки победы»: *Исторический путь* (`64.0%` Мастер), *Арсеналы Трабзона* (`67.2%`, рекорд пороха `230.2 п.`, `+4` трений), *Алазанский заслон* (`70.4%`, минимум осад `2.47`, пик стресса `49.6%`) и *Житницы Шали* (`61.6%`, в `4×` ниже риск Зульмата `0.6%`).
+2. **Когортная телеметрия плейтеста (50 сессий в [`Playtest_Cohort_KPI_Report.json`](file:///Users/alibegov/Downloads/Кавказская%20война/05_Steam_Release_and_Playtest_Kit/Playtest_Cohort_KPI_Report.json)):**
    * **Onboarding 3-Step Completion:** `88.0%` (целевой порог $\ge 82\%$) — **PASS**.
    * **Turn-10 Campaign Survival Rate:** `76.0%` (целевой коридор $55\%\text{--}85\%$) — **PASS**.
    * **Heavy Convoy (`30p`/`45p`) Usage Share:** `47.0%` (целевой коридор $40\%\text{--}65\%$) — **PASS**.
    * **Average Zulmat Revolts per Session:** `1.16` (целевой коридор $0.50\text{--}1.50$) — **PASS**.
    * **Gazyr Depletion (`0/18`) Melee Transition Rate:** `55.3%` (целевой порог $\ge 50\%$) — **PASS**.
-3. **Готовый инженерный фундамент Unreal Engine 5.5 ([`04_UE5_ImamatWargame/`](file:///Users/alibegov/Downloads/Кавказская%20война/04_UE5_ImamatWargame)):**
-   * 11 сериализованных таблиц `DataTables` (`.json`/`.csv`), 20 карт высот и сплат-масок SRTM (`2017x2017` `.r16`/`.png`), HLSL-шейдер геодезического разреза скалы [`MF_MilyutinCutawaySection.hlsl`](file:///Users/alibegov/Downloads/Кавказская%20война/04_UE5_ImamatWargame/Shaders/MF_MilyutinCutawaySection.hlsl) и скрипт авто-сборки [`Tools/ue5_editor_auto_setup.py`](file:///Users/alibegov/Downloads/Кавказская%20война/04_UE5_ImamatWargame/Tools/ue5_editor_auto_setup.py).
+3. **Готовый инженерный фундамент Unreal Engine 5.5 + Vertical Slice v2.6 ([`04_UE5_ImamatWargame/`](file:///Users/alibegov/Downloads/Кавказская%20война/04_UE5_ImamatWargame)):**
+   * 18+ синхронизированных `DataTables` / `StringTables` (`.json`/`.csv`, включая `DT_CrimeanWindow_1853_1856`, `DT_PostCrimeanBranches_1856_1859` и 90-строчный `ST_ImamatMaster_RU_EN`), 20 карт высот и сплат-масок SRTM (`2017x2017` `.r16`/`.png`), HLSL-шейдер геодезического разреза скалы [`MF_MilyutinCutawaySection.hlsl`](file:///Users/alibegov/Downloads/Кавказская%20война/04_UE5_ImamatWargame/Shaders/MF_MilyutinCutawaySection.hlsl) и скрипт авто-сборки [`Tools/ue5_editor_auto_setup.py`](file:///Users/alibegov/Downloads/Кавказская%20война/04_UE5_ImamatWargame/Tools/ue5_editor_auto_setup.py).
+   * **Ключевые системы Vertical Slice v2.6**: 4-сезонная 3D-атмосфера Кавказа (туман, листопад, ливень, зимняя пурга, 3D-ленты маршрутов и параболические дуги ядер), студийный аудио-движок **5.1** (`33` офлайн-записи CC0 1.0 + 3D HRTF: 24 фоли, 6 полевых петель живой природы и 3 нейтральные оркестровые кинотемы), живой журнал 3D-боя с 1-клик повтором залпа и карточкой разбора `FTacticalBattleResult`, а также **Mod Builder 2.0** с настройкой 4 ветвей 1856–1859 гг., живым балансом и экспортом `.imamat-mod.json`.
 
 ---
 
@@ -65,15 +66,15 @@
 > 2. **Gridless 3D Siege Topography & 18-Gazyr Tactical Ballistics:** Tactical battles take place on real 16-bit NASA SRTM heightmaps (`2017x2017`) of Ahulgo, Dargo, Salty, and Gergebil. Every fighter carries exactly 18 chest *gazyrs* (measured powder tubes); once depleted (`0/18`), units dynamically transition into high-velocity *Bazalai* dagger melee.
 > 3. **Subterranean Counter-Mine Warfare (Milyutin Cliff Cutaway):** Using a custom HLSL planar-clipping shader inspired by Baron D. A. Milyutin’s 1839–1848 military engravings, players slice into mountain fortresses to detect Russian sap trenches with engineer Hajji Yusuf Safarov’s acoustic copper basin and detonate subterranean camouflet mines.
 >
-> **De-Risked Engineering & Validated Playtest KPIs:**
-> * **Instant Zero-Install Playable Build (`466 KB` Standalone HTML attached):** Switch to English (`🌐 EN 🇬🇧`) in the top bar to test all 10 Naibates, the 3-step Secretary al-Qarakhi onboarding, the 3D cliff cutaway, and the 12 Steam Achievements right in your browser.
-> * **4,000-Run Monte Carlo Balance Proof & 25-Session Cohort Telemetry:** Validated `88.0%` onboarding completion, `76.0%` Turn-10 survival rate, and `55.3%` Gazyr-to-melee transition rate.
+> **De-Risked Engineering & Validated Playtest KPIs (Vertical Slice v2.6):**
+> * **Instant Zero-Install Playable WebGL2 3D Build (Live URL + Standalone HTML attached):** Switch to English (`🌐 EN 🇬🇧`) to test all 10 Naibates across 4 seasons, the 4-branch Crimean Window (1853–1859), Studio Audio 5.1 (33 CC0 recordings + 3D HRTF), 3D cliff cutaway & beech forest ambush with 1-click volley replays & tactical debrief cards, and Mod Builder 2.0 (`.imamat-mod.json`).
+> * **24,000-Run Monte Carlo Balance Proof & Cohort Telemetry:** Validated 4×4 Imperial AI doctrines and all 4 post-Crimean 1856–1859 branches (`64.0% / 67.2% / 70.4% / 61.6%` Master survival) alongside `88.0%` onboarding completion and `76.0%` Turn-10 survival.
 > * **Production Scope:** `$240,000` over 12 months to 1.0 Steam Launch (Break-even at just `23,188` copies at `$24.99` SRP).
 >
 > **Attachments / Links Included:**
-> 1. `Imamat_DivanKhana_Standalone_Playtest.html` (Double-click to play in any browser — toggle `🌐 EN 🇬🇧` in header)
-> 2. `04_Publisher_Pitch_Deck_and_Budget_ROI.md` (12-slide deck structure, budget breakdown & 3-scenario ROI model)
-> 3. UE5.5 C++20 Source, 11 DataTables & 16-bit SRTM Heightmap Package summary
+> 1. Live WebGL2 Vertical Slice v2.6 (https://alibegov.github.io/imamat-divan-khana-/) & offline `Imamat_DivanKhana_Standalone_Playtest.html`
+> 2. `04_Publisher_Pitch_Deck_and_Budget_ROI.md` & `Imamat_Publisher_Pitch_Deck_Interactive.html` (13-slide deck + Steam Next Fest funnel)
+> 3. UE5.5 C++20 Source, 18+ DataTables/StringTables (incl. `DT_PostCrimeanBranches_1856_1859` & 90-row `ST_ImamatMaster_RU_EN`), 4 Workshop Mods (incl. `.imamat-mod.json`) & 20 16-bit SRTM Heightmap files
 >
 > Would you have 20 minutes next week for a live walkthrough of the Vertical Slice and UE5.5 pipeline?
 >

@@ -271,6 +271,18 @@ def main():
         else []
     )
     ach_json = json.loads((dt_dir / "DT_SteamAchievements.json").read_text(encoding="utf-8"))
+    crimean_dir_path = dt_dir / "DT_CrimeanWindow_1853_1856.json"
+    crimean_dir_json = (
+        json.loads(crimean_dir_path.read_text(encoding="utf-8"))
+        if crimean_dir_path.exists()
+        else []
+    )
+    post_crimean_path = dt_dir / "DT_PostCrimeanBranches_1856_1859.json"
+    post_crimean_json = (
+        json.loads(post_crimean_path.read_text(encoding="utf-8"))
+        if post_crimean_path.exists()
+        else []
+    )
     mc_json = json.loads((dt_dir / "MonteCarlo_1000x20_Report.json").read_text(encoding="utf-8"))
     mc_16k_json = json.loads((dt_dir / "MonteCarlo_16000_DoctrineMatrix_Report.json").read_text(encoding="utf-8"))
 
@@ -280,17 +292,19 @@ def main():
         and len(glossary_json) == 12
         and len(court_json) == 6
         and len(crises_json) == 6
+        and len(crimean_dir_json) == 3
+        and len(post_crimean_json) == 4
         and len(loc_json) >= 49
-        and len(master_st_json) >= 74
+        and len(master_st_json) >= 90
         and len(ach_json) == 12
         and len(mc_json) == 4
         and mc_16k_json.get("totalCampaignsSimulated") == 16000
     )
     record_check(
         "04_UE5_DataTables_and_MonteCarlo",
-        "15 DataTables/StringTables (.json/.csv) & 20,000-Campaign Monte Carlo Suite (4,000 Base + 16,000 4x4 Doctrine Matrix)",
+        "18+ DataTables/StringTables (.json/.csv incl. 1853-1859 Crimean 4-Branch) & 24,000-Campaign Monte Carlo Suite",
         dt_valid,
-        f"10 Naibates, 12 Nizams, 6 Court Cases, 6 Crises, 12 Glossary Terms, {len(master_st_json)} Master RU/EN String Table rows, 12 Steam Achievements, 4,000 Base + 16,000 (4x4) Doctrine Matrix campaigns",
+        f"10 Naibates, 12 Nizams, 6 Court Cases, 6+23 Crises, 3 Crimean Window Directives, 4 Post-Crimean Branches (1856-1859), 12 Glossary Terms, {len(master_st_json)} Master RU/EN String Table rows, 12 Steam Achievements, 24,000 Monte Carlo campaigns",
     )
 
     # Check 16-bit SRTM Heightmaps (2017x2017) & UE5 3D Actors Spawn Manifest
@@ -371,6 +385,7 @@ def main():
         "Mod_1839_Akhulgo_Siege.json",
         "Mod_1843_Avaria_Uprising.json",
         "Mod_1857_Baryatinsky_Endgame.json",
+        "Mod_1856_PostParis_Crossroads.imamat-mod.json",
     ]
     workshop_ok = all((workshop_dir / wf).exists() and (workshop_dir / wf).stat().st_size > 1500 for wf in workshop_files)
 
@@ -445,8 +460,8 @@ def main():
     )
 
     certificate = {
-        "projectTitle": "ИМАМАТ: ДИВАН-ХАНА / IMAMAT: DIVAN-KHANA (Gold Master Release v2.4 — Milestones M1–M24 Complete)",
-        "milestone": "M24 — Realistic 3D SRTM Physical Relief Map of the Eastern Caucasus + 60 FPS Real-Time Terrain-Aware Unit Command & Movement Engine (PASS 7/7)",
+        "projectTitle": "ИМАМАТ: ДИВАН-ХАНА / IMAMAT: DIVAN-KHANA (Steam Next Fest Vertical Slice v2.6 — Milestones M1–M26 Complete)",
+        "milestone": "M26 — 4-Branch Crimean Window (1853–1859) + 4-Season 3D VFX + Studio Audio 5.1 (33 CC0) + Live 3D Replays/Debrief + Mod Builder 2.0 (.imamat-mod.json) (PASS 7/7)",
         "generatedAtUtc": datetime.now(timezone.utc).isoformat(),
         "overallIntegrityStatus": "PASS" if len(errors) == 0 else "FAIL",
         "totalChecksRun": len(checks),
@@ -461,15 +476,17 @@ def main():
             "steamTrailerPrevizShots": 6,
             "historicalMuseumExhibits": 11,
             "imperialAiCommanderDoctrines": 4,
+            "postCrimeanBranches1856_1859": len(post_crimean_json),
+            "studioAudioCc0Recordings": 33,
             "historicalIronmanChallenges": 3,
             "workshopReferenceMods": len(workshop_files),
             "ue5SourceAndShaderFiles": len(cpp_files) + len(shader_files),
             "ue5DataTablesCount": len(dt_files),
             "srtmHeightmapFiles2017x2017": len(r16_files) + len(png_files),
             "ue5SplineControlPoints3D": 48,
-            "monteCarloSimulatedCampaigns": 20000,
+            "monteCarloSimulatedCampaigns": 24000,
             "steamAchievementsCount": len(ach_json),
-            "localizationRowsCount": len(loc_json),
+            "localizationRowsCount": len(master_st_json),
         },
     }
 

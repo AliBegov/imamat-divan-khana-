@@ -5,12 +5,12 @@
     "YearLabel": "1839 г. — Эпопея Ахульго",
     "Subtitle": "80-дневная оборона скалы Ахульго и Сурхаевой башни против корпуса ген. П. Х. Граббе",
     "GoalDescription": "Удержать скальные бастионы Койсубу, сбить натиск осадных батарей и вывести ядро мюридов в Чечню.",
-    "InitialGunpowderPoods": 110,
-    "InitialProvisionsMeasures": 680,
-    "InitialSilverRubles": 310,
+    "InitialGunpowderPoods": 125,
+    "InitialProvisionsMeasures": 740,
+    "InitialSilverRubles": 340,
     "InitialAuthorityPercent": 78.0,
     "InitialOttomanSupportPercent": 25.0,
-    "PressureModifier": 16.0,
+    "PressureModifier": 11.0,
     "StartingGeneralDoctrine": "ArgutinskySiegeRam"
   },
   {
@@ -40,6 +40,20 @@
     "InitialOttomanSupportPercent": 48.0,
     "PressureModifier": 0.0,
     "StartingGeneralDoctrine": "VorontsovDeepThrust"
+  },
+  {
+    "Name": "camp_1847",
+    "ScenarioID": "camp_1847",
+    "YearLabel": "1847–1849 гг. — Война осад: Салты и Чох",
+    "Subtitle": "Минная и артиллерийская война в Центральном Дагестане: оборона Гергебиля, Салтов и неприступного Чоха против кн. Аргутинского",
+    "GoalDescription": "Выдержать осадный таран и подкопы под Гергебилем, Салтами и Чохом, сохранив пороховые мельницы и верность аварских наибов.",
+    "InitialGunpowderPoods": 165,
+    "InitialProvisionsMeasures": 1080,
+    "InitialSilverRubles": 520,
+    "InitialAuthorityPercent": 84.0,
+    "InitialOttomanSupportPercent": 42.0,
+    "PressureModifier": 8.0,
+    "StartingGeneralDoctrine": "ArgutinskySiegeRam"
   },
   {
     "Name": "camp_1859",

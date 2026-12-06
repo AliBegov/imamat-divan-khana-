@@ -2,43 +2,43 @@ TITLE: IMAMAT_DIVAN_KHANA_STEAM_TRAILER_60S
 FCM: NON-DROP FRAME
 
 001  SHOT_01  V     C        01:00:00:00 01:00:10:00 00:00:00:00 00:00:10:00
-* FROM CLIP NAME: LS_SteamTrailer_Shot01_DivanKhanaTable_35mm.exr
-* COMMENT: LENS: 35mm Prime, f/2.0 | AUDIO_CUE: Hearth_And_Vedeno_Watermill_Layer3
-* LOC_TITLE_RU: Кадр 1: Очаг Диван-ханы и карта Кавказа при свечах
-* LOC_TITLE_EN: Shot 1: Divan-Khana Hearth & Candlelit Caucasus Map
-* SUBTITLE_EN: "Vedeno, 1845. Across this oak table there are no abstract hexes — only couriers, gunpowder, and the will of ten Naibs..."
+* FROM CLIP NAME: LS_SteamTrailer_Shot01_CaucasusTable4Seasons_35mm.exr
+* COMMENT: LENS: 35mm Prime, f/2.0 (Smooth Orbit Glide) | AUDIO_CUE: Audio51_Hearth_HighlandWind_ChamberCelloScore
+* LOC_TITLE_RU: Кадр 1: 3D-стол Кавказа, 4 сезона погоды и очаг Диван-ханы
+* LOC_TITLE_EN: Shot 1: 3D Caucasus Table, 4-Season Weather & Divan-Khana Hearth
+* SUBTITLE_EN: "Vedeno, 1845. Across spring mist and winter blizzards on this oak table lies living 3D Caucasus terrain, gunpowder, and the will of ten Naibs..."
 
 002  SHOT_02  V     C        01:00:10:00 01:00:20:00 00:00:10:00 00:00:20:00
-* FROM CLIP NAME: LS_SteamTrailer_Shot02_ShamilSignetSeal_50mm.exr
-* COMMENT: LENS: 50mm Macro Anamorphic, f/1.4 | AUDIO_CUE: WaxSeal_And_AhkTash_Gorge_Wind_Layer1
-* LOC_TITLE_RU: Кадр 2: Оттиск восьмиугольного перстня Шамиля и выезд чапара
-* LOC_TITLE_EN: Shot 2: Shamil's Octagonal Signet Stamp & Chapar Dispatch
+* FROM CLIP NAME: LS_SteamTrailer_Shot02_ShamilSignetAndGallop_50mm.exr
+* COMMENT: LENS: 50mm Macro Anamorphic, f/1.4 | AUDIO_CUE: Audio51_SignetSeal_CC0GallopingHorses_MarchHorns
+* LOC_TITLE_RU: Кадр 2: Печать Шамиля, конные чапары и студийный звук 5.1
+* LOC_TITLE_EN: Shot 2: Shamil's Signet Seal, Mounted Chapars & Studio Audio 5.1
 * SUBTITLE_EN: "Every decree is sealed in silver. Yet will your courier pierce Freytag's cordons — and will a proud Naib obey?"
 
 003  SHOT_03  V     C        01:00:20:00 01:00:32:00 00:00:20:00 00:00:32:00
-* FROM CLIP NAME: LS_SteamTrailer_Shot03_MilyutinCutaway_24mm.exr
-* COMMENT: LENS: 24mm Wide Tilt-Shift, f/2.8 | AUDIO_CUE: Safarov_CopperBasin_Sonar_Layer2
-* LOC_TITLE_RU: Кадр 3: 3D-разрез скалы Милютина и медный таз Сафарова (Салты / Чох)
-* LOC_TITLE_EN: Shot 3: Milyutin 3D Rock Cutaway & Safarov's Copper Basin Sonar
-* SUBTITLE_EN: "Slice the cliffside along Colonel Milyutin's blueprints. Listen to peas trembling on Safarov's copper basin and fire the counter-mine!"
+* FROM CLIP NAME: LS_SteamTrailer_Shot03_MilyutinCutawayReplay_24mm.exr
+* COMMENT: LENS: 24mm Wide Tilt-Shift, f/2.8 (Cutaway Orbit Glide) | AUDIO_CUE: Audio51_HRTF_KoysuRapids_MortarArc_CamoufletBlast
+* LOC_TITLE_RU: Кадр 3: 3D-разрез Милютина, дуги мортир, камуфлет и 1-клик повтор
+* LOC_TITLE_EN: Shot 3: Milyutin 3D Cutaway, Mortar Arcs, Camouflet & 1-Click Replay
+* SUBTITLE_EN: "Slice the cliff along Milyutin's blueprints, fire Safarov's copper-basin camouflet, and replay any impact point in 3D with one click!"
 
 004  SHOT_04  V     C        01:00:32:00 01:00:44:00 00:00:32:00 00:00:44:00
-* FROM CLIP NAME: LS_SteamTrailer_Shot04_IchkeriaAbatis_28mm.exr
-* COMMENT: LENS: 28mm Handheld Combat, f/2.0 | AUDIO_CUE: Gazyr_Volley_And_Shashka_Charge
-* LOC_TITLE_RU: Кадр 4: Буковая засека в Ичкерии и залп 18 нагрудных газырей
-* LOC_TITLE_EN: Shot 4: Ichkeria Beech Abatis Ambush & 18-Gazyr Volley
-* SUBTITLE_EN: "No health bars. Eighteen silver gazyrs across the chest. Drop the beech abatis onto Vorontsov's column and close with Bazalai steel!"
+* FROM CLIP NAME: LS_SteamTrailer_Shot04_IchkeriaAbatisDebrief_28mm.exr
+* COMMENT: LENS: 28mm Handheld Combat, f/2.0 | AUDIO_CUE: Audio51_HRTF_ForestBrook_FellingAxes_Flintlocks_Blades
+* LOC_TITLE_RU: Кадр 4: Буковый лес Ичкерии, 18 газырей и разбор FTacticalBattleResult
+* LOC_TITLE_EN: Shot 4: Ichkeria 3D Beech Forest, 18 Gazyrs & FTacticalBattleResult Debrief
+* SUBTITLE_EN: "Drop the beech abatis onto Vorontsov's convoy, fire all 18 chest gazyrs into Bazalai melee, and inspect your Tactical Debrief before reporting to Divan-Khana!"
 
 005  SHOT_05  V     C        01:00:44:00 01:00:52:00 00:00:44:00 00:00:52:00
-* FROM CLIP NAME: LS_SteamTrailer_Shot05_NizamCourt_40mm.exr
-* COMMENT: LENS: 40mm Anamorphic, f/2.2 | AUDIO_CUE: Nizam_Decree_And_Artillery_Echo
-* LOC_TITLE_RU: Кадр 5: Кодекс Низамов, суд по Шариату и 3 испытания Ironman
-* LOC_TITLE_EN: Shot 5: Code of Nizams, Sharia Court & 3 Ironman Challenges
-* SUBTITLE_EN: "Judge by the Code of Nizams between Adat and Sharia. Benchmark your campaign against 20,000 simulations in al-Karakhi's Chronograph."
+* FROM CLIP NAME: LS_SteamTrailer_Shot05_Crimean4BranchesModBuilder2_40mm.exr
+* COMMENT: LENS: 40mm Anamorphic, f/2.2 | AUDIO_CUE: Audio51_OrchestralBattleBrass_ChronicleParchment_Signet
+* LOC_TITLE_RU: Кадр 5: 4 ветви Крымского окна 1853–1859, 24 000 партий и Mod Builder 2.0
+* LOC_TITLE_EN: Shot 5: 4 Crimean Branches 1853–1859, 24,000 Campaigns & Mod Builder 2.0
+* SUBTITLE_EN: "Choose one of 4 post-Crimean 1853–1859 branches validated across 24,000 simulations — and build community scenarios in Mod Builder 2.0."
 
 006  SHOT_06  V     C        01:00:52:00 01:01:00:00 00:00:52:00 00:01:00:00
-* FROM CLIP NAME: LS_SteamTrailer_Shot06_GunibPackshot_18mm.exr
-* COMMENT: LENS: 85mm Macro -> 18mm Wide Reveal, f/4.0 | AUDIO_CUE: Full_3Layer_Caucasus_Chord_Crescendo
-* LOC_TITLE_RU: Кадр 6: Сургучная печать 1261 AH и финальный пэкшот Steam
-* LOC_TITLE_EN: Shot 6: 1261 AH Signet Seal & Steam Wishlist Packshot
-* SUBTITLE_EN: "IMAMAT: DIVAN-KHANA. He who ponders the consequences is not brave. Add to your Steam Wishlist today."
+* FROM CLIP NAME: LS_SteamTrailer_Shot06_GunibNextFestPackshot_18mm.exr
+* COMMENT: LENS: 85mm Macro -> 18mm Wide Reveal, f/4.0 | AUDIO_CUE: Audio51_OrchestralCrescendo_AlpineWind_EagleCry_WarHorn
+* LOC_TITLE_RU: Кадр 6: Верхний Гуниб и пэкшот Демо Steam Next Fest (v2.6)
+* LOC_TITLE_EN: Shot 6: Upper Gunib & Steam Next Fest Demo Packshot (v2.6)
+* SUBTITLE_EN: "IMAMAT: DIVAN-KHANA (1834–1859). He who ponders the consequences is not brave. Play the Steam Next Fest Demo and Wishlist today!"
