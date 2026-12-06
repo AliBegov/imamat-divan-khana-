@@ -57,6 +57,26 @@ import {
   saveChallengeMedal
 } from '../src/game/historicalChallenges.js';
 import {
+  GRAPHICS_QUALITY_ORDER,
+  GRAPHICS_QUALITY_PROFILES,
+  detectRecommendedGraphicsTier,
+  getLive3DFpsSnapshot,
+  loadGraphicsQualityProfile,
+  reportLive3DFps,
+  resetGraphicsQualityStateForTests,
+  resolveEffectiveGraphicsSettings,
+  setGraphicsQualityProfile,
+  subscribeGraphicsQuality,
+  subscribeLive3DFps
+} from '../src/game/graphicsQualityEngine.js';
+import {
+  buildCommanderSealHtml,
+  buildDiplomaticDispatchMd,
+  buildSteamAnnouncementMd,
+  buildTrailerEdl,
+  buildTrailerSrt
+} from '../src/game/exportArtifactsBuilders.js';
+import {
   MOD_FILE_EXTENSION,
   MOD_PACKAGE_SCHEMA_VERSION,
   POST_CRIMEAN_ACT5_CRISES,
@@ -3437,4 +3457,137 @@ test('150. evaluateChallengeResult & saveChallengeMedal preserve best S/A/B/C ra
   assert.equal(stats.goldSCount, 5);
   assert.ok(stats.tierRu.includes('5/5 S'));
   assert.equal(detectCyrillicLeaksInEnglishText(stats.tierEn).ok, true);
+});
+
+test('151. GRAPHICS_QUALITY_PROFILES & detectRecommendedGraphicsTier classify mobile/laptop/desktop with 0 EN leaks', () => {
+  assert.deepEqual(GRAPHICS_QUALITY_ORDER, ['auto', 'ultra', 'balanced', 'mobile']);
+  GRAPHICS_QUALITY_ORDER.forEach((id) => {
+    const prof = GRAPHICS_QUALITY_PROFILES[id];
+    assert.ok(prof);
+    assert.equal(detectCyrillicLeaksInEnglishText(prof.labelEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(prof.shortEn).ok, true);
+    assert.equal(detectCyrillicLeaksInEnglishText(prof.descEn).ok, true);
+  });
+
+  const mobileTier = detectRecommendedGraphicsTier({
+    window: { innerWidth: 390, innerHeight: 844, matchMedia: () => ({ matches: true }) },
+    navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', hardwareConcurrency: 6, deviceMemory: 4 }
+  });
+  const laptopTier = detectRecommendedGraphicsTier({
+    window: { innerWidth: 1366, innerHeight: 768, matchMedia: () => ({ matches: false }) },
+    navigator: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)', hardwareConcurrency: 4, deviceMemory: 4 }
+  });
+  const desktopTier = detectRecommendedGraphicsTier({
+    window: { innerWidth: 1920, innerHeight: 1080, matchMedia: () => ({ matches: false }) },
+    navigator: { userAgent: 'Mozilla/5.0 (Macintosh; Apple Silicon)', hardwareConcurrency: 10, deviceMemory: 16 }
+  });
+
+  assert.equal(mobileTier, 'mobile');
+  assert.equal(laptopTier, 'balanced');
+  assert.equal(desktopTier, 'ultra');
+});
+
+test('152. graphicsQualityEngine pub/sub, persistence & live FPS telemetry propagate live across all 4 WebGL2 scenes', () => {
+  resetGraphicsQualityStateForTests();
+  const mem = {};
+  const mockStore = {
+    getItem: (k) => mem[k] || null,
+    setItem: (k, v) => {
+      mem[k] = String(v);
+    }
+  };
+
+  let receivedProfile = null;
+  const unsubQ = subscribeGraphicsQuality((eff) => {
+    receivedProfile = eff;
+  });
+  const effMob = setGraphicsQualityProfile('mobile', mockStore);
+  assert.equal(effMob.effectiveTier, 'mobile');
+  assert.equal(effMob.gtaoEnabled, false);
+  assert.equal(effMob.bloomEnabled, false);
+  assert.equal(effMob.maxDpr, 1.2);
+  assert.equal(receivedProfile?.effectiveTier, 'mobile');
+  assert.equal(loadGraphicsQualityProfile(mockStore), 'mobile');
+
+  const effUltra = resolveEffectiveGraphicsSettings('ultra');
+  assert.equal(effUltra.gtaoEnabled, true);
+  assert.equal(effUltra.bloomEnabled, true);
+  assert.equal(effUltra.maxDpr, 2.0);
+  unsubQ();
+
+  let lastFpsEvt = null;
+  const unsubFps = subscribeLive3DFps((snap) => {
+    lastFpsEvt = snap;
+  });
+  reportLive3DFps(58.6, 'gunib_plateau');
+  assert.equal(getLive3DFpsSnapshot().fps, 59);
+  assert.equal(lastFpsEvt?.arena, 'gunib_plateau');
+  unsubFps();
+  resetGraphicsQualityStateForTests();
+});
+
+test('153. exportArtifactsBuilders generate valid HTML Diploma, SRT/EDL, Steam v2.7 Announcement & Firman', () => {
+  const html = buildCommanderSealHtml({
+    lang: 'ru',
+    seal: {
+      sealHash: 'SHM-2026-V27',
+      rankRu: 'Великий Мудир',
+      rankEn: 'Grand Mudir',
+      medalRu: 'Звезда Шамиля',
+      medalEn: 'Star of Shamil',
+      lastSnap: { victoryScore: 91, vedenoPowder: 180, regionalPowder: 420, totalStress: 32, siegesCount: 1 }
+    },
+    general: IMPERIAL_GENERALS[0],
+    historyLength: 14
+  });
+  assert.ok(html.includes('SHM-2026-V27'));
+  assert.ok(html.includes('600 пуд.'));
+
+  const srtEn = buildTrailerSrt(STEAM_TRAILER_STORYBOARD_SHOTS, 'en');
+  assert.ok(srtEn.includes('00:00:00,000 --> 00:00:10,000'));
+  assert.equal(detectCyrillicLeaksInEnglishText(srtEn).ok, true);
+
+  const edl = buildTrailerEdl(STEAM_TRAILER_STORYBOARD_SHOTS);
+  assert.ok(edl.includes('TITLE: IMAMAT_DIVAN_KHANA_STEAM_TRAILER_60S'));
+  assert.ok(edl.includes('SHOT_06'));
+
+  const md = buildSteamAnnouncementMd({
+    turn: 8,
+    victoryScore: 84,
+    controlledCount: 9,
+    gunpowder: 210,
+    activeDoctrineObj: IMPERIAL_GENERALS[0],
+    sealSummary: { sealHash: 'SHM-TEST', rankRu: 'Мудир', rankEn: 'Mudir' },
+    shots: STEAM_TRAILER_STORYBOARD_SHOTS
+  });
+  assert.ok(md.includes('Vertical Slice v2.7'));
+  assert.ok(md.includes('Upper Gunib'));
+
+  const firman = buildDiplomaticDispatchMd({
+    dispatch: {
+      id: 'd1',
+      year: 1853,
+      recipientRu: 'Султан',
+      recipientEn: 'Sultan',
+      routeRu: 'Трабзон',
+      routeEn: 'Trabzon',
+      archiveCipher: 'BOA-1853',
+      arabicHeader: 'بسم الله',
+      excerptRu: 'Текст',
+      excerptEn: 'Text',
+      effectSummaryRu: 'Эффект',
+      effectSummaryEn: 'Effect'
+    },
+    preview: { chance: 82, escortBonus: 14, toneBonus: 12 },
+    sealSummary: { sealHash: 'SHM-DIP' }
+  });
+  assert.ok(firman.includes('BOA-1853'));
+  assert.ok(firman.includes('82%'));
+});
+
+test('154. index.html includes instant-paint #imamat-boot-splash before JS bundle mount', () => {
+  const indexHtmlPath = path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана', 'index.html');
+  const html = fs.readFileSync(indexHtmlPath, 'utf8');
+  assert.ok(html.includes('id="imamat-boot-splash"'));
+  assert.ok(html.indexOf('id="imamat-boot-splash"') < html.indexOf('/src/main.jsx'));
 });

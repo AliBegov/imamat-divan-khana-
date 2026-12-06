@@ -400,8 +400,10 @@ export default function ForestAmbush3DViewport({
       renderer,
       composer,
       gtaoPass,
+      bloomPass,
       postFx,
-      profile: devProfile
+      profile: devProfile,
+      arenaName: 'forest_ambush'
     });
 
     const disposableGeometries = [];
@@ -2148,6 +2150,7 @@ export default function ForestAmbush3DViewport({
       if (gtaoPass) gtaoPass.dispose();
       if (postFx) postFx.dispose();
       if (composer) composer.dispose();
+      fpsGov?.dispose?.();
       pbrPack.dispose();
       forestMeadow.dispose();
       forestScree.dispose();

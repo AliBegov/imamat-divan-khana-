@@ -64,6 +64,23 @@ if not css_files or not js_files:
 css_text = css_files[0].read_text(encoding="utf-8")
 js_text = js_files[0].read_text(encoding="utf-8")
 
+boot_splash = (
+    '<div id="imamat-boot-splash" style="min-height:100vh;display:flex;flex-direction:column;'
+    'align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#22180f 0%,#0c0e12 72%);'
+    'color:#f5e6c8;font-family:Georgia,serif;padding:24px;text-align:center;">'
+    '<div style="width:68px;height:68px;border-radius:16px;background:linear-gradient(145deg,#d97706,#92400e);'
+    'border:2px solid #fcd34d;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:900;'
+    'color:#0c0a09;box-shadow:0 0 36px rgba(245,158,11,0.38);margin-bottom:18px;">Ш</div>'
+    '<div style="font-size:11px;letter-spacing:0.26em;text-transform:uppercase;color:#f59e0b;font-weight:700;'
+    'margin-bottom:6px;">ВЕДЕНО • 1834–1859</div>'
+    '<div style="font-size:24px;font-weight:800;letter-spacing:0.06em;color:#fef3c7;margin-bottom:8px;">'
+    'ИМАМАТ: ДИВАН-ХАНА</div>'
+    '<div style="font-size:13px;color:#a8a29e;margin-bottom:20px;">Загрузка 3D-стола Кавказа и Студийного Звука 5.1…</div>'
+    '<div style="width:240px;height:5px;border-radius:999px;background:#1c1917;border:1px solid rgba(245,158,11,0.35);'
+    'overflow:hidden;"><div style="width:62%;height:100%;background:linear-gradient(90deg,#b45309,#fbbf24,#10b981);'
+    'border-radius:999px;"></div></div></div>'
+)
+
 standalone_html = f"""<!doctype html>
 <html lang="ru">
   <head>
@@ -78,7 +95,7 @@ standalone_html = f"""<!doctype html>
     <style>{css_text}</style>
   </head>
   <body class="bg-[#0c0e12] text-stone-100">
-    <div id="root"></div>
+    <div id="root">{boot_splash}</div>
     <script type="module">{js_text}</script>
   </body>
 </html>
@@ -101,7 +118,7 @@ pwa_dist_html = f"""<!doctype html>
     <style>{css_text}</style>
   </head>
   <body class="bg-[#0c0e12] text-stone-100">
-    <div id="root"></div>
+    <div id="root">{boot_splash}</div>
     <script type="module">{js_text}</script>
   </body>
 </html>

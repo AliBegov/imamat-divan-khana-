@@ -223,6 +223,24 @@ import VerdictTab from './views/tabs/VerdictTab.jsx';
 import SimEpilogueTab from './views/tabs/SimEpilogueTab.jsx';
 import ArchiveBallisticsTab from './views/tabs/ArchiveBallisticsTab.jsx';
 import Tactical3DTab from './views/tabs/Tactical3DTab.jsx';
+import { startGorgeFallback2DLoop } from './views/tabs/gorgeFallback2DRenderer.js';
+import {
+  buildCommanderSealHtml,
+  buildDiplomaticDispatchMd,
+  buildSteamAnnouncementMd,
+  buildTrailerEdl,
+  buildTrailerSrt,
+  downloadTextArtifact
+} from './game/exportArtifactsBuilders.js';
+import {
+  GRAPHICS_QUALITY_ORDER,
+  GRAPHICS_QUALITY_PROFILES,
+  getGraphicsQualityProfile,
+  getLive3DFpsSnapshot,
+  resolveEffectiveGraphicsSettings,
+  setGraphicsQualityProfile,
+  subscribeLive3DFps
+} from './game/graphicsQualityEngine.js';
 import {
   AlertBar,
   EndTurnButton,
@@ -305,6 +323,26 @@ export default function App() {
   const [challengeMedals, setChallengeMedals] = useState(() => loadChallengeMedals());
   const [gunibState, setGunibState] = useState(() => createInitialGunibState());
   const [lastGunibEvent, setLastGunibEvent] = useState(null);
+  const [graphicsQualityProfile, setGraphicsQualityProfileState] = useState(() => getGraphicsQualityProfile());
+  const [live3DFps, setLive3DFps] = useState(() => getLive3DFpsSnapshot().fps);
+
+  useEffect(() => {
+    return subscribeLive3DFps((snap) => {
+      if (snap?.fps) setLive3DFps(snap.fps);
+    });
+  }, []);
+
+  const handleChangeGraphicsQuality = (nextProfileId) => {
+    const effective = setGraphicsQualityProfile(nextProfileId);
+    setGraphicsQualityProfileState(effective.requestedProfile);
+    playHistoricalSound('paper', soundEnabled);
+    alertMsg(
+      t(
+        `⚡ Профиль 3D-графики: ${effective.labelRu} (активен: ${effective.effectiveLabelRu}, DPR ≤ ${effective.maxDpr}, GTAO: ${effective.gtaoEnabled ? 'ВКЛ' : 'ВЫКЛ'}, Bloom: ${effective.bloomEnabled ? 'ВКЛ' : 'ВЫКЛ'}).`,
+        `⚡ 3D Graphics Profile: ${effective.labelEn} (active: ${effective.effectiveLabelEn}, DPR ≤ ${effective.maxDpr}, GTAO: ${effective.gtaoEnabled ? 'ON' : 'OFF'}, Bloom: ${effective.bloomEnabled ? 'ON' : 'OFF'}).`
+      )
+    );
+  };
   const [trailerShotIdx, setTrailerShotIdx] = useState(0);
   const [trailerAutoPlaying, setTrailerAutoPlaying] = useState(false);
   const [showMuseumCodexModal, setShowMuseumCodexModal] = useState(false);
@@ -927,787 +965,26 @@ export default function App() {
       activeTab === '3d_tactical' ||
       (activeTab === 'siege' && siegeInline3D && tacticalMode === 'milyutin_siege');
     if (!is3DVisible) return undefined;
-    const canvas = canvas3DRef.current;
-    if (!canvas) return undefined;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return undefined;
-
-    let animFrameId;
-    let currentYaw = cam3D.yaw;
-
-    const renderLoop = () => {
-      const nowMs = Date.now();
-      if (cam3D.autoRotate && !dragStateRef.current.isDragging) {
-        currentYaw += 0.0042;
-      } else {
-        currentYaw = cam3D.yaw;
-      }
-
-      const width = canvas.width;
-      const height = canvas.height;
-      ctx.clearRect(0, 0, width, height);
-
-      // 1. Атмосферное кавказское горное небо с низким закатно-золотистым солнцем и альпийской дымкой
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-      skyGrad.addColorStop(0, '#0a1220');
-      skyGrad.addColorStop(0.28, '#172740');
-      skyGrad.addColorStop(0.54, '#2d3b4e');
-      skyGrad.addColorStop(0.76, '#3d352e');
-      skyGrad.addColorStop(1, '#12100e');
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, width, height);
-
-      // Мягкое солнечное гало со стороны высокогорных хребтов Дагестана
-      const sunX = width * 0.22;
-      const sunY = height * 0.19;
-      const sunGlow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, width * 0.34);
-      sunGlow.addColorStop(0, 'rgba(254, 243, 199, 0.42)');
-      sunGlow.addColorStop(0.32, 'rgba(251, 191, 36, 0.16)');
-      sunGlow.addColorStop(0.7, 'rgba(180, 83, 9, 0.05)');
-      sunGlow.addColorStop(1, 'rgba(15, 23, 42, 0)');
-      ctx.fillStyle = sunGlow;
-      ctx.fillRect(0, 0, width, height * 0.65);
-
-      // Далёкие заснеженные пики Главного Кавказского хребта (задний план)
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(0, height * 0.36);
-      const farPeaks = [
-        [0.05, 0.25],
-        [0.14, 0.18],
-        [0.23, 0.26],
-        [0.33, 0.14],
-        [0.44, 0.24],
-        [0.56, 0.12],
-        [0.68, 0.23],
-        [0.8, 0.16],
-        [0.91, 0.25],
-        [1.0, 0.19]
-      ];
-      farPeaks.forEach(([rx, ry]) => ctx.lineTo(width * rx, height * ry));
-      ctx.lineTo(width, height * 0.46);
-      ctx.lineTo(0, height * 0.46);
-      ctx.closePath();
-      const peakGrad = ctx.createLinearGradient(0, height * 0.12, 0, height * 0.44);
-      peakGrad.addColorStop(0, 'rgba(241, 245, 249, 0.34)');
-      peakGrad.addColorStop(0.38, 'rgba(148, 163, 184, 0.22)');
-      peakGrad.addColorStop(1, 'rgba(30, 41, 59, 0.04)');
-      ctx.fillStyle = peakGrad;
-      ctx.fill();
-
-      // Средний план отрогов в сизой пороховой и горной дымке
-      ctx.beginPath();
-      ctx.moveTo(0, height * 0.42);
-      const midRidges = [
-        [0.1, 0.31],
-        [0.24, 0.35],
-        [0.39, 0.27],
-        [0.52, 0.34],
-        [0.66, 0.28],
-        [0.82, 0.35],
-        [1.0, 0.29]
-      ];
-      midRidges.forEach(([rx, ry]) => ctx.lineTo(width * rx, height * ry));
-      ctx.lineTo(width, height * 0.52);
-      ctx.lineTo(0, height * 0.52);
-      ctx.closePath();
-      const midGrad = ctx.createLinearGradient(0, height * 0.27, 0, height * 0.52);
-      midGrad.addColorStop(0, 'rgba(71, 85, 105, 0.36)');
-      midGrad.addColorStop(1, 'rgba(28, 25, 23, 0.08)');
-      ctx.fillStyle = midGrad;
-      ctx.fill();
-      ctx.restore();
-
-      const cosY = Math.cos(currentYaw);
-      const sinY = Math.sin(currentYaw);
-      const cosP = Math.cos(cam3D.pitch);
-      const sinP = Math.sin(cam3D.pitch);
-      const fovScale = 435 * cam3D.zoom;
-
-      // 3D -> 2D матричная перспективная проекция
-      const project3D = (wx, wy, wz) => {
-        const rx = wx * cosY - wz * sinY;
-        const rz = wx * sinY + wz * cosY;
-        const ry = wy * cosP - rz * sinP;
-        const depth = wy * sinP + rz * cosP + 22.5;
-        const invZ = fovScale / Math.max(2.0, depth);
-        return {
-          sx: width * 0.5 + rx * invZ,
-          sy: height * 0.55 - ry * invZ,
-          depth,
-          scale: invZ
-        };
-      };
-
-      // 2. Высокодетализированный скульптурный рельеф (step = 0.52) без грубых CAD-швов
-      const maxZLimit = -6.0 + cam3D.cutawayRatio * 14.0;
-      const step = 0.52;
-      const quads = [];
-
-      // Вектор солнца (сверху-слева-сзади в сторону известнякового обрыва)
-      const sunDirX = -0.56;
-      const sunDirY = 0.74;
-      const sunDirZ = -0.37;
-
-      for (let x = -7.5; x < 7.5; x += step) {
-        for (let z = -6.0; z < maxZLimit; z += step) {
-          const zNext = Math.min(z + step, maxZLimit);
-          const xNext = Math.min(x + step, 7.5);
-          const dzActual = Math.max(0.08, zNext - z);
-          const dxActual = Math.max(0.08, xNext - x);
-
-          const y00 = sampleMountainHeight(x, z);
-          const y10 = sampleMountainHeight(xNext, z);
-          const y11 = sampleMountainHeight(xNext, zNext);
-          const y01 = sampleMountainHeight(x, zNext);
-
-          const p00 = project3D(x, y00, z);
-          const p10 = project3D(xNext, y10, z);
-          const p11 = project3D(xNext, y11, zNext);
-          const p01 = project3D(x, y01, zNext);
-
-          const avgY = (y00 + y10 + y11 + y01) * 0.25;
-          const dxH = (y10 - y00 + (y11 - y01)) * (0.5 / dxActual);
-          const dzH = (y01 - y00 + (y11 - y10)) * (0.5 / dzActual);
-          const slopeMag = Math.hypot(dxH, dzH);
-          const avgDepth = (p00.depth + p10.depth + p11.depth + p01.depth) * 0.25;
-
-          // Нормаль грани n = normalize(-dxH, 1, -dzH) и ламбертово + полусферическое небесное освещение
-          const invNorm = 1.0 / Math.sqrt(dxH * dxH + 1.0 + dzH * dzH);
-          const nx = -dxH * invNorm;
-          const ny = invNorm;
-          const nz = -dzH * invNorm;
-          const nDotL = Math.max(0, nx * sunDirX + ny * sunDirY + nz * sunDirZ);
-          const skyAmbient = 0.36 + 0.22 * ny;
-          const shade = Math.max(0.46, Math.min(1.34, skyAmbient + nDotL * 0.78));
-          const fogFactor = Math.max(0, Math.min(0.28, (avgDepth - 24.5) * 0.018));
-
-          const tint = (r, g, b) => {
-            const litR = r * shade * (1 - fogFactor) + 52 * fogFactor;
-            const litG = g * shade * (1 - fogFactor) + 64 * fogFactor;
-            const litB = b * shade * (1 - fogFactor) + 82 * fogFactor;
-            return `rgb(${Math.min(255, Math.round(litR))}, ${Math.min(255, Math.round(litG))}, ${Math.min(255, Math.round(litB))})`;
-          };
-
-          let fillCol;
-          if (x < -4.95 && avgY < -1.68) {
-            // Бурный бирюзовый поток Андийского / Аварского Койсу с пеной на порогах
-            const wave = Math.sin(nowMs * 0.0045 + z * 2.4 + x * 1.5);
-            const foam = wave > 0.42 ? 38 : wave > 0.1 ? 14 : 0;
-            fillCol = tint(22 + foam, 132 + foam, 168 + foam);
-          } else if (slopeMag > 1.24) {
-            // Отвесный дагестанский слоистый известняк (тёплая охра и светлый доломит)
-            const strataBand = Math.sin(avgY * 5.6 + x * 0.45) * 11;
-            fillCol = tint(136 + strataBand, 121 + strataBand * 0.85, 98 + strataBand * 0.7);
-          } else if (avgY > 1.48 && x < 1.55) {
-            // Верхнее террасное плато аула (сухая каменная кладка и вытоптанный сланец)
-            const terraceVar = ((Math.floor((x + 8) * 2) + Math.floor((z + 8) * 2)) % 2) * 6;
-            fillCol = tint(114 + terraceVar, 98 + terraceVar, 74 + terraceVar);
-          } else if (x > 2.25) {
-            // Осадная долина: субальпийский дёрн + рыжие земляные брустверы русских сап
-            const inSapperTrenchZone = Math.abs(z - 0.1) < 0.85 && x > 2.35 && x < 6.0;
-            if (inSapperTrenchZone) {
-              fillCol = tint(98, 76, 52);
-            } else {
-              const grassVar = Math.sin(x * 1.3 + z * 1.1) * 6;
-              fillCol = tint(62 + grassVar, 84 + grassVar, 54);
-            }
-          } else {
-            // Каменистые осыпи и склоны предгорья
-            fillCol = tint(86, 78, 66);
-          }
-
-          quads.push({
-            p00,
-            p10,
-            p11,
-            p01,
-            avgDepth,
-            fillCol,
-            avgY
-          });
-        }
-      }
-
-      // Сортировка полигонов рельефа по глубине (алгоритм художника)
-      quads.sort((a, b) => b.avgDepth - a.avgDepth);
-
-      const showMesh = Boolean(cam3D.showWireframeContours);
-      quads.forEach((q) => {
-        ctx.beginPath();
-        ctx.moveTo(q.p00.sx, q.p00.sy);
-        ctx.lineTo(q.p10.sx, q.p10.sy);
-        ctx.lineTo(q.p11.sx, q.p11.sy);
-        ctx.lineTo(q.p01.sx, q.p01.sy);
-        ctx.closePath();
-        ctx.fillStyle = q.fillCol;
-        ctx.fill();
-
-        if (showMesh) {
-          ctx.strokeStyle =
-            q.avgY > 1.5 ? 'rgba(251, 191, 36, 0.24)' : 'rgba(214, 211, 209, 0.14)';
-          ctx.lineWidth = 0.55;
-          ctx.stroke();
-        } else {
-          // Бесшовная спайка смежных граней тем же цветом заливки (0 пиксельных зазоров и 0 CAD-сетки)
-          ctx.strokeStyle = q.fillCol;
-          ctx.lineWidth = 0.65;
-          ctx.stroke();
-        }
-      });
-
-      // Лёгкая туманная дымка на дне каньона реки Койсу
-      const canyonMistCenter = project3D(-5.8, -1.5, 0);
-      const mistGrad = ctx.createRadialGradient(
-        canyonMistCenter.sx,
-        canyonMistCenter.sy,
-        6,
-        canyonMistCenter.sx,
-        canyonMistCenter.sy,
-        95 * cam3D.zoom
-      );
-      mistGrad.addColorStop(0, 'rgba(186, 230, 253, 0.16)');
-      mistGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
-      ctx.fillStyle = mistGrad;
-      ctx.beginPath();
-      ctx.arc(canyonMistCenter.sx, canyonMistCenter.sy, 95 * cam3D.zoom, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 3. Передняя стенка ГЕОДЕЗИЧЕСКОГО РАЗРЕЗА СКАЛЫ МИЛЮТИНА (при Z = maxZLimit) с осадочными породами
-      ctx.beginPath();
-      const baseCutY = -3.45;
-      const firstBottom = project3D(-7.5, baseCutY, maxZLimit);
-      ctx.moveTo(firstBottom.sx, firstBottom.sy);
-      for (let x = -7.5; x <= 7.5; x += 0.28) {
-        const topP = project3D(x, sampleMountainHeight(x, maxZLimit), maxZLimit);
-        ctx.lineTo(topP.sx, topP.sy);
-      }
-      const lastBottom = project3D(7.5, baseCutY, maxZLimit);
-      ctx.lineTo(lastBottom.sx, lastBottom.sy);
-      ctx.closePath();
-      const cutGrad = ctx.createLinearGradient(0, height * 0.32, 0, height * 0.88);
-      cutGrad.addColorStop(0, 'rgba(92, 77, 60, 0.97)');
-      cutGrad.addColorStop(0.38, 'rgba(63, 52, 41, 0.98)');
-      cutGrad.addColorStop(0.75, 'rgba(39, 32, 26, 0.99)');
-      cutGrad.addColorStop(1, 'rgba(22, 18, 15, 0.99)');
-      ctx.fillStyle = cutGrad;
-      ctx.fill();
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-
-      // Слои известняка, сланца и песчаника на геологическом срезе
-      [-0.25, -0.85, -1.45, -2.1, -2.75].forEach((layerY, lIdx) => {
-        ctx.beginPath();
-        for (let x = -7.0; x <= 7.0; x += 0.5) {
-          const surfY = sampleMountainHeight(x, maxZLimit);
-          const clampedY = Math.min(surfY - 0.16, layerY + Math.sin(x * 0.85 + lIdx * 1.3) * 0.09);
-          const lp = project3D(x, clampedY, maxZLimit + 0.02);
-          if (x === -7.0) ctx.moveTo(lp.sx, lp.sy);
-          else ctx.lineTo(lp.sx, lp.sy);
-        }
-        ctx.strokeStyle = lIdx % 2 === 0 ? 'rgba(214, 211, 209, 0.22)' : 'rgba(180, 83, 9, 0.2)';
-        ctx.lineWidth = 1.05;
-        ctx.stroke();
-      });
-
-      // 4. Подземные минные галереи в плоскости разреза с дубовыми крепями и масляными фонарями
-      const sapperHeadX = 1.0 + (siegeState.russianMineDistance - 1.5) * 0.32;
-      const sapStart = project3D(5.8, -1.25, maxZLimit + 0.08);
-      const sapEnd = project3D(sapperHeadX, -1.15, maxZLimit + 0.08);
-
-      // Тёмный свод русской минной галереи + контурная подсветка
-      ctx.beginPath();
-      ctx.moveTo(sapStart.sx, sapStart.sy);
-      ctx.lineTo(sapEnd.sx, sapEnd.sy);
-      ctx.strokeStyle = '#14110f';
-      ctx.lineWidth = 11 * cam3D.zoom;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.82)';
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
-
-      // Деревянные стойки сапёрной крепи и тёплый свет фонарей в забое
-      for (let tx = 5.5; tx >= sapperHeadX; tx -= 0.55) {
-        const tp = project3D(tx, -1.2, maxZLimit + 0.09);
-        ctx.strokeStyle = '#b45309';
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        ctx.moveTo(tp.sx, tp.sy - 5 * cam3D.zoom);
-        ctx.lineTo(tp.sx, tp.sy + 5 * cam3D.zoom);
-        ctx.stroke();
-      }
-      const sapLanternGlow = ctx.createRadialGradient(
-        sapEnd.sx,
-        sapEnd.sy,
-        1,
-        sapEnd.sx,
-        sapEnd.sy,
-        22 * cam3D.zoom
-      );
-      sapLanternGlow.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
-      sapLanternGlow.addColorStop(0.45, 'rgba(245, 158, 11, 0.25)');
-      sapLanternGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
-      ctx.fillStyle = sapLanternGlow;
-      ctx.beginPath();
-      ctx.arc(sapEnd.sx, sapEnd.sy, 22 * cam3D.zoom, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Контрминная галерея защитников Хаджи-Юсуфа Сафарова с пороховым горном
-      const counterStart = project3D(-0.95, -1.05, maxZLimit + 0.08);
-      const counterEnd = project3D(0.95, -1.12, maxZLimit + 0.08);
-      ctx.beginPath();
-      ctx.moveTo(counterStart.sx, counterStart.sy);
-      ctx.lineTo(counterEnd.sx, counterEnd.sy);
-      ctx.strokeStyle = '#14110f';
-      ctx.lineWidth = 10.5 * cam3D.zoom;
-      ctx.stroke();
-      ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 3.0;
-      ctx.stroke();
-
-      // Пороховые бочонки в камере камуфлета
-      ctx.fillStyle = '#78350f';
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(counterEnd.sx - 3 * cam3D.zoom, counterEnd.sy, 3.6 * cam3D.zoom, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Медный таз с водой Хаджи-Юсуфа Сафарова в подземном каземате над контрминой
-      const basinPos = project3D(-0.2, -0.35, maxZLimit + 0.1);
-      const basinGlow = ctx.createRadialGradient(
-        basinPos.sx,
-        basinPos.sy,
-        1,
-        basinPos.sx,
-        basinPos.sy,
-        18 * cam3D.zoom
-      );
-      basinGlow.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
-      basinGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = basinGlow;
-      ctx.beginPath();
-      ctx.arc(basinPos.sx, basinPos.sy, 18 * cam3D.zoom, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#c2410c';
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(basinPos.sx, basinPos.sy, 9.5 * cam3D.zoom, 4.8 * cam3D.zoom, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      const waterRipple = ((nowMs * 0.015) % 7.5) + 1.5;
-      ctx.beginPath();
-      ctx.ellipse(
-        basinPos.sx,
-        basinPos.sy,
-        waterRipple * cam3D.zoom,
-        waterRipple * 0.45 * cam3D.zoom,
-        0,
-        0,
-        Math.PI * 2
-      );
-      ctx.strokeStyle = siegeState.russianMineDistance <= 4 ? '#f87171' : '#7dd3fc';
-      ctx.lineWidth = 1.25;
-      ctx.stroke();
-
-      // Сейсмические волны от кирок сапёров к медному тазу Хаджи-Юсуфа
-      const pulseRadius = ((nowMs * 0.026) % 26) + 4;
-      ctx.beginPath();
-      ctx.arc(sapEnd.sx, sapEnd.sy, pulseRadius, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(248, 113, 113, 0.58)';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(sapEnd.sx, sapEnd.sy, 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = '#fef08a';
-      ctx.fill();
-
-      // 5. Каменные сакли аула, боевая башня и многослойные дубовые блиндажи на скальном плато
-      const saklyaNodes = [
-        {
-          x: -1.8,
-          z: -0.6,
-          label: lang === 'en' ? 'Citadel & Mosque (Tier III)' : 'Цитадель и Мечеть (Ярус III)',
-          isTower: true,
-          labelOffsetY: 34,
-          labelOffsetX: 0
-        },
-        {
-          x: -0.4,
-          z: 0.4,
-          label:
-            lang === 'en'
-              ? `Blindage (${siegeState.blindageLayers} log layers)`
-              : `Блиндаж (${siegeState.blindageLayers} наката брёвен)`,
-          isTower: false,
-          labelOffsetY: 18,
-          labelOffsetX: 30
-        },
-        {
-          x: -3.1,
-          z: -1.2,
-          label: lang === 'en' ? 'Powder Magazine' : 'Пороховой погреб',
-          isTower: false,
-          labelOffsetY: -16,
-          labelOffsetX: -24
-        }
-      ];
-
-      saklyaNodes.forEach((node) => {
-        if (node.z > maxZLimit) return;
-        const groundY = sampleMountainHeight(node.x, node.z);
-        const hBox = node.isTower ? 1.38 : 0.76;
-        const pBase = project3D(node.x, groundY, node.z);
-        const pTop = project3D(node.x, groundY + hBox, node.z);
-
-        const boxW = (node.isTower ? 23 : 29) * cam3D.zoom;
-        const boxH = Math.max(13, pBase.sy - pTop.sy);
-        const leftX = pTop.sx - boxW * 0.5;
-
-        // Тень у основания каменной кладки
-        ctx.fillStyle = 'rgba(12, 10, 9, 0.45)';
-        ctx.beginPath();
-        ctx.ellipse(pBase.sx, pBase.sy + 2, boxW * 0.62, 4 * cam3D.zoom, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Освещённая солнечная и теневая грани кавказской каменной кладки
-        ctx.fillStyle = node.isTower ? '#b08d62' : '#968773';
-        ctx.fillRect(leftX, pTop.sy, boxW * 0.66, boxH);
-        ctx.fillStyle = node.isTower ? '#6e5439' : '#5c5247';
-        ctx.fillRect(leftX + boxW * 0.66, pTop.sy, boxW * 0.34, boxH);
-        ctx.strokeStyle = 'rgba(253, 230, 138, 0.72)';
-        ctx.lineWidth = 1.0;
-        ctx.strokeRect(leftX, pTop.sy, boxW, boxH);
-
-        // Зубцы боевой башни и тёплый отсвет огня в бойницах
-        if (node.isTower) {
-          for (let cr = 0; cr < 3; cr++) {
-            ctx.fillStyle = '#b08d62';
-            ctx.fillRect(
-              leftX + cr * (boxW * 0.36),
-              pTop.sy - 3.5 * cam3D.zoom,
-              boxW * 0.24,
-              3.5 * cam3D.zoom
-            );
-          }
-        }
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillRect(leftX + boxW * 0.18, pTop.sy + boxH * 0.34, 3.2 * cam3D.zoom, 5 * cam3D.zoom);
-        ctx.fillRect(leftX + boxW * 0.44, pTop.sy + boxH * 0.34, 3.2 * cam3D.zoom, 5 * cam3D.zoom);
-
-        // Развевающееся зелёное знамя Имамата над главной башней Цитадели
-        if (node.isTower) {
-          const bannerWave = Math.sin(nowMs * 0.004) * 2.2 * cam3D.zoom;
-          ctx.beginPath();
-          ctx.moveTo(pTop.sx, pTop.sy - 3 * cam3D.zoom);
-          ctx.lineTo(pTop.sx, pTop.sy - 20 * cam3D.zoom);
-          ctx.strokeStyle = '#fde68a';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.moveTo(pTop.sx, pTop.sy - 20 * cam3D.zoom);
-          ctx.quadraticCurveTo(
-            pTop.sx + 6 * cam3D.zoom,
-            pTop.sy - 21 * cam3D.zoom + bannerWave,
-            pTop.sx + 13 * cam3D.zoom,
-            pTop.sy - 18.5 * cam3D.zoom
-          );
-          ctx.lineTo(pTop.sx + 12.5 * cam3D.zoom, pTop.sy - 12 * cam3D.zoom);
-          ctx.quadraticCurveTo(
-            pTop.sx + 6 * cam3D.zoom,
-            pTop.sy - 14 * cam3D.zoom + bannerWave,
-            pTop.sx,
-            pTop.sy - 13 * cam3D.zoom
-          );
-          ctx.closePath();
-          ctx.fillStyle = '#059669';
-          ctx.fill();
-          ctx.strokeStyle = '#6ee7b7';
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
-        }
-
-        // Объёмные бревенчатые накаты поверх блиндажа с торцевыми спилами дуба
-        for (let l = 0; l < siegeState.blindageLayers; l++) {
-          const ly = pTop.sy - l * 3.8 * cam3D.zoom;
-          ctx.beginPath();
-          ctx.moveTo(pTop.sx - boxW * 0.62, ly);
-          ctx.lineTo(pTop.sx + boxW * 0.62, ly);
-          ctx.strokeStyle = l % 2 === 0 ? '#78350f' : '#92400e';
-          ctx.lineWidth = 3.2 * cam3D.zoom;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(pTop.sx - boxW * 0.62, ly, 1.7 * cam3D.zoom, 0, Math.PI * 2);
-          ctx.arc(pTop.sx + boxW * 0.62, ly, 1.7 * cam3D.zoom, 0, Math.PI * 2);
-          ctx.fillStyle = '#d97706';
-          ctx.fill();
-        }
-
-        ctx.font = 'bold 10px Georgia, serif';
-        ctx.textAlign = 'center';
-        const labelX = pTop.sx + (node.labelOffsetX || 0) * cam3D.zoom;
-        const labelY =
-          node.labelOffsetY < 0
-            ? pBase.sy + Math.abs(node.labelOffsetY) * cam3D.zoom
-            : pTop.sy - (node.labelOffsetY || 18) * cam3D.zoom;
-        const textWidth = ctx.measureText(node.label).width;
-        ctx.fillStyle = 'rgba(17, 14, 11, 0.88)';
-        ctx.fillRect(labelX - textWidth * 0.5 - 6, labelY - 10.5, textWidth + 12, 15);
-        ctx.strokeStyle = 'rgba(217, 119, 6, 0.65)';
-        ctx.lineWidth = 0.9;
-        ctx.strokeRect(labelX - textWidth * 0.5 - 6, labelY - 10.5, textWidth + 12, 15);
-        ctx.fillStyle = '#fef3c7';
-        ctx.fillText(node.label, labelX, labelY);
-      });
-
-      // Крытый бревенчатый спуск за водой к реке Койсу (Ахульго / Салты)
-      const waterTop = project3D(-2.5, sampleMountainHeight(-2.5, 0), 0);
-      const waterBot = project3D(-6.1, sampleMountainHeight(-6.1, 0), 0);
-      ctx.beginPath();
-      ctx.moveTo(waterTop.sx, waterTop.sy);
-      ctx.lineTo(waterBot.sx, waterBot.sy);
-      ctx.strokeStyle = '#5c2d0c';
-      ctx.lineWidth = 5.5 * cam3D.zoom;
-      ctx.stroke();
-      ctx.strokeStyle = '#7dd3fc';
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([4, 3]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // 6. Позиции русских осадных батарей с плетёными турами, лафетами и клубами порохового дыма
-      const mortarPos = project3D(7.2, sampleMountainHeight(7.2, -1.4), -1.4);
-      const unicornPos = project3D(7.2, sampleMountainHeight(7.2, 1.2), 1.2);
-
-      [
-        {
-          p: mortarPos,
-          angle: mortarAngle3D,
-          label: lang === 'en' ? `Mortars (${mortarAngle3D}°)` : `Мортиры (${mortarAngle3D}°)`,
-          col: '#f59e0b',
-          phase: 0
-        },
-        {
-          p: unicornPos,
-          angle: unicornAngle3D,
-          label: lang === 'en' ? `Unicorns (${unicornAngle3D}°)` : `Единороги (${unicornAngle3D}°)`,
-          col: '#ef4444',
-          phase: 1.7
-        }
-      ].forEach((bat) => {
-        const rad = (bat.angle * Math.PI) / 180;
-        const barrelLen = 14.5 * cam3D.zoom;
-
-        // Земляной бруствер и 2 плетёных сапёрных тура (габиона)
-        [-14, -8.5].forEach((gx) => {
-          ctx.fillStyle = '#6b5a45';
-          ctx.strokeStyle = '#d6d3d1';
-          ctx.lineWidth = 0.9;
-          ctx.fillRect(
-            bat.p.sx + gx * cam3D.zoom,
-            bat.p.sy - 4.5 * cam3D.zoom,
-            4.8 * cam3D.zoom,
-            9.5 * cam3D.zoom
-          );
-          ctx.strokeRect(
-            bat.p.sx + gx * cam3D.zoom,
-            bat.p.sy - 4.5 * cam3D.zoom,
-            4.8 * cam3D.zoom,
-            9.5 * cam3D.zoom
-          );
-        });
-
-        // Дрейфующий пороховой дымок у дульного среза батареи
-        const smokeCycle = ((nowMs * 0.0007 + bat.phase) % 1);
-        const muzzleX = bat.p.sx - Math.cos(rad) * barrelLen;
-        const muzzleY = bat.p.sy - Math.sin(rad) * barrelLen;
-        ctx.beginPath();
-        ctx.arc(
-          muzzleX - smokeCycle * 16 * cam3D.zoom,
-          muzzleY - smokeCycle * 11 * cam3D.zoom,
-          (5 + smokeCycle * 11) * cam3D.zoom,
-          0,
-          Math.PI * 2
-        );
-        ctx.fillStyle = `rgba(231, 229, 228, ${(1 - smokeCycle) * 0.28})`;
-        ctx.fill();
-
-        // Литой бронзовый ствол мортиры / единорога
-        ctx.beginPath();
-        ctx.moveTo(bat.p.sx, bat.p.sy);
-        ctx.lineTo(muzzleX, muzzleY);
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 4.4 * cam3D.zoom;
-        ctx.lineCap = 'round';
-        ctx.stroke();
-
-        // Деревянный лафет и колесо со спицами
-        ctx.beginPath();
-        ctx.arc(bat.p.sx, bat.p.sy + 2 * cam3D.zoom, 5.8 * cam3D.zoom, 0, Math.PI * 2);
-        ctx.fillStyle = '#292524';
-        ctx.fill();
-        ctx.strokeStyle = bat.col;
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-
-        const bTextW = ctx.measureText(bat.label).width;
-        ctx.fillStyle = 'rgba(17, 14, 11, 0.85)';
-        ctx.fillRect(bat.p.sx - bTextW * 0.5 - 5, bat.p.sy - 26 * cam3D.zoom, bTextW + 10, 14);
-        ctx.strokeStyle = 'rgba(248, 113, 113, 0.5)';
-        ctx.lineWidth = 0.8;
-        ctx.strokeRect(bat.p.sx - bTextW * 0.5 - 5, bat.p.sy - 26 * cam3D.zoom, bTextW + 10, 14);
-        ctx.fillStyle = '#fecaca';
-        ctx.font = 'bold 10px Georgia, serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(bat.label, bat.p.sx, bat.p.sy - 16 * cam3D.zoom);
-      });
-
-      // Визуализация конуса МЁРТВОЙ ЗОНЫ настильного огня за перегибом скалы
-      if (cam3D.showDeadZoneCone) {
-        const crestP = project3D(1.1, sampleMountainHeight(1.1, 0.2), 0.2);
-        const shadowP1 = project3D(-1.9, sampleMountainHeight(-1.9, 0.2) + 0.9, 0.2);
-        const shadowP2 = project3D(-1.9, sampleMountainHeight(-1.9, 0.2), 0.2);
-        ctx.beginPath();
-        ctx.moveTo(crestP.sx, crestP.sy);
-        ctx.lineTo(shadowP1.sx, shadowP1.sy);
-        ctx.lineTo(shadowP2.sx, shadowP2.sy);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(248, 113, 113, 0.52)';
-        ctx.setLineDash([4, 3]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-
-      // 7. Летящие 3D-бомбы мортир и гранаты единорогов с огненным фитилём
-      for (let i = projectilesRef.current.length - 1; i >= 0; i--) {
-        const pr = projectilesRef.current[i];
-        pr.trail.push({ x: pr.x, y: pr.y, z: pr.z });
-        if (pr.trail.length > 28) pr.trail.shift();
-
-        pr.x += pr.vx;
-        pr.y += pr.vy;
-        pr.z += pr.vz;
-        pr.vy -= pr.gravity;
-
-        ctx.beginPath();
-        pr.trail.forEach((pt, idx) => {
-          const tp = project3D(pt.x, pt.y, pt.z);
-          if (idx === 0) ctx.moveTo(tp.sx, tp.sy);
-          else ctx.lineTo(tp.sx, tp.sy);
-        });
-        ctx.strokeStyle = pr.color;
-        ctx.lineWidth = 2.4;
-        ctx.stroke();
-
-        const curP = project3D(pr.x, pr.y, pr.z);
-        ctx.beginPath();
-        ctx.arc(curP.sx, curP.sy, 7.5, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(curP.sx, curP.sy, 4.2, 0, Math.PI * 2);
-        ctx.fillStyle = '#fef08a';
-        ctx.fill();
-
-        const terrainH = sampleMountainHeight(pr.x, pr.z);
-        if (pr.y <= terrainH || pr.x < -7.5) {
-          const hitCliffWall = pr.x > 0.35 && pr.x < 3.4;
-          explosionsRef.current.push({
-            x: pr.x,
-            y: Math.max(pr.y, terrainH),
-            z: pr.z,
-            radius: 0.15,
-            maxRadius: pr.type === 'mortar_3d' ? 2.1 : 1.35,
-            alpha: 1.0,
-            color: hitCliffWall ? '#ef4444' : '#fbbf24',
-            isUnderground: false
-          });
-
-          if (hitCliffWall && pr.type === 'unicorn_3d') {
-            setStats3D((prev) => ({
-              ...prev,
-              deadZoneBlocked: prev.deadZoneBlocked + 1,
-              lastShotReport: `Ядро горного единорога (${unicornAngle3D}°) врезалось в отвесный известняковый обрыв! Сакли 2-го и 3-го яруса остались в МЁРТВОЙ ЗОНЕ рельефа.`,
-              lastShotReportEn: `Mountain Unicorn cannonball (${unicornAngle3D}°) struck the sheer limestone cliff! Tier II & III saklyas remain inside the DEAD ZONE.`
-            }));
-          } else {
-            setStats3D((prev) => ({
-              ...prev,
-              mortarHits: prev.mortarHits + 1,
-              lastShotReport: `Навесная пудовая бомба (${mortarAngle3D}°) перелетела гребень скалы и разорвалась на бревенчатом накате блиндажа (${siegeState.blindageLayers} слоя брёвен погасили удар).`,
-              lastShotReportEn: `Plunging pood mortar bomb (${mortarAngle3D}°) cleared the cliff crest and detonated atop the timber blindage (${siegeState.blindageLayers} oak layers absorbed the blast).`
-            }));
-          }
-
-          projectilesRef.current.splice(i, 1);
-        }
-      }
-
-      // 8. Многослойные 3D-разрывы бомб и подземных камуфлетов с клубами дыма
-      for (let i = explosionsRef.current.length - 1; i >= 0; i--) {
-        const ex = explosionsRef.current[i];
-        ex.radius += 0.12;
-        ex.alpha -= 0.03;
-        const ep = project3D(ex.x, ex.y, ex.z);
-        const rPx = ex.radius * 14.5 * cam3D.zoom;
-        ctx.beginPath();
-        ctx.arc(ep.sx, ep.sy, rPx * 1.25, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(120, 113, 108, ${Math.max(0, ex.alpha * 0.45)})`;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(ep.sx, ep.sy, rPx, 0, Math.PI * 2);
-        ctx.fillStyle = ex.isUnderground
-          ? `rgba(245, 158, 11, ${Math.max(0, ex.alpha)})`
-          : `rgba(239, 68, 68, ${Math.max(0, ex.alpha)})`;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(ep.sx, ep.sy, rPx * 0.48, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(254, 249, 195, ${Math.max(0, ex.alpha)})`;
-        ctx.fill();
-        if (ex.alpha <= 0) {
-          explosionsRef.current.splice(i, 1);
-        }
-      }
-
-      // Подпись плоскости разреза Милютина в латунной картуши внизу среза
-      const cutLabelPos = project3D(1.8, -2.62, maxZLimit);
-      const cutTitle =
-        lang === 'en'
-          ? `MILYUTIN GEODESIC CUTAWAY PLANE • Sap: ${siegeState.russianMineDistance} sazh. to tower`
-          : `ПЛОСКОСТЬ ГЕОДЕЗИЧЕСКОГО РАЗРЕЗА МИЛЮТИНА • Сапа: ${siegeState.russianMineDistance} саж. до башни`;
-      ctx.font = 'bold 11px Georgia, serif';
-      ctx.textAlign = 'center';
-      const cutW = ctx.measureText(cutTitle).width;
-      ctx.fillStyle = 'rgba(17, 14, 11, 0.86)';
-      ctx.fillRect(cutLabelPos.sx - cutW * 0.5 - 8, cutLabelPos.sy - 12, cutW + 16, 17);
-      ctx.strokeStyle = 'rgba(217, 119, 6, 0.65)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(cutLabelPos.sx - cutW * 0.5 - 8, cutLabelPos.sy - 12, cutW + 16, 17);
-      ctx.fillStyle = '#fde68a';
-      ctx.fillText(cutTitle, cutLabelPos.sx, cutLabelPos.sy);
-
-      animFrameId = requestAnimationFrame(renderLoop);
-    };
-
-    animFrameId = requestAnimationFrame(renderLoop);
-    return () => cancelAnimationFrame(animFrameId);
+    return startGorgeFallback2DLoop({
+      canvas: canvas3DRef.current,
+      cam3D,
+      dragStateRef,
+      projectilesRef,
+      explosionsRef,
+      lang,
+      sampleMountainHeight,
+      siegeState,
+      mortarAngle3D,
+      unicornAngle3D,
+      setStats3D
+    });
   }, [
     activeTab,
     cam3D,
     lang,
     sampleMountainHeight,
     siegeInline3D,
-    siegeState.russianMineDistance,
-    siegeState.blindageLayers,
+    siegeState,
     mortarAngle3D,
     tacticalMode,
     unicornAngle3D
@@ -8556,68 +7833,18 @@ export default function App() {
   const handleExportCommanderSealHtml = () => {
     playHistoricalSound('seal', soundEnabled);
     const seal = getCommanderSealSummary();
-    const gen = IMPERIAL_GENERALS[imperialAi.generalIdx] || IMPERIAL_GENERALS[0];
-    const htmlContent = `<!doctype html>
-<html lang="${lang}">
-<head>
-  <meta charset="UTF-8" />
-  <title>Грамота Диван-ханы с печатью Имама Шамиля — ${seal.sealHash}</title>
-  <style>
-    body { background: #090c12; color: #f5f5f4; font-family: Georgia, serif; padding: 32px; display: flex; justify-content: center; }
-    .scroll-card { max-width: 820px; width: 100%; background: linear-gradient(145deg, #131822, #0d1118); border: 2px solid #d97706; border-radius: 18px; padding: 32px; box-shadow: 0 24px 60px rgba(0,0,0,0.85); }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .badge { display: inline-block; padding: 4px 12px; border-radius: 6px; background: rgba(245,158,11,0.18); border: 1px solid #f59e0b; color: #fcd34d; font-size: 11px; font-weight: bold; }
-    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }
-    .box { background: #090c12; border: 1px solid #27272a; border-radius: 10px; padding: 12px; }
-    .seal-wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 24px; padding-top: 20px; border-top: 1px solid #27272a; }
-  </style>
-</head>
-<body>
-  <div class="scroll-card">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-      <span class="badge mono">DIVAN-KHANA OFFICIAL COMMANDER'S DIPLOMA • 1261 AH / 1845 AD</span>
-      <span class="mono" style="font-size:12px; color:#34d399;">HASH: ${seal.sealHash}</span>
-    </div>
-    <h1 style="color:#fcd34d; margin: 16px 0 6px; font-size: 26px;">📜 Именная Грамота Государственного Совета Диван-ханы</h1>
-    <p style="color:#a8a29e; margin: 0 0 18px; font-size: 14px;">Выдана во славу обороны горных твердынь Дагестана и Чечни • Столица Дарго-Ведено</p>
-    <div style="background:#0b0f17; border:1px solid rgba(16,185,129,0.4); border-radius:12px; padding:16px;">
-      <div class="mono" style="font-size:11px; color:#6ee7b7; text-transform:uppercase;">Присвоенный полководческий ранг / Awarded Commander Rank:</div>
-      <div style="font-size:20px; font-weight:bold; color:#ecfdf5; margin-top:4px;">🏆 ${seal.rankRu}</div>
-      <div style="font-size:14px; color:#a7f3d0; margin-top:2px;">${seal.rankEn}</div>
-      <div class="mono" style="font-size:12px; color:#fcd34d; margin-top:8px;">★ Награда Кодекса Низамов: ${seal.medalRu} (${seal.medalEn})</div>
-    </div>
-    <div class="grid mono">
-      <div class="box"><div style="font-size:11px; color:#9ca3af;">Ходов летописи</div><div style="font-size:18px; font-weight:bold; color:#fcd34d;">${campaignHistoryLog.length}</div></div>
-      <div class="box"><div style="font-size:11px; color:#9ca3af;">Индекс устойчивости</div><div style="font-size:18px; font-weight:bold; color:#34d399;">${seal.lastSnap.victoryScore}%</div></div>
-      <div class="box"><div style="font-size:11px; color:#9ca3af;">Порох (Ведено + Округа)</div><div style="font-size:18px; font-weight:bold; color:#38bdf8;">${seal.lastSnap.vedenoPowder + seal.lastSnap.regionalPowder} пуд.</div></div>
-      <div class="box"><div style="font-size:11px; color:#9ca3af;">Стресс Имама / Осады</div><div style="font-size:18px; font-weight:bold; color:#fb7185;">${seal.lastSnap.totalStress}% (${seal.lastSnap.siegesCount} осад)</div></div>
-    </div>
-    <div class="seal-wrap">
-      <div>
-        <div class="mono" style="font-size:12px; color:#d6d3d1;">Противостоящая доктрина РИ: <strong>${gen.name} (${gen.nameEn})</strong></div>
-        <div class="mono" style="font-size:11px; color:#9ca3af; margin-top:4px;">Скреплено восьмиугольным серебряным перстнем Имама Шамиля и хроникой Мухаммед-Тахира аль-Карахи</div>
-      </div>
-      <svg width="110" height="110" viewBox="0 0 120 120">
-        <polygon points="38,6 82,6 114,38 114,82 82,114 38,114 6,82 6,38" fill="#1c1917" stroke="#f59e0b" stroke-width="3.5"/>
-        <polygon points="42,13 78,13 107,42 107,78 78,107 42,107 13,78 13,42" fill="none" stroke="#fcd34d" stroke-width="1.2" stroke-dasharray="3,2"/>
-        <text x="60" y="46" text-anchor="middle" fill="#fcd34d" font-size="13" font-weight="bold">عَبْدُهُ شَامِيل</text>
-        <text x="60" y="66" text-anchor="middle" fill="#e7e5e4" font-size="9" font-family="monospace">SHAMIL SEAL</text>
-        <text x="60" y="82" text-anchor="middle" fill="#34d399" font-size="9" font-family="monospace">1255 AH</text>
-      </svg>
-    </div>
-  </div>
-</body>
-</html>`;
-
-    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Imamat_Commanders_Seal_Certificate_${seal.sealHash}.html`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const general = IMPERIAL_GENERALS[imperialAi.generalIdx] || IMPERIAL_GENERALS[0];
+    const htmlContent = buildCommanderSealHtml({
+      lang,
+      seal,
+      general,
+      historyLength: campaignHistoryLog.length
+    });
+    downloadTextArtifact(
+      `Imamat_Commanders_Seal_Certificate_${seal.sealHash}.html`,
+      htmlContent,
+      'text/html;charset=utf-8'
+    );
   };
 
 
@@ -8641,75 +7868,19 @@ export default function App() {
   // ============================================================================
   const handleExportTrailerSrt = (targetLang = 'ru') => {
     playHistoricalSound('seal', soundEnabled);
-    const srtTimecodes = [
-      ['00:00:00,000', '00:00:10,000'],
-      ['00:00:10,000', '00:00:20,000'],
-      ['00:00:20,000', '00:00:32,000'],
-      ['00:00:32,000', '00:00:44,000'],
-      ['00:00:44,000', '00:00:52,000'],
-      ['00:00:52,000', '00:01:00,000']
-    ];
-    const blocks = STEAM_TRAILER_STORYBOARD_SHOTS.map((s, idx) => {
-      const [tIn, tOut] = srtTimecodes[idx] || ['00:00:00,000', '00:00:10,000'];
-      const vo = targetLang === 'en' ? s.voiceoverEn : s.voiceoverRu;
-      const title = targetLang === 'en' ? s.titleEn : s.titleRu;
-      return `${idx + 1}\n${tIn} --> ${tOut}\n${vo}\n[${title}]\n`;
-    });
-    const content = blocks.join('\n');
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Imamat_Steam_Trailer_60s_${targetLang.toUpperCase()}.srt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const filename = `Imamat_Steam_Trailer_60s_${targetLang.toUpperCase()}.srt`;
+    downloadTextArtifact(filename, buildTrailerSrt(STEAM_TRAILER_STORYBOARD_SHOTS, targetLang));
     alertMsg(
       t(
-        `Скачан файл субтитров трейлера: Imamat_Steam_Trailer_60s_${targetLang.toUpperCase()}.srt`,
-        `Downloaded trailer subtitles: Imamat_Steam_Trailer_60s_${targetLang.toUpperCase()}.srt`
+        `Скачан файл субтитров трейлера: ${filename}`,
+        `Downloaded trailer subtitles: ${filename}`
       )
     );
   };
 
   const handleExportTrailerEdl = () => {
     playHistoricalSound('seal', soundEnabled);
-    const edlSpans = [
-      ['01:00:00:00', '01:00:10:00', '00:00:00:00', '00:00:10:00'],
-      ['01:00:10:00', '01:00:20:00', '00:00:10:00', '00:00:20:00'],
-      ['01:00:20:00', '01:00:32:00', '00:00:20:00', '00:00:32:00'],
-      ['01:00:32:00', '01:00:44:00', '00:00:32:00', '00:00:44:00'],
-      ['01:00:44:00', '01:00:52:00', '00:00:44:00', '00:00:52:00'],
-      ['01:00:52:00', '01:01:00:00', '00:00:52:00', '00:01:00:00']
-    ];
-    const lines = [
-      'TITLE: IMAMAT_DIVAN_KHANA_STEAM_TRAILER_60S',
-      'FCM: NON-DROP FRAME',
-      ''
-    ];
-    STEAM_TRAILER_STORYBOARD_SHOTS.forEach((s, idx) => {
-      const [srcIn, srcOut, recIn, recOut] = edlSpans[idx] || edlSpans[0];
-      const eventNum = String(idx + 1).padStart(3, '0');
-      const reel = `SHOT_0${idx + 1}`;
-      lines.push(`${eventNum}  ${reel}  V     C        ${srcIn} ${srcOut} ${recIn} ${recOut}`);
-      lines.push(`* FROM CLIP NAME: LS_SteamTrailer_Shot0${idx + 1}.exr`);
-      lines.push(`* COMMENT: LENS: ${s.cameraLens} | ACTOR: ${s.ue5ActorRef}`);
-      lines.push(`* AUDIO_TRACK_CUE: ${s.audioLayerEn}`);
-      lines.push(`* SUBTITLE_RU: ${s.voiceoverRu}`);
-      lines.push(`* SUBTITLE_EN: ${s.voiceoverEn}`);
-      lines.push('');
-    });
-    const content = lines.join('\n');
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'Imamat_Steam_Trailer_60s_CMX3600.edl';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadTextArtifact('Imamat_Steam_Trailer_60s_CMX3600.edl', buildTrailerEdl(STEAM_TRAILER_STORYBOARD_SHOTS));
     alertMsg(
       t(
         'Скачан монтажный лист DaVinci Resolve / Premiere Pro: Imamat_Steam_Trailer_60s_CMX3600.edl',
@@ -8720,71 +7891,16 @@ export default function App() {
 
   // Экспорт двуязычного пресс-релиза и новости сообщества Steam (Steam Community Announcement + BBCode + Markdown)
   const handleExportSteamAnnouncementMd = () => {
-    const sealSummary = getCommanderSealSummary();
-    const activeDoctrineObj = IMPERIAL_GENERALS[imperialAi.generalIdx] || IMPERIAL_GENERALS[0];
-    const controlledCount = naibates.filter((n) => !n.underSiege).length;
-    const mdLines = [
-      `# 🦅 ИМАМАТ: ДИВАН-ХАНА (1845) — Пресс-релиз и Анонс сообщества Steam / Steam Community Announcement`,
-      ``,
-      `* **Версия билда / Build Version:** \`Gold Master Release v2.0 (Milestones M1–M20 Complete)\``,
-      `* **Текущая кампания / Active Campaign:** Ход ${turn}/20 • Очки Победы $S_{\\text{win}} = ${campaignAudit.victoryScore}/100$ • Свободных наибств: ${controlledCount}/10 • Порох Ведено: ${resources.gunpowder} пуд.`,
-      `* **Доктрина ИИ Отдельного Кавказского корпуса / Active Imperial AI Doctrine:** ${activeDoctrineObj.name} (${activeDoctrineObj.doctrineName}) / ${activeDoctrineObj.nameEn} (${activeDoctrineObj.doctrineNameEn})`,
-      `* **Криптографический штамп грамоты Шамиля / Octagonal Signet Hash:** \`${sealSummary.sealHash}\` (${sealSummary.rankRu} / ${sealSummary.rankEn})`,
-      ``,
-      `---`,
-      ``,
-      `## 🇷🇺 ЧАСТЬ I: Анонс для Steam Events & Announcements (Русская версия + BBCode)`,
-      ``,
-      `[h1]ИМАМАТ: ДИВАН-ХАНА — Асимметричная гранд-стратегия и безгексовый 3D-варгейм (Vertical Slice 1.8)[/h1]`,
-      `[b]Ведено, 1845 год.[/b] На дубовом столе государственного совета Диван-ханы разложены карты 10 горных наибств Дагестана и Чечни, перья казначея Хаджиясула и бронзовые циркули главного инженера Хаджи-Юсуфа Сафарова.`,
-      ``,
-      `Мы рады представить [b]Vertical Slice 1.8 (Gold Master Release)[/b] исторического варгейма [b]«ИМАМАТ: ДИВАН-ХАНА»[/b], созданного на фундаменте 30 архивных глав (РГВИА, АКАК, Османский архив BOA и хроника Мухаммед-Тахира аль-Карахи).`,
-      ``,
-      `[h2]Ключевые особенности Vertical Slice 1.8:[/h2]`,
-      `[list]`,
-      `[*] [b]Непрямое командование через конных гонцов:[/b] Никакого телепатического контроля. Каждый приказ проходит через логистическую функцию повиновения наиба $P_{\\text{exec}} \\in [5\\%, 98\\%]$.`,
-      `[*] [b]Безгексовая 3D-топография боя на данных NASA SRTM (2017×2017):[/b] Сражайтесь на реальном рельефе Ахульго, Ичкерийского леса, Гергебиля и Гуниба с 3D-разрезом скалы по чертежам Д. А. Милютина.`,
-      `[*] [b]Аутентичный материально-технический быт горцев:[/b] Патронташ на 18 нагрудных газырей (мерки пороха), пеленг русских мортир по кругам воды в медном тазу Сафарова и 4 эшелона пороховых караванов из Ведено.`,
-      `[*] [b]20 000 симуляций Монте-Карло и 4 ИИ-доктрины генералов:[/b] Сразитесь против исторических доктрин Граббе, Воронцова, Фрейтага и Барятинского в 3 хардкорных испытаниях [b]Ironman (1839 Ахульго, 1845 Дарго, 1857 Гуниб)[/b].`,
-      `[*] [b]Интерактивный Архив-Музей и 4K пресет трейлера UE5.5:[/b] 11 музейных экспонатов эпохи, превиз 60-секундного трейлера с выгрузкой `.concat('`.srt`/`.edl` и пресет Movie Render Queue `MRQ_ImamatTrailer_4K_Preset.json`.'),
-      `[/list]`,
-      ``,
-      `---`,
-      ``,
-      `## 🇬🇧 PART II: Steam Community Announcement & Press Release (English Version + BBCode)`,
-      ``,
-      `[h1]IMAMAT: DIVAN-KHANA — Asymmetric Grand Strategy & Hexless 3D Wargame (Vertical Slice 1.8)[/h1]`,
-      `[b]Vedeno, 1845.[/b] Across the oak command table of the Divan-Khana state council lie hand-drawn topographic maps of 10 mountain Naibates across Dagestan and Chechnya, alongside the brass dividers of chief military engineer Hajji-Yusuf Safarov.`,
-      ``,
-      `We are proud to unveil [b]Vertical Slice 1.8 (Gold Master Release)[/b] of [b]IMAMAT: DIVAN-KHANA[/b], built upon 30 primary-source archival chapters (RGVIA military archives, Ottoman BOA records, and the Arabic chronicle of Muhammad-Tahir al-Qarakhi).`,
-      ``,
-      `[h2]Key Highlights of Vertical Slice 1.8:[/h2]`,
-      `[list]`,
-      `[*] [b]Indirect Command via Mounted Couriers:[/b] No omniscient RTS clicking. Every sealed dispatch is governed by the Naib obedience logistic equation $P_{\\text{exec}} \\in [5\\%, 98\\%]$.`,
-      `[*] [b]Hexless 3D Tactical Sieges on Real NASA SRTM Terrain (2017×2017):[/b] Command defenses across Akhulgo, the Ichkeria forest, Gergebil, and Gunib with D. A. Milyutin's cross-section cutaway shader.`,
-      `[*] [b]Tactile 19th-Century Caucasian Material Culture:[/b] Manage the 18-tube chest bandolier (Gazyr measured powder charges), triangulate siege mortars via Safarov's copper water basin, and dispatch 4-tier gunpowder caravans from the Vedeno watermills.`,
-      `[*] [b]20,000-Campaign Monte Carlo Balance & 4 Imperial AI Doctrines:[/b] Test your strategy against Generals Grabbe, Vorontsov, Freitag, and Baryatinsky across 3 historical [b]Ironman Challenges (1839 Akhulgo, 1845 Dargo, 1857 Gunib)[/b].`,
-      `[*] [b]Interactive Historical Museum & UE5.5 4K MRQ Trailer Pipeline:[/b] Explore 11 curated historical artifacts, preview the 60-second trailer with 1-click `.concat('`.srt`/`.edl` NLE export, and render in Unreal Engine 5.5 via `MRQ_ImamatTrailer_4K_Preset.json`.'),
-      `[/list]`,
-      ``,
-      `---`,
-      ``,
-      `### 📊 Сводка60-секундной раскадровки трейлера / 60s Trailer Shot Breakdown`,
-      ...STEAM_TRAILER_STORYBOARD_SHOTS.map(
-        (s) => `- **${s.code} (${s.timecode}) — ${s.titleRu} / ${s.titleEn}:** \`${s.cameraLens}\` • Actor: \`${s.ue5ActorRef}\``
-      ),
-      ``
-    ];
-    const content = mdLines.join('\n');
-    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Imamat_Steam_Announcement_Turn${turn}.md`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const content = buildSteamAnnouncementMd({
+      turn,
+      victoryScore: campaignAudit.victoryScore,
+      controlledCount: naibates.filter((n) => !n.underSiege).length,
+      gunpowder: resources.gunpowder,
+      activeDoctrineObj: IMPERIAL_GENERALS[imperialAi.generalIdx] || IMPERIAL_GENERALS[0],
+      sealSummary: getCommanderSealSummary(),
+      shots: STEAM_TRAILER_STORYBOARD_SHOTS
+    });
+    downloadTextArtifact(`Imamat_Steam_Announcement_Turn${turn}.md`, content, 'text/markdown;charset=utf-8');
     alertMsg(
       t(
         `Скачан двуязычный анонс для Steam и прессы: Imamat_Steam_Announcement_Turn${turn}.md`,
@@ -8915,40 +8031,12 @@ export default function App() {
     const dispatch =
       DIPLOMATIC_DISPATCHES_ARCHIVE.find((d) => d.id === selectedDispatchId) ||
       DIPLOMATIC_DISPATCHES_ARCHIVE[0];
-    const preview = getDispatchResolutionPreview(dispatch, feluccaEscortLevel, diplomaticTone);
-    const sealSummary = getCommanderSealSummary();
-    const md = [
-      `# 📜 ДИПЛОМАТИЧЕСКАЯ ДЕПЕША ДИВАН-ХАНЫ (${dispatch.year}) / DIVAN-KHANA DIPLOMATIC FIRMAN`,
-      ``,
-      `* **Адресат / Recipient:** ${dispatch.recipientRu} / ${dispatch.recipientEn}`,
-      `* **Маршрут доставки / Courier Route:** ${dispatch.routeRu} / ${dispatch.routeEn}`,
-      `* **Архивный шифр первоисточника / Archival Cipher:** \`${dispatch.archiveCipher}\``,
-      `* **Арабский титул / Arabic Incipit:** ${dispatch.arabicHeader}`,
-      `* **Расчётная вероятность прорыва блокады $P_{\\text{dip}}$:** \`${preview.chance}%\` (Эскорт: +${preview.escortBonus}%, Протокол: ${preview.toneBonus >= 0 ? '+' : ''}${preview.toneBonus}%)`,
-      `* **Криптографический оттиск восьмиугольной печати Шамиля:** \`${sealSummary.sealHash}\``,
-      ``,
-      `---`,
-      ``,
-      `## 🇷🇺 Текст дипломатической грамоты (Русский перевод)`,
-      `> ${dispatch.excerptRu}`,
-      ``,
-      `**Стратегический эффект:** ${dispatch.effectSummaryRu}`,
-      ``,
-      `## 🇬🇧 Diplomatic Dispatch Text (English Translation)`,
-      `> ${dispatch.excerptEn}`,
-      ``,
-      `**Strategic Effect:** ${dispatch.effectSummaryEn}`,
-      ``
-    ].join('\n');
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Imamat_Diplomatic_Firman_${dispatch.year}_${dispatch.id}.md`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const md = buildDiplomaticDispatchMd({
+      dispatch,
+      preview: getDispatchResolutionPreview(dispatch, feluccaEscortLevel, diplomaticTone),
+      sealSummary: getCommanderSealSummary()
+    });
+    downloadTextArtifact(`Imamat_Diplomatic_Firman_${dispatch.year}_${dispatch.id}.md`, md, 'text/markdown;charset=utf-8');
     alertMsg(
       t(
         `Скачан дипломатический фирман: Imamat_Diplomatic_Firman_${dispatch.year}_${dispatch.id}.md`,
@@ -12732,7 +11820,7 @@ struct FImamatCampaignSnapshot
               </button>
 
               {showHeaderArchiveMenu && (
-                <div className="absolute right-0 mt-1.5 w-[min(92vw,360px)] sm:w-[410px] bg-[#14110e]/98 backdrop-blur-xl border border-amber-500/50 rounded-xl p-3 shadow-2xl z-50 space-y-2.5 text-xs">
+                <div className="fixed inset-x-3 top-14 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-1.5 sm:w-[410px] max-h-[82dvh] overflow-y-auto bg-[#14110e]/98 backdrop-blur-xl border border-amber-500/50 rounded-xl p-3 shadow-2xl z-50 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between border-b border-stone-800 pb-1.5">
                     <span className="font-serif font-bold text-amber-300 uppercase text-[11px]">
                       📚 {t('Кодекс, Архив и Настройки', 'Codex, Archive & Settings')}
@@ -12854,15 +11942,6 @@ struct FImamatCampaignSnapshot
                       </button>
                       <button
                         onClick={() => {
-                          setShowChallengesModal(true);
-                          setShowHeaderArchiveMenu(false);
-                        }}
-                        className="px-2 py-1.5 rounded bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/50 text-amber-200 font-bold cursor-pointer text-left col-span-2"
-                      >
-                        🏔️ {t('5 Испытаний Имамата (3D Гуниб 1859)', '5 Imamate Trials (3D Gunib 1859)')} ({computeChallengeCompletionStats(challengeMedals).completedCount}/5)
-                      </button>
-                      <button
-                        onClick={() => {
                           setShowReplayModal(true);
                           setShowHeaderArchiveMenu(false);
                         }}
@@ -12870,6 +11949,50 @@ struct FImamatCampaignSnapshot
                       >
                         📈 {t('Хронограф', 'Replay')} ({campaignHistoryLog.length})
                       </button>
+                      <button
+                        onClick={() => {
+                          setShowChallengesModal(true);
+                          setShowHeaderArchiveMenu(false);
+                        }}
+                        className="px-2 py-1.5 rounded bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/50 text-amber-200 font-bold cursor-pointer text-left col-span-2"
+                      >
+                        🏔️ {t('5 Испытаний Имамата (3D Гуниб 1859)', '5 Imamate Trials (3D Gunib 1859)')} ({computeChallengeCompletionStats(challengeMedals).completedCount}/5)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Профиль 3D-графики WebGL2 (Авто / Ультра / Средняя / Мобильная) + живой FPS */}
+                  <div className="space-y-1.5 pt-1.5 border-t border-stone-800">
+                    <div className="flex items-center justify-between text-[9.5px] font-serif uppercase tracking-wider font-bold">
+                      <span className="text-amber-300/90">⚡ {t('Профиль 3D-графики (WebGL2)', '3D Graphics Quality (WebGL2)')}</span>
+                      <span className="font-mono text-emerald-300">
+                        {live3DFps} FPS •{' '}
+                        {t(
+                          resolveEffectiveGraphicsSettings(graphicsQualityProfile).effectiveLabelRu,
+                          resolveEffectiveGraphicsSettings(graphicsQualityProfile).effectiveLabelEn
+                        )}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1 font-mono text-[10px]">
+                      {GRAPHICS_QUALITY_ORDER.map((qId) => {
+                        const prof = GRAPHICS_QUALITY_PROFILES[qId];
+                        const isSel = graphicsQualityProfile === qId;
+                        return (
+                          <button
+                            key={qId}
+                            type="button"
+                            onClick={() => handleChangeGraphicsQuality(qId)}
+                            title={t(prof.descRu, prof.descEn)}
+                            className={`px-1.5 py-1 rounded border font-bold cursor-pointer transition ${
+                              isSel
+                                ? 'bg-amber-400 text-stone-950 border-amber-200 shadow'
+                                : 'bg-[#1c1814] text-stone-300 border-stone-700 hover:border-amber-500/50 hover:text-amber-200'
+                            }`}
+                          >
+                            {t(prof.shortRu, prof.shortEn)}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -13926,6 +13049,9 @@ struct FImamatCampaignSnapshot
             setShowAudioMixerModal(true);
           }}
           spectatorActive={spectatorMode.active}
+          graphicsQualityProfile={graphicsQualityProfile}
+          onChangeGraphicsQuality={handleChangeGraphicsQuality}
+          live3DFps={live3DFps}
           onToggleSpectator={() => {
             setShowPauseMenu(false);
             if (spectatorMode.active) {

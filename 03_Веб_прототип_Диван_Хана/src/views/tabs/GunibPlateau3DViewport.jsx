@@ -337,15 +337,17 @@ export default function GunibPlateau3DViewport({
 
     // Post-processing: RenderPass + UnrealBloomPass + Cinematic ACES PostFX
     let composer = null;
+    let bloomPass = null;
     let postFx = null;
     try {
       composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
-      const bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.3, 0.58, 0.84);
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.3, 0.58, 0.84);
       composer.addPass(bloomPass);
       postFx = attachCinematicPostFX(composer, { width: initW, height: initH });
     } catch {
       composer = null;
+      bloomPass = null;
       postFx = null;
     }
 
@@ -949,7 +951,14 @@ export default function GunibPlateau3DViewport({
     const resizeObs = new ResizeObserver(onResize);
     resizeObs.observe(container);
 
-    const fpsGov = createFpsGovernor({ renderer, composer, postFx });
+    const fpsGov = createFpsGovernor({
+      renderer,
+      composer,
+      bloomPass,
+      postFx,
+      profile: mobileProfile,
+      arenaName: 'gunib_plateau'
+    });
     const sunDirTmp = new THREE.Vector3();
     let rafId = 0;
     let lastTs = performance.now();
@@ -1128,6 +1137,7 @@ export default function GunibPlateau3DViewport({
       plateauMeadow?.dispose?.();
       pbrPack?.dispose?.();
       composer?.dispose?.();
+      fpsGov?.dispose?.();
       renderer.dispose();
     };
   }, []);

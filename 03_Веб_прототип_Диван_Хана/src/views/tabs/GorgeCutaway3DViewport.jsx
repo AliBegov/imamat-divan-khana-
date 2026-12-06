@@ -413,8 +413,10 @@ export default function GorgeCutaway3DViewport({
       renderer,
       composer,
       gtaoPass,
+      bloomPass,
       postFx,
-      profile: devProfile
+      profile: devProfile,
+      arenaName: 'gorge_cutaway'
     });
 
     // Купол реального облачного горного неба CC0 Pure Sky с поддержкой Дня / Заката / Ночи
@@ -3060,6 +3062,7 @@ export default function GorgeCutaway3DViewport({
       if (gtaoPass) gtaoPass.dispose();
       if (postFx) postFx.dispose();
       if (composer) composer.dispose();
+      fpsGov?.dispose?.();
       pbrPack.dispose();
       renderer.dispose();
       sceneApiRef.current = null;

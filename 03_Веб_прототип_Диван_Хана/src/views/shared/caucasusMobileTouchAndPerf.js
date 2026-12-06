@@ -3,17 +3,29 @@
 // Единый модуль мультитач-жестов (1 палец — орбита/тап/долгое нажатие,
 // 2 пальца — одновременный pinch-to-zoom и панорама) + адаптивный профиль GPU.
 // ============================================================================
+import {
+  getGraphicsQualityProfile,
+  reportLive3DFps,
+  resolveEffectiveGraphicsSettings,
+  subscribeGraphicsQuality
+} from '../../game/graphicsQualityEngine.js';
 
 export function detectMobileDeviceProfile() {
+  const effective = resolveEffectiveGraphicsSettings(getGraphicsQualityProfile());
   if (typeof window === 'undefined') {
     return {
       isTouch: false,
       isPhone: false,
       isMobileGPU: false,
-      maxDpr: 2.0,
-      enableGtaoByDefault: true,
-      shadowMapSize: 2048,
-      precipScale: 1.0
+      isMobile: false,
+      maxDpr: effective.maxDpr,
+      enableGtaoByDefault: effective.gtaoEnabled,
+      enableBloomByDefault: effective.bloomEnabled,
+      shadowMapSize: effective.shadowMapSize,
+      precipScale: effective.particleMult,
+      grassMult: effective.grassMult,
+      terrainGridScale: effective.terrainGridScale,
+      effectiveTier: effective.effectiveTier
     };
   }
 
@@ -32,10 +44,15 @@ export function detectMobileDeviceProfile() {
     isTouch: Boolean(hasTouch || mobileUA),
     isPhone,
     isMobileGPU,
-    maxDpr: isPhone ? 1.35 : isMobileGPU ? 1.5 : 2.0,
-    enableGtaoByDefault: !isMobileGPU,
-    shadowMapSize: isMobileGPU ? 1024 : 2048,
-    precipScale: isMobileGPU ? 0.62 : 1.0
+    isMobile: isMobileGPU || effective.effectiveTier === 'mobile',
+    maxDpr: effective.maxDpr,
+    enableGtaoByDefault: effective.gtaoEnabled,
+    enableBloomByDefault: effective.bloomEnabled,
+    shadowMapSize: effective.shadowMapSize,
+    precipScale: effective.particleMult,
+    grassMult: effective.grassMult,
+    terrainGridScale: effective.terrainGridScale,
+    effectiveTier: effective.effectiveTier
   };
 }
 
@@ -43,20 +60,18 @@ export function createFpsGovernor({
   renderer,
   composer = null,
   gtaoPass = null,
+  bloomPass = null,
   postFx = null,
-  profile = null
+  profile = null,
+  arenaName = '3d_scene'
 }) {
   const dev = profile || detectMobileDeviceProfile();
-  let mode = 'auto'; // 'auto' | 'perf60' | 'ultra'
+  let mode = getGraphicsQualityProfile(); // 'auto' | 'ultra' | 'balanced' | 'mobile'
   let curMaxDpr = dev.maxDpr;
-  let warmupFrames = 48;
+  let warmupFrames = 36;
   let sampleCount = 0;
   let sampleTimeSum = 0;
   let currentFps = 60;
-
-  if (gtaoPass) {
-    gtaoPass.enabled = Boolean(dev.enableGtaoByDefault);
-  }
 
   const applyDpr = (targetMaxDpr) => {
     if (!renderer || typeof window === 'undefined') return;
@@ -72,21 +87,30 @@ export function createFpsGovernor({
     if (postFx) postFx.setSize(w, h);
   };
 
-  const setQualityMode = (nextMode) => {
-    mode = nextMode;
+  const applyEffectiveSettings = (settings) => {
+    mode = settings.requestedProfile;
     sampleCount = 0;
     sampleTimeSum = 0;
-    if (mode === 'ultra') {
-      if (gtaoPass) gtaoPass.enabled = true;
-      applyDpr(2.0);
-    } else if (mode === 'perf60') {
-      if (gtaoPass) gtaoPass.enabled = false;
-      applyDpr(1.25);
-    } else {
-      if (gtaoPass) gtaoPass.enabled = Boolean(dev.enableGtaoByDefault);
-      applyDpr(dev.maxDpr);
+    if (gtaoPass) gtaoPass.enabled = Boolean(settings.gtaoEnabled);
+    if (bloomPass) bloomPass.enabled = Boolean(settings.bloomEnabled);
+    applyDpr(settings.maxDpr);
+    if (renderer?.domElement) {
+      renderer.domElement.dataset.graphicsTier = settings.effectiveTier;
+      renderer.domElement.dataset.graphicsProfile = settings.requestedProfile;
     }
     return mode;
+  };
+
+  // Применяем сохранённый профиль сразу при инициализации WebGL2-сцены
+  applyEffectiveSettings(resolveEffectiveGraphicsSettings(mode));
+
+  const unsubscribe = subscribeGraphicsQuality((nextEffective) => {
+    applyEffectiveSettings(nextEffective);
+  });
+
+  const setQualityMode = (nextMode) => {
+    const mapped = nextMode === 'perf60' ? 'mobile' : nextMode;
+    return applyEffectiveSettings(resolveEffectiveGraphicsSettings(mapped));
   };
 
   const tick = (dt) => {
@@ -97,14 +121,17 @@ export function createFpsGovernor({
     }
     sampleCount++;
     sampleTimeSum += dt;
-    if (sampleCount >= 90) {
+    if (sampleCount >= 60) {
       currentFps = Math.round(sampleCount / Math.max(0.001, sampleTimeSum));
       sampleCount = 0;
       sampleTimeSum = 0;
+      reportLive3DFps(currentFps, arenaName);
 
       if (mode === 'auto' && currentFps < 38) {
         if (gtaoPass && gtaoPass.enabled) {
           gtaoPass.enabled = false;
+        } else if (bloomPass && bloomPass.enabled && currentFps < 30) {
+          bloomPass.enabled = false;
         } else if (curMaxDpr > 1.05) {
           applyDpr(Math.max(1.0, curMaxDpr - 0.25));
         }
@@ -117,7 +144,10 @@ export function createFpsGovernor({
     tick,
     setQualityMode,
     getQualityMode: () => mode,
-    getFps: () => currentFps
+    getFps: () => currentFps,
+    dispose: () => {
+      unsubscribe?.();
+    }
   };
 }
 

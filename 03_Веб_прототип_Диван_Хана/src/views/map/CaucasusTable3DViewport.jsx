@@ -579,8 +579,10 @@ export default function CaucasusTable3DViewport({
       renderer,
       composer,
       gtaoPass,
+      bloomPass,
       postFx,
-      profile: devProfile
+      profile: devProfile,
+      arenaName: 'caucasus_table'
     });
     fpsGovRef.current = fpsGov;
 
@@ -4375,6 +4377,7 @@ export default function CaucasusTable3DViewport({
       if (gtaoPass) gtaoPass.dispose();
       if (postFx) postFx.dispose();
       if (composer) composer.dispose();
+      fpsGov?.dispose?.();
       pbrPack.dispose();
       skyGeo.dispose();
       skyMat.dispose();

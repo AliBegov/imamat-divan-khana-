@@ -9,6 +9,11 @@
 //  • Crusader Kings III — вложенные подсказки (подчёркнутые термины раскрываются новой подсказкой) и портреты в подсказках.
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { resolveMediaAsset } from '../../data/embeddedMediaAssets.js';
+import {
+  GRAPHICS_QUALITY_ORDER,
+  GRAPHICS_QUALITY_PROFILES,
+  resolveEffectiveGraphicsSettings
+} from '../../game/graphicsQualityEngine.js';
 import { ShamilOrdersHeraldicStrip } from '../shared/ShamilOrdersSvg.jsx';
 import {
   CompassRoseIcon,
@@ -990,6 +995,9 @@ export function PauseMenu({
   onOpenAudioMixer,
   onToggleSpectator,
   spectatorActive = false,
+  graphicsQualityProfile = 'auto',
+  onChangeGraphicsQuality = null,
+  live3DFps = 60,
   soundEnabled
 }) {
   const importInputRef = useRef(null);
@@ -1108,6 +1116,41 @@ export function PauseMenu({
           <button onClick={onToggleSound} className="hud-menu-item w-full">
             {soundEnabled ? '🔊' : '🔇'} {t('Звук и эмбиент Кавказа', 'Sound & Caucasus Ambient')}: {soundEnabled ? t('вкл', 'on') : t('выкл', 'off')}
           </button>
+          {onChangeGraphicsQuality && (
+            <div className="my-1 rounded-xl bg-[#0d0a08]/90 border border-amber-600/35 p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between text-[10px] font-serif uppercase tracking-wider text-amber-300 font-bold">
+                <span>⚡ {t('Профиль 3D-графики (WebGL2)', '3D Graphics Quality (WebGL2)')}</span>
+                <span className="hud-num text-emerald-300">
+                  {live3DFps} FPS •{' '}
+                  {t(
+                    resolveEffectiveGraphicsSettings(graphicsQualityProfile).effectiveLabelRu,
+                    resolveEffectiveGraphicsSettings(graphicsQualityProfile).effectiveLabelEn
+                  )}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1 font-mono text-[10px]">
+                {GRAPHICS_QUALITY_ORDER.map((qId) => {
+                  const prof = GRAPHICS_QUALITY_PROFILES[qId];
+                  const isSel = graphicsQualityProfile === qId;
+                  return (
+                    <button
+                      key={qId}
+                      type="button"
+                      onClick={() => onChangeGraphicsQuality(qId)}
+                      title={t(prof.descRu, prof.descEn)}
+                      className={`px-1.5 py-1.5 rounded-lg border font-bold cursor-pointer transition ${
+                        isSel
+                          ? 'bg-amber-400 text-stone-950 border-amber-200 shadow'
+                          : 'bg-[#16120e] text-stone-300 border-stone-700 hover:border-amber-500/50 hover:text-amber-200'
+                      }`}
+                    >
+                      {t(prof.shortRu, prof.shortEn)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {(onOpenGlossary || onOpenMuseum || onOpenAudioMixer || onToggleSpectator) && (
             <div className="grid grid-cols-2 gap-1.5 my-0.5 text-[11px] font-serif">
               {onOpenGlossary && (
