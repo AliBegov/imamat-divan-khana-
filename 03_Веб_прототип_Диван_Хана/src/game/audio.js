@@ -1,7 +1,7 @@
 // ============================================================================
-// СТУДИЙНЫЙ ГИБРИДНЫЙ АУДИО-ДВИЖОК 5.0 (CC0 STUDIO FOLEY + WEB AUDIO 3D HRTF)
-// 24 реальных студийных сэмпла (пушки, взрывы, галоп конницы, кремнёвки, клинки)
-// + 3-слойная адаптивная музыка (Совет -> Марш -> Бой) + импульсная реверберация скал и леса
+// СТУДИЙНЫЙ ГИБРИДНЫЙ АУДИО-ДВИЖОК 5.1 (33 ЗАПИСИ CC0 + WEB AUDIO 3D HRTF)
+// 24 боевых фоли + 6 бесшовных записей природы + 3 оркестровых кинематографических стема
+// (без примитивного синтеза и навязчивых народных мотивов) + импульсная реверберация скал и леса
 // ============================================================================
 import {
   DEFAULT_AUDIO_MIXER_CONFIG,
@@ -9,18 +9,30 @@ import {
   normalizeAudioMixerConfig,
   resolveAdaptiveMusicState
 } from './adaptiveAudioEngine.js';
+import {
+  EMBEDDED_AMBIENCE_LOOPS,
+  EMBEDDED_SCORE_LOOPS,
+  resolveNatureSceneMix
+} from '../data/embeddedAmbienceAndScoreAssets.js';
 import { EMBEDDED_SFX_BANK, selectStudioSfxTake } from '../data/embeddedSfxAssets.js';
 import { computeSpatialWeatherAudioProfile } from './vfxMath3D.js';
+
+const ALL_STUDIO_AUDIO_BANK = {
+  ...EMBEDDED_SFX_BANK,
+  ...EMBEDDED_AMBIENCE_LOOPS,
+  ...EMBEDDED_SCORE_LOOPS
+};
 
 let sharedCtx = null;
 let sharedMasterOut = null;
 let ambientRig = null;
 let adaptiveMusicRig = null;
+let spatialBattleActive = false;
 let unlockBound = false;
 let currentMixerConfig = { ...DEFAULT_AUDIO_MIXER_CONFIG };
 let currentSoundEnabled = true;
 
-// Кэш декодированных студийных AudioBuffer (24 реальных CC0-записи в RAM — < 1 мс отклик)
+// Кэш декодированных студийных AudioBuffer (33 реальных CC0-записи в RAM — < 1 мс отклик)
 let decodedSfxCtx = null;
 const decodedSfxCache = new Map();
 const pendingSfxDecodes = new Map();
@@ -49,7 +61,7 @@ function resetSfxCacheIfContextChanged(ctx) {
 }
 
 function requestDecodedStudioSample(ctx, sampleKey) {
-  if (!ctx || !sampleKey || !EMBEDDED_SFX_BANK[sampleKey]) return Promise.resolve(null);
+  if (!ctx || !sampleKey || !ALL_STUDIO_AUDIO_BANK[sampleKey]) return Promise.resolve(null);
   resetSfxCacheIfContextChanged(ctx);
   if (decodedSfxCache.has(sampleKey)) {
     return Promise.resolve(decodedSfxCache.get(sampleKey));
@@ -59,7 +71,7 @@ function requestDecodedStudioSample(ctx, sampleKey) {
   }
   const p = new Promise((resolve) => {
     try {
-      const arrayBuf = decodeBase64DataUriToArrayBuffer(EMBEDDED_SFX_BANK[sampleKey]);
+      const arrayBuf = decodeBase64DataUriToArrayBuffer(ALL_STUDIO_AUDIO_BANK[sampleKey]);
       const maybePromise = ctx.decodeAudioData(
         arrayBuf,
         (audioBuf) => {
@@ -95,6 +107,34 @@ function requestDecodedStudioSample(ctx, sampleKey) {
   return p;
 }
 
+function attachSeamlessStudioLoop(ctx, sampleKey, destNode, { playbackRate = 1.0 } = {}) {
+  const startBuf = (audioBuf) => {
+    if (!audioBuf || !ctx || ctx.state === 'closed') return null;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = audioBuf;
+      src.loop = true;
+      // Срезаем технический padding MP3-кодека (~45 мс) для абсолютно бесшовного бесконечного лупа
+      src.loopStart = Math.min(0.045, audioBuf.duration * 0.05);
+      src.loopEnd = Math.max(src.loopStart + 0.4, audioBuf.duration - 0.055);
+      src.playbackRate.setValueAtTime(playbackRate, ctx.currentTime);
+      src.connect(destNode);
+      src.start(ctx.currentTime, src.loopStart);
+      return src;
+    } catch {
+      return null;
+    }
+  };
+  const cached = decodedSfxCache.get(sampleKey);
+  if (cached) {
+    startBuf(cached);
+  } else {
+    requestDecodedStudioSample(ctx, sampleKey).then((buf) => {
+      if (buf) startBuf(buf);
+    });
+  }
+}
+
 export const preloadStudioSfxBank = (ctxOverride = null) => {
   if (typeof window === 'undefined') return Promise.resolve(0);
   const ctx = ctxOverride || sharedCtx;
@@ -104,15 +144,31 @@ export const preloadStudioSfxBank = (ctxOverride = null) => {
     return Promise.all([...pendingSfxDecodes.values()]).then(() => decodedSfxCache.size);
   }
   bankPreloadStartedForCtx = ctx;
-  const allKeys = Object.keys(EMBEDDED_SFX_BANK);
+  const allKeys = Object.keys(ALL_STUDIO_AUDIO_BANK);
   return Promise.all(allKeys.map((k) => requestDecodedStudioSample(ctx, k))).then(() => decodedSfxCache.size);
 };
 
 export const getStudioSfxBankStatus = () => ({
-  total: Object.keys(EMBEDDED_SFX_BANK).length,
+  total: Object.keys(ALL_STUDIO_AUDIO_BANK).length,
+  sfxTotal: Object.keys(EMBEDDED_SFX_BANK).length,
+  ambienceTotal: Object.keys(EMBEDDED_AMBIENCE_LOOPS).length,
+  scoreTotal: Object.keys(EMBEDDED_SCORE_LOOPS).length,
   decoded: decodedSfxCache.size,
-  ready: decodedSfxCache.size >= Object.keys(EMBEDDED_SFX_BANK).length
+  ready: decodedSfxCache.size >= Object.keys(ALL_STUDIO_AUDIO_BANK).length
 });
+
+function duckScoreForImpact(ctx, durationSec = 0.65) {
+  if (!adaptiveMusicRig || adaptiveMusicRig.ctx !== ctx || !adaptiveMusicRig.musicDuckGain) return;
+  try {
+    const now = ctx.currentTime;
+    const g = adaptiveMusicRig.musicDuckGain.gain;
+    g.cancelScheduledValues(now);
+    g.setTargetAtTime(0.72, now, 0.03);
+    g.setTargetAtTime(1.0, now + durationSec, 0.45);
+  } catch {
+    // Безопасное игнорирование
+  }
+}
 
 function triggerSubBassPunch(ctx, dest, startTime, kind, gainScale = 1.0) {
   if (!kind || gainScale <= 0.005) return;
@@ -213,6 +269,7 @@ function playStudioSample2D(
 
     if (take.subLayer) {
       triggerSubBassPunch(ctx, out, t0, take.subLayer, masterVol * gainMult);
+      if (take.subLayer !== 'seal') duckScoreForImpact(ctx, 0.55);
     }
 
     src.start(t0);
@@ -263,6 +320,7 @@ function playStudioSampleIntoPanner(
 
     if (take.subLayer) {
       triggerSubBassPunch(ctx, panner, t0, take.subLayer, gainMult);
+      if (take.subLayer !== 'seal') duckScoreForImpact(ctx, 0.65);
     }
     src.onended = () => {
       try {
@@ -361,162 +419,71 @@ function bindGestureUnlockOnce() {
 function ensureAmbientRig(ctx, out) {
   if (ambientRig && ambientRig.ctx === ctx) return ambientRig;
 
-  // 4-секундный бесшовный буфер тёплого розово-коричневого шума (ветер ущелья Ахк-Таш / река Койсу / очаг)
-  const durationSec = 4.0;
-  const len = Math.floor(ctx.sampleRate * durationSec);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  let brown = 0;
-  for (let i = 0; i < len; i++) {
-    const white = Math.random() * 2 - 1;
-    brown = (brown + 0.025 * white) / 1.025;
-    // Плавная кросс-огибающая на краях буфера для бесшовного цикла
-    const edge = Math.min(1, i / 1200, (len - 1 - i) / 1200);
-    data[i] = brown * 2.8 * edge;
-  }
-
-  const noiseSrc = ctx.createBufferSource();
-  noiseSrc.buffer = buf;
-  noiseSrc.loop = true;
-
-  // Канал А: Высокогорный ветер с медленной модуляцией LFO (0.09 Гц)
+  // 5 реальных бесшовных студийных слоёв живой природы Кавказа (CC0 1.0) — без синтезированного белого/коричневого шума!
   const windFilter = ctx.createBiquadFilter();
-  windFilter.type = 'bandpass';
-  windFilter.frequency.setValueAtTime(270, ctx.currentTime);
-  windFilter.Q.setValueAtTime(2.6, ctx.currentTime);
-
-  const windLfo = ctx.createOscillator();
-  windLfo.type = 'sine';
-  windLfo.frequency.setValueAtTime(0.09, ctx.currentTime);
-  const windLfoGain = ctx.createGain();
-  windLfoGain.gain.setValueAtTime(75, ctx.currentTime);
-  windLfo.connect(windLfoGain);
-  windLfoGain.connect(windFilter.frequency);
-
+  windFilter.type = 'lowpass';
+  windFilter.frequency.setValueAtTime(4200, ctx.currentTime);
   const windGain = ctx.createGain();
   windGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-
-  // Канал Б: Глубокий гул горной реки / тёплый фон каменных палат Диван-ханы
-  const bedFilter = ctx.createBiquadFilter();
-  bedFilter.type = 'lowpass';
-  bedFilter.frequency.setValueAtTime(340, ctx.currentTime);
-
-  const bedGain = ctx.createGain();
-  bedGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-
-  noiseSrc.connect(windFilter);
   windFilter.connect(windGain);
   windGain.connect(out);
+  attachSeamlessStudioLoop(ctx, 'amb_wind', windFilter);
 
-  noiseSrc.connect(bedFilter);
-  bedFilter.connect(bedGain);
-  bedGain.connect(out);
+  const blizzGain = ctx.createGain();
+  blizzGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  blizzGain.connect(out);
+  attachSeamlessStudioLoop(ctx, 'amb_blizzard', blizzGain);
 
-  noiseSrc.start();
-  windLfo.start();
+  const rainFilter = ctx.createBiquadFilter();
+  rainFilter.type = 'lowpass';
+  rainFilter.frequency.setValueAtTime(7200, ctx.currentTime);
+  const rainGain = ctx.createGain();
+  rainGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  rainFilter.connect(rainGain);
+  rainGain.connect(out);
+  attachSeamlessStudioLoop(ctx, 'amb_rain', rainFilter);
+
+  const streamGain = ctx.createGain();
+  streamGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  streamGain.connect(out);
+  attachSeamlessStudioLoop(ctx, 'amb_stream', streamGain);
+
+  const hearthGain = ctx.createGain();
+  hearthGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  hearthGain.connect(out);
+  attachSeamlessStudioLoop(ctx, 'amb_hearth', hearthGain);
 
   ambientRig = {
     ctx,
-    noiseSrc,
     windFilter,
     windGain,
-    bedFilter,
-    bedGain
+    blizzGain,
+    rainFilter,
+    rainGain,
+    streamGain,
+    hearthGain
   };
   return ambientRig;
 }
 
 // ============================================================================
-// 3-СЛОЙНАЯ АДАПТИВНАЯ МУЗЫКА КАВКАЗА (СОВЕТ -> МАРШ -> БОЙ)
-// Тёплое нераздражающее звучание в ре-дорийском ладу для долгих партий (Zero-Asset DSP)
+// 3-СЛОЙНЫЙ КИНЕМАТОГРАФИЧНЫЙ ОРКЕСТРОВЫЙ САУНДТРЕК (CC0 1.0 — СОВЕТ / МАРШ / ОСАДА)
+// Нейтральное благородное оркестровое звучание (виолончель, низкие струнные, валторны)
+// с плавным кроссфейдом между слоями и авто-приглушением под залпами артиллерии.
 // ============================================================================
-const DORIAN_PANDUR_HZ = [293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33]; // D4..D5
-const COUNCIL_MELODY_IDX = [0, 4, 2, 1, 0, 5, 4, 2, 0, 3, 2, 1, 4, 2, 0, -1];
-const MARCH_BASS_HZ = [73.42, 73.42, 65.41, 73.42, 87.31, 82.41, 65.41, 55.0]; // D2, C2, F2, E2, A1
-const BATTLE_HORN_HZ = [146.83, 174.61, 164.81, 196.0, 220.0, 174.61, 146.83, 130.81]; // D3..A3
-
-function schedulePandurPluck(ctx, dest, freq, time, vel = 0.08) {
-  const osc = ctx.createOscillator();
-  const harm = ctx.createOscillator();
-  const filt = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
-  osc.type = 'triangle';
-  harm.type = 'sine';
-  osc.frequency.setValueAtTime(freq, time);
-  harm.frequency.setValueAtTime(freq * 2.0, time);
-  filt.type = 'lowpass';
-  filt.frequency.setValueAtTime(1450, time);
-  filt.frequency.exponentialRampToValueAtTime(420, time + 0.65);
-
-  gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.linearRampToValueAtTime(vel, time + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0008, time + 0.78);
-
-  const hGain = ctx.createGain();
-  hGain.gain.setValueAtTime(0.24, time);
-
-  osc.connect(filt);
-  harm.connect(hGain);
-  hGain.connect(filt);
-  filt.connect(gain);
-  gain.connect(dest);
-
-  osc.start(time);
-  harm.start(time);
-  osc.stop(time + 0.82);
-  harm.stop(time + 0.82);
-}
-
-function scheduleDoliHit(ctx, dest, time, isAccent = true, vel = 0.14) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(isAccent ? 108 : 168, time);
-  osc.frequency.exponentialRampToValueAtTime(isAccent ? 46 : 78, time + 0.11);
-  gain.gain.setValueAtTime(vel, time);
-  gain.gain.exponentialRampToValueAtTime(0.0008, time + 0.14);
-  osc.connect(gain);
-  gain.connect(dest);
-  osc.start(time);
-  osc.stop(time + 0.15);
-}
-
-function scheduleBattleHornNote(ctx, dest, freq, time, dur = 0.72, vel = 0.055) {
-  const osc = ctx.createOscillator();
-  const fifth = ctx.createOscillator();
-  const lp = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
-  osc.type = 'sawtooth';
-  fifth.type = 'triangle';
-  osc.frequency.setValueAtTime(freq, time);
-  fifth.frequency.setValueAtTime(freq * 1.498, time);
-  lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(520, time);
-  lp.frequency.linearRampToValueAtTime(760, time + dur * 0.4);
-  lp.frequency.linearRampToValueAtTime(380, time + dur);
-  gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.linearRampToValueAtTime(vel, time + 0.09);
-  gain.gain.exponentialRampToValueAtTime(0.0008, time + dur);
-
-  osc.connect(lp);
-  fifth.connect(lp);
-  lp.connect(gain);
-  gain.connect(dest);
-  osc.start(time);
-  fifth.start(time);
-  osc.stop(time + dur + 0.04);
-  fifth.stop(time + dur + 0.04);
-}
-
 function ensureAdaptiveMusicRig(ctx, out) {
   if (adaptiveMusicRig && adaptiveMusicRig.ctx === ctx) return adaptiveMusicRig;
 
   const musicBus = ctx.createGain();
   musicBus.gain.setValueAtTime(0.0001, ctx.currentTime);
+  const musicDuckGain = ctx.createGain();
+  musicDuckGain.gain.setValueAtTime(1.0, ctx.currentTime);
   const warmthLp = ctx.createBiquadFilter();
   warmthLp.type = 'lowpass';
-  warmthLp.frequency.setValueAtTime(2400, ctx.currentTime);
-  musicBus.connect(warmthLp);
+  warmthLp.frequency.setValueAtTime(11500, ctx.currentTime);
+
+  musicBus.connect(musicDuckGain);
+  musicDuckGain.connect(warmthLp);
   warmthLp.connect(out);
 
   const councilGain = ctx.createGain();
@@ -531,84 +498,18 @@ function ensureAdaptiveMusicRig(ctx, out) {
   battleGain.gain.setValueAtTime(0.0001, ctx.currentTime);
   battleGain.connect(musicBus);
 
-  // Слой 1 (Совет): мягкий непрерывный квинтовый бурдон D2 + A2 с медленным дыханием LFO
-  const droneRoot = ctx.createOscillator();
-  const droneFifth = ctx.createOscillator();
-  const droneLp = ctx.createBiquadFilter();
-  const droneGain = ctx.createGain();
-  const breathLfo = ctx.createOscillator();
-  const breathDepth = ctx.createGain();
-
-  droneRoot.type = 'sine';
-  droneFifth.type = 'triangle';
-  droneRoot.frequency.setValueAtTime(73.42, ctx.currentTime); // D2
-  droneFifth.frequency.setValueAtTime(110.0, ctx.currentTime); // A2
-  droneLp.type = 'lowpass';
-  droneLp.frequency.setValueAtTime(280, ctx.currentTime);
-  droneGain.gain.setValueAtTime(0.048, ctx.currentTime);
-
-  breathLfo.type = 'sine';
-  breathLfo.frequency.setValueAtTime(0.11, ctx.currentTime);
-  breathDepth.gain.setValueAtTime(0.012, ctx.currentTime);
-  breathLfo.connect(breathDepth);
-  breathDepth.connect(droneGain.gain);
-
-  droneRoot.connect(droneLp);
-  droneFifth.connect(droneLp);
-  droneLp.connect(droneGain);
-  droneGain.connect(councilGain);
-
-  droneRoot.start();
-  droneFifth.start();
-  breathLfo.start();
-
-  let stepIdx = 0;
-  const intervalId = window.setInterval(() => {
-    if (!sharedCtx || sharedCtx.state !== 'running' || !lastMusicState.enabled) return;
-    const now = sharedCtx.currentTime + 0.02;
-    const weights = lastMusicState.stemWeights || { council: 1, march: 0, battle: 0 };
-
-    // Слой 1: переборы горского пандура каждые 2 шага (комфортно для длинных сессий)
-    if (weights.council > 0.05 && stepIdx % 2 === 0) {
-      const noteIdx = COUNCIL_MELODY_IDX[(stepIdx / 2) % COUNCIL_MELODY_IDX.length];
-      if (noteIdx >= 0) {
-        schedulePandurPluck(sharedCtx, councilGain, DORIAN_PANDUR_HZ[noteIdx], now, 0.055);
-      }
-    }
-
-    // Слой 2 (Марш): ритмичный доли (6/8 / марш) и походный бас
-    if (weights.march > 0.05) {
-      const beat = stepIdx % 4;
-      if (beat === 0) {
-        scheduleDoliHit(sharedCtx, marchGain, now, true, 0.13);
-        const bassHz = MARCH_BASS_HZ[Math.floor(stepIdx / 4) % MARCH_BASS_HZ.length];
-        schedulePandurPluck(sharedCtx, marchGain, bassHz * 2, now, 0.042);
-      } else if (beat === 2) {
-        scheduleDoliHit(sharedCtx, marchGain, now, false, 0.08);
-      } else if (beat === 3) {
-        scheduleDoliHit(sharedCtx, marchGain, now, false, 0.055);
-      }
-    }
-
-    // Слой 3 (Бой): двойные боевые удары доли + квинтовый рог каждые 4 шага
-    if (weights.battle > 0.05) {
-      scheduleDoliHit(sharedCtx, battleGain, now, stepIdx % 2 === 0, stepIdx % 2 === 0 ? 0.14 : 0.09);
-      if (stepIdx % 4 === 0) {
-        const hFreq = BATTLE_HORN_HZ[Math.floor(stepIdx / 4) % BATTLE_HORN_HZ.length];
-        scheduleBattleHornNote(sharedCtx, battleGain, hFreq, now, 0.72, 0.048);
-      }
-    }
-
-    stepIdx = (stepIdx + 1) % 64;
-  }, 340);
+  // Подключаем 3 бесшовных студийных оркестровых стема
+  attachSeamlessStudioLoop(ctx, 'score_council', councilGain);
+  attachSeamlessStudioLoop(ctx, 'score_march', marchGain);
+  attachSeamlessStudioLoop(ctx, 'score_battle', battleGain);
 
   adaptiveMusicRig = {
     ctx,
     musicBus,
+    musicDuckGain,
     councilGain,
     marchGain,
-    battleGain,
-    intervalId
+    battleGain
   };
   return adaptiveMusicRig;
 }
@@ -619,12 +520,12 @@ function applyAdaptiveMusicGains() {
   if (!bus || bus.ctx.state !== 'running') return;
   const rig = ensureAdaptiveMusicRig(bus.ctx, bus.out);
   const now = bus.ctx.currentTime;
-  const targetMaster = lastMusicState.enabled ? Math.max(0.0001, lastMusicState.musicGain * 0.75) : 0.0001;
+  const targetMaster = lastMusicState.enabled ? Math.max(0.0001, lastMusicState.musicGain * 0.44) : 0.0001;
   const w = lastMusicState.stemWeights || { council: 1, march: 0, battle: 0 };
-  rig.musicBus.gain.setTargetAtTime(targetMaster, now, 0.45);
-  rig.councilGain.gain.setTargetAtTime(Math.max(0.0001, w.council), now, 0.75);
-  rig.marchGain.gain.setTargetAtTime(Math.max(0.0001, w.march), now, 0.75);
-  rig.battleGain.gain.setTargetAtTime(Math.max(0.0001, w.battle), now, 0.65);
+  rig.musicBus.gain.setTargetAtTime(targetMaster, now, 0.55);
+  rig.councilGain.gain.setTargetAtTime(Math.max(0.0001, w.council), now, 1.05);
+  rig.marchGain.gain.setTargetAtTime(Math.max(0.0001, w.march), now, 1.05);
+  rig.battleGain.gain.setTargetAtTime(Math.max(0.0001, w.battle), now, 0.9);
 }
 
 /**
@@ -674,15 +575,17 @@ export const syncAdaptiveMusicScore = ({
   return resolved;
 };
 
-// Автономный диегетический эмбиент Кавказа (меняет акустику между 3D-Столом/Ущельем и палатами Совета)
+// Автономный живой природный эмбиент Кавказа (реальные записи ветра, метели, дождя, ручья и очага)
 export const syncCaucasianAmbient = ({
   enabled = true,
   activeTab = 'map',
   hasStorm = false,
+  seasonPhase = 'summer',
+  weatherMode = 'clear',
   masterVolume = 0.85,
   ambientVolume = 0.75
 } = {}) => {
-  lastAmbientState = { enabled, activeTab, hasStorm, masterVolume, ambientVolume };
+  lastAmbientState = { enabled, activeTab, hasStorm, seasonPhase, weatherMode, masterVolume, ambientVolume };
   bindGestureUnlockOnce();
   if (typeof window === 'undefined') return;
 
@@ -690,8 +593,11 @@ export const syncCaucasianAmbient = ({
     if (!enabled) {
       if (ambientRig && sharedCtx && sharedCtx.state === 'running') {
         const now = sharedCtx.currentTime;
-        ambientRig.windGain.gain.setTargetAtTime(0.0001, now, 0.25);
-        ambientRig.bedGain.gain.setTargetAtTime(0.0001, now, 0.25);
+        ambientRig.windGain.gain.setTargetAtTime(0.0001, now, 0.3);
+        ambientRig.blizzGain.gain.setTargetAtTime(0.0001, now, 0.3);
+        ambientRig.rainGain.gain.setTargetAtTime(0.0001, now, 0.3);
+        ambientRig.streamGain.gain.setTargetAtTime(0.0001, now, 0.3);
+        ambientRig.hearthGain.gain.setTargetAtTime(0.0001, now, 0.3);
       }
       return;
     }
@@ -703,21 +609,19 @@ export const syncCaucasianAmbient = ({
 
     const rig = ensureAmbientRig(bus.ctx, bus.out);
     const now = bus.ctx.currentTime;
-    const isOutdoorTheater =
-      activeTab === 'map' || activeTab === 'siege' || activeTab === '3d_tactical';
     const vol = Math.max(0.0, Math.min(1.5, masterVolume * ambientVolume));
+    const mix = resolveNatureSceneMix({ activeTab, seasonPhase, weatherMode, hasStorm });
 
-    const targetWind = isOutdoorTheater
-      ? (hasStorm ? 0.042 : 0.024) * vol
-      : 0.008 * vol;
-    const targetBed = isOutdoorTheater
-      ? (hasStorm ? 0.032 : 0.018) * vol
-      : 0.014 * vol;
-    const targetFreq = isOutdoorTheater ? (hasStorm ? 340 : 265) : 185;
+    // Если активна 3D-сцена (spatialRig уже играет 3D-реку, ветер и осадки), не дублируем уличные слои!
+    const outdoorScale = mix.isOutdoor && spatialBattleActive ? 0.0 : 0.72 * vol;
 
-    rig.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.6);
-    rig.windGain.gain.setTargetAtTime(Math.max(0.0001, targetWind), now, 0.45);
-    rig.bedGain.gain.setTargetAtTime(Math.max(0.0001, targetBed), now, 0.45);
+    rig.windFilter.frequency.setTargetAtTime(mix.windLowpassHz, now, 0.65);
+    rig.rainFilter.frequency.setTargetAtTime(mix.rainLowpassHz, now, 0.65);
+    rig.windGain.gain.setTargetAtTime(Math.max(0.0001, mix.windGain * outdoorScale), now, 0.55);
+    rig.blizzGain.gain.setTargetAtTime(Math.max(0.0001, mix.blizzardGain * outdoorScale), now, 0.55);
+    rig.rainGain.gain.setTargetAtTime(Math.max(0.0001, mix.rainGain * outdoorScale), now, 0.55);
+    rig.streamGain.gain.setTargetAtTime(Math.max(0.0001, mix.streamGain * outdoorScale), now, 0.55);
+    rig.hearthGain.gain.setTargetAtTime(Math.max(0.0001, mix.hearthGain * 0.78 * vol), now, 0.55);
   } catch {
     // Безопасное игнорирование ограничений автозапуска браузера
   }
@@ -881,28 +785,28 @@ export const playHistoricalSound = (type, enabled = true, extraParams = {}) => {
       nGain.connect(out);
       noise.start(now + 0.04);
     } else if (type === 'wind_gust') {
-      const bufLen = Math.floor(ctx.sampleRate * 0.85);
-      const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-      const ch = buf.getChannelData(0);
-      for (let i = 0; i < bufLen; i++) {
-        const env = Math.sin((Math.PI * i) / bufLen);
-        ch[i] = (Math.random() * 2 - 1) * env;
-      }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buf;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(280, now);
-      bp.frequency.linearRampToValueAtTime(490, now + 0.42);
-      bp.frequency.linearRampToValueAtTime(240, now + 0.84);
-      bp.Q.setValueAtTime(4.0, now);
-      const wGain = ctx.createGain();
-      wGain.gain.setValueAtTime(0.18 * masterVol, now);
-      wGain.gain.exponentialRampToValueAtTime(0.005, now + 0.84);
-      noise.connect(bp);
-      bp.connect(wGain);
-      wGain.connect(out);
-      noise.start(now);
+      // Реальный порыв высокогорного ветра из студийной CC0-записи с плавной огибающей 2.2 с
+      requestDecodedStudioSample(ctx, 'amb_wind').then((buf) => {
+        if (!buf || ctx.state === 'closed') return;
+        const t0 = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const wGain = ctx.createGain();
+        wGain.gain.setValueAtTime(0.0001, t0);
+        wGain.gain.linearRampToValueAtTime(0.42 * masterVol, t0 + 0.75);
+        wGain.gain.exponentialRampToValueAtTime(0.001, t0 + 2.25);
+        src.connect(wGain);
+        wGain.connect(out);
+        src.onended = () => {
+          try {
+            src.disconnect();
+            wGain.disconnect();
+          } catch {
+            // Узел отключён
+          }
+        };
+        src.start(t0, 0.4, 2.3);
+      });
     } else if (type === 'cannon_echo') {
       playSpatialBattleSound(
         'cannon_3d',
@@ -1021,103 +925,66 @@ function ensureSpatialBattleRig(ctx, out) {
   forestConvolver.connect(forestWetGain);
   forestWetGain.connect(out);
 
-  // 3. Бесшовный 3D-источник горной реки Койсу / лесного ручья Ичкерии (3.2 с)
-  const wLen = Math.floor(ctx.sampleRate * 3.2);
-  const wBuf = ctx.createBuffer(1, wLen, ctx.sampleRate);
-  const wData = wBuf.getChannelData(0);
-  let lowState = 0;
-  for (let i = 0; i < wLen; i++) {
-    const white = Math.random() * 2 - 1;
-    lowState = (lowState + 0.065 * white) / 1.065;
-    const edge = Math.min(1, i / 1600, (wLen - 1 - i) / 1600);
-    const rapids = white * 0.26 * (0.72 + 0.28 * Math.sin((i / wLen) * Math.PI * 6));
-    wData[i] = (lowState * 1.85 + rapids) * edge;
-  }
-
-  const riverSrc = ctx.createBufferSource();
-  riverSrc.buffer = wBuf;
-  riverSrc.loop = true;
-
-  const riverFilter = ctx.createBiquadFilter();
-  riverFilter.type = 'bandpass';
-  riverFilter.frequency.setValueAtTime(620, ctx.currentTime);
-  riverFilter.Q.setValueAtTime(0.85, ctx.currentTime);
-
+  // 3. Реальная 3D HRTF горная река Койсу (ущелье) и лесной ручей Ичкерии (лес / 3D-стол)
   const riverPanner = ctx.createPanner();
   riverPanner.panningModel = 'HRTF';
   riverPanner.distanceModel = 'inverse';
-  riverPanner.refDistance = 3.4;
-  riverPanner.maxDistance = 52;
-  riverPanner.rolloffFactor = 1.22;
+  riverPanner.refDistance = 4.2;
+  riverPanner.maxDistance = 58;
+  riverPanner.rolloffFactor = 1.15;
 
   const riverGain = ctx.createGain();
   riverGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  riverGain.connect(riverPanner);
+  attachSeamlessStudioLoop(ctx, 'amb_river', riverGain);
 
-  riverSrc.connect(riverFilter);
-  riverFilter.connect(riverPanner);
-  riverPanner.connect(riverGain);
-  riverGain.connect(out);
+  const streamGain = ctx.createGain();
+  streamGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  streamGain.connect(riverPanner);
+  attachSeamlessStudioLoop(ctx, 'amb_stream', streamGain);
 
-  // 4. Атмосферный слой горного ливня / метели
-  const precipSrc = ctx.createBufferSource();
-  precipSrc.buffer = wBuf;
-  precipSrc.loop = true;
-  precipSrc.playbackRate.setValueAtTime(1.32, ctx.currentTime);
+  const waterMasterGain = ctx.createGain();
+  waterMasterGain.gain.setValueAtTime(1.0, ctx.currentTime);
+  riverPanner.connect(waterMasterGain);
+  waterMasterGain.connect(out);
 
+  // 4. Реальный горный ливень (CC0 стерео-запись)
   const precipFilter = ctx.createBiquadFilter();
-  precipFilter.type = 'bandpass';
-  precipFilter.frequency.setValueAtTime(1750, ctx.currentTime);
-  precipFilter.Q.setValueAtTime(0.95, ctx.currentTime);
-
+  precipFilter.type = 'lowpass';
+  precipFilter.frequency.setValueAtTime(7400, ctx.currentTime);
   const precipGain = ctx.createGain();
   precipGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-
-  precipSrc.connect(precipFilter);
   precipFilter.connect(precipGain);
   precipGain.connect(out);
+  attachSeamlessStudioLoop(ctx, 'amb_rain', precipFilter);
 
-  // 5. Объёмный сезонный слой горного ветра и воя зимней метели (bandpass + LFO-порывы)
-  const windSrc = ctx.createBufferSource();
-  windSrc.buffer = wBuf;
-  windSrc.loop = true;
-  windSrc.playbackRate.setValueAtTime(0.62, ctx.currentTime);
-
+  // 5. Реальный высокогорный ветер + настоящая воющая зимняя метель (CC0 стерео-записи)
   const windFilter = ctx.createBiquadFilter();
-  windFilter.type = 'bandpass';
-  windFilter.frequency.setValueAtTime(520, ctx.currentTime);
-  windFilter.Q.setValueAtTime(2.0, ctx.currentTime);
-
-  const windGustLfo = ctx.createOscillator();
-  windGustLfo.type = 'sine';
-  windGustLfo.frequency.setValueAtTime(0.17, ctx.currentTime);
-  const windGustDepth = ctx.createGain();
-  windGustDepth.gain.setValueAtTime(95, ctx.currentTime);
-  windGustLfo.connect(windGustDepth);
-  windGustDepth.connect(windFilter.frequency);
-
+  windFilter.type = 'lowpass';
+  windFilter.frequency.setValueAtTime(4400, ctx.currentTime);
   const windGain = ctx.createGain();
   windGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-
-  windSrc.connect(windFilter);
   windFilter.connect(windGain);
   windGain.connect(out);
+  attachSeamlessStudioLoop(ctx, 'amb_wind', windFilter);
 
-  riverSrc.start();
-  precipSrc.start();
-  windSrc.start();
-  windGustLfo.start();
+  const blizzGain = ctx.createGain();
+  blizzGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  blizzGain.connect(out);
+  attachSeamlessStudioLoop(ctx, 'amb_blizzard', blizzGain);
 
   spatialRig = {
     ctx,
     canyonConvolver,
     forestConvolver,
-    riverFilter,
     riverPanner,
     riverGain,
+    streamGain,
     precipFilter,
     precipGain,
     windFilter,
-    windGain
+    windGain,
+    blizzGain
   };
   return spatialRig;
 }
@@ -1145,14 +1012,16 @@ export const unlockSpatialBattleAudio = (enabled = true) => {
 };
 
 export const suspendSpatialBattleAudio = () => {
+  spatialBattleActive = false;
   if (!spatialRig || !sharedCtx || sharedCtx.state !== 'running') return;
   try {
     const now = sharedCtx.currentTime;
-    spatialRig.riverGain.gain.setTargetAtTime(0.0001, now, 0.18);
-    spatialRig.precipGain.gain.setTargetAtTime(0.0001, now, 0.18);
-    if (spatialRig.windGain) {
-      spatialRig.windGain.gain.setTargetAtTime(0.0001, now, 0.22);
-    }
+    spatialRig.riverGain.gain.setTargetAtTime(0.0001, now, 0.22);
+    if (spatialRig.streamGain) spatialRig.streamGain.gain.setTargetAtTime(0.0001, now, 0.22);
+    spatialRig.precipGain.gain.setTargetAtTime(0.0001, now, 0.22);
+    if (spatialRig.windGain) spatialRig.windGain.gain.setTargetAtTime(0.0001, now, 0.25);
+    if (spatialRig.blizzGain) spatialRig.blizzGain.gain.setTargetAtTime(0.0001, now, 0.25);
+    if (lastAmbientState.enabled) syncCaucasianAmbient(lastAmbientState);
   } catch {
     // Игнорируем закрытый контекст
   }
@@ -1186,7 +1055,17 @@ export const updateSpatialBattleScape = ({
     if (!bus || bus.ctx.state !== 'running') return;
     const rig = ensureSpatialBattleRig(bus.ctx, bus.out);
     const now = bus.ctx.currentTime;
-    const vol = Math.max(0.1, Math.min(1.5, masterVolume));
+    const busGains = computeBusGains(currentMixerConfig, true);
+    const vol = Math.max(0.0, Math.min(1.5, masterVolume * (busGains.ambient || 0.75)));
+    if (!spatialBattleActive) {
+      spatialBattleActive = true;
+      if (ambientRig && ambientRig.ctx === bus.ctx) {
+        ambientRig.windGain.gain.setTargetAtTime(0.0001, now, 0.35);
+        ambientRig.blizzGain.gain.setTargetAtTime(0.0001, now, 0.35);
+        ambientRig.rainGain.gain.setTargetAtTime(0.0001, now, 0.35);
+        ambientRig.streamGain.gain.setTargetAtTime(0.0001, now, 0.35);
+      }
+    }
 
     if (camera && camera.position) {
       const listener = bus.ctx.listener;
@@ -1222,26 +1101,29 @@ export const updateSpatialBattleScape = ({
       weatherMode,
       mode
     });
+    const sceneMix = resolveNatureSceneMix({
+      mode3D: mode,
+      seasonPhase,
+      weatherMode
+    });
 
     if (riverPoint) {
       setNodePos3D(rig.riverPanner, riverPoint.x || 0, riverPoint.y || 1.1, riverPoint.z || 0, now);
-      const baseRiverGain =
-        (mode === 'gorge' ? 0.22 : mode === 'forest' ? 0.14 : 0.085) * weatherAudio.riverGainMult;
-      const riverFreq = mode === 'gorge' ? 560 : 790;
-      rig.riverFilter.frequency.setTargetAtTime(riverFreq, now, 0.25);
-      rig.riverGain.gain.setTargetAtTime(baseRiverGain * vol, now, 0.18);
+      const riverLevel = sceneMix.riverGain * weatherAudio.riverGainMult * vol;
+      const streamLevel = sceneMix.streamGain * weatherAudio.riverGainMult * vol;
+      rig.riverGain.gain.setTargetAtTime(Math.max(0.0001, riverLevel), now, 0.25);
+      rig.streamGain.gain.setTargetAtTime(Math.max(0.0001, streamLevel), now, 0.25);
     } else {
-      rig.riverGain.gain.setTargetAtTime(0.0001, now, 0.2);
+      rig.riverGain.gain.setTargetAtTime(0.0001, now, 0.25);
+      rig.streamGain.gain.setTargetAtTime(0.0001, now, 0.25);
     }
 
-    rig.precipFilter.frequency.setTargetAtTime(weatherAudio.precipFreqHz, now, 0.3);
-    rig.precipGain.gain.setTargetAtTime(weatherAudio.precipGain * vol, now, 0.25);
+    rig.precipFilter.frequency.setTargetAtTime(sceneMix.rainLowpassHz, now, 0.35);
+    rig.precipGain.gain.setTargetAtTime(Math.max(0.0001, sceneMix.rainGain * vol), now, 0.35);
 
-    if (rig.windFilter && rig.windGain) {
-      rig.windFilter.frequency.setTargetAtTime(weatherAudio.windFreqHz, now, 0.35);
-      rig.windFilter.Q.setTargetAtTime(weatherAudio.windQ, now, 0.35);
-      rig.windGain.gain.setTargetAtTime(weatherAudio.windGain * vol, now, 0.3);
-    }
+    rig.windFilter.frequency.setTargetAtTime(sceneMix.windLowpassHz, now, 0.4);
+    rig.windGain.gain.setTargetAtTime(Math.max(0.0001, sceneMix.windGain * vol), now, 0.35);
+    rig.blizzGain.gain.setTargetAtTime(Math.max(0.0001, sceneMix.blizzardGain * vol), now, 0.35);
   } catch {
     // Безопасный выход при недоступном аудиоконтексте
   }

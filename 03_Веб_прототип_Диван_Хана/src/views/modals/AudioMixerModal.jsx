@@ -50,8 +50,8 @@ export default function AudioMixerModal({
           <div>
             <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 block">
               {t(
-                `СТУДИЙНЫЙ АУДИО-ДВИЖОК 5.0 • ${bankStatus.total} ЗАПИСИ CC0 • 3D HRTF И ЭХО УЩЕЛЬЯ`,
-                `STUDIO AUDIO ENGINE 5.0 • ${bankStatus.total} CC0 RECORDINGS • 3D HRTF & CANYON REVERB`
+                `СТУДИЙНЫЙ АУДИО-ДВИЖОК 5.1 • ${bankStatus.total} ЗАПИСИ CC0 (ФОЛИ + ПРИРОДА + ОРКЕСТР) • 3D HRTF`,
+                `STUDIO AUDIO ENGINE 5.1 • ${bankStatus.total} CC0 RECORDINGS (FOLEY + NATURE + ORCHESTRA) • 3D HRTF`
               )}
             </span>
             <h2 className="text-base sm:text-lg font-bold font-serif text-stone-100">
@@ -198,8 +198,8 @@ export default function AudioMixerModal({
                 </h3>
                 <p className="text-[11px] text-stone-400 mt-0.5">
                   {t(
-                    'Плавно сводит 3 музыкальных стема в ре-дорийском ладу под ситуацию на 3D-карте (без резких стыков).',
-                    'Crossfades 3 harmonic stems in D-Dorian seamlessly based on live campaign tension.'
+                    'Плавно сводит 3 бесшовных оркестровых кинематографических стема (виолончель → струнные/валторны → осадный оркестр) с живой природой Кавказа.',
+                    'Seamlessly crossfades 3 orchestral cinema score stems (cello ambience → strings & horns → siege orchestra) paired with real mountain nature loops.'
                   )}
                 </p>
               </div>

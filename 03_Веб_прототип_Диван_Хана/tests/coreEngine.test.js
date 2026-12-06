@@ -129,6 +129,11 @@ import {
   scheduleDelayedConsequence
 } from '../src/game/naibPoliticsEngine.js';
 import {
+  EMBEDDED_AMBIENCE_LOOPS,
+  EMBEDDED_SCORE_LOOPS,
+  resolveNatureSceneMix
+} from '../src/data/embeddedAmbienceAndScoreAssets.js';
+import {
   EMBEDDED_SFX_BANK,
   SFX_CUE_GROUPS,
   selectStudioSfxTake
@@ -2794,4 +2799,63 @@ test('128. FOLEY_SOUNDBOARD_CATALOG battle and march cues resolve cleanly to stu
       `Soundboard cue ${item.id} (${resolvedCue}) is not wired to the studio CC0 SFX bank`
     );
   });
+});
+
+test('129. EMBEDDED_AMBIENCE_LOOPS ships 6 real CC0 nature recordings with valid MP3 headers', () => {
+  const expected = ['amb_river', 'amb_stream', 'amb_wind', 'amb_blizzard', 'amb_rain', 'amb_hearth'];
+  assert.deepEqual(Object.keys(EMBEDDED_AMBIENCE_LOOPS).sort(), expected.sort());
+  expected.forEach((key) => {
+    const uri = EMBEDDED_AMBIENCE_LOOPS[key];
+    assert.ok(uri.startsWith('data:audio/mpeg;base64,'), `${key} missing data URI prefix`);
+    const raw = Buffer.from(uri.slice('data:audio/mpeg;base64,'.length), 'base64');
+    assert.ok(raw.length > 35000, `${key} nature loop unexpectedly small (${raw.length} B)`);
+    const hasId3 = raw[0] === 0x49 && raw[1] === 0x44 && raw[2] === 0x33;
+    const hasMp3Sync = raw[0] === 0xff && (raw[1] & 0xe0) === 0xe0;
+    assert.ok(hasId3 || hasMp3Sync, `${key} missing valid ID3/MP3 frame header`);
+  });
+});
+
+test('130. EMBEDDED_SCORE_LOOPS ships 3 seamless CC0 orchestral cinema score stems with valid MP3 headers', () => {
+  const expected = ['score_council', 'score_march', 'score_battle'];
+  assert.deepEqual(Object.keys(EMBEDDED_SCORE_LOOPS).sort(), expected.sort());
+  expected.forEach((key) => {
+    const uri = EMBEDDED_SCORE_LOOPS[key];
+    assert.ok(uri.startsWith('data:audio/mpeg;base64,'), `${key} missing data URI prefix`);
+    const raw = Buffer.from(uri.slice('data:audio/mpeg;base64,'.length), 'base64');
+    assert.ok(raw.length > 150000, `${key} score loop unexpectedly small (${raw.length} B)`);
+    const hasId3 = raw[0] === 0x49 && raw[1] === 0x44 && raw[2] === 0x33;
+    const hasMp3Sync = raw[0] === 0xff && (raw[1] & 0xe0) === 0xe0;
+    assert.ok(hasId3 || hasMp3Sync, `${key} missing valid ID3/MP3 frame header`);
+  });
+});
+
+test('131. resolveNatureSceneMix routes indoor hearth vs 3D Gorge river vs 3D Forest stream vs Winter blizzard intelligently', () => {
+  const indoor = resolveNatureSceneMix({ activeTab: 'council', seasonPhase: 'summer', weatherMode: 'clear' });
+  const gorge = resolveNatureSceneMix({ mode3D: 'gorge', seasonPhase: 'summer', weatherMode: 'clear' });
+  const forest = resolveNatureSceneMix({ mode3D: 'forest', seasonPhase: 'autumn', weatherMode: 'rain' });
+  const winterMap = resolveNatureSceneMix({ activeTab: 'map', seasonPhase: 'winter', weatherMode: 'snow' });
+
+  assert.equal(indoor.isOutdoor, false);
+  assert.ok(indoor.hearthGain > 0.15 && indoor.riverGain === 0 && indoor.streamGain === 0);
+  assert.ok(indoor.windLowpassHz < 1000, 'Indoor wind must be muffled behind chamber stone walls');
+
+  assert.equal(gorge.isOutdoor, true);
+  assert.ok(gorge.riverGain > 0.25 && gorge.streamGain === 0 && gorge.hearthGain === 0);
+
+  assert.equal(forest.isOutdoor, true);
+  assert.ok(forest.streamGain > 0.25 && forest.rainGain > 0.25 && forest.riverGain === 0);
+
+  assert.equal(winterMap.isOutdoor, true);
+  assert.ok(winterMap.blizzardGain > 0.25 && winterMap.streamGain < 0.1);
+});
+
+test('132. ADAPTIVE_MUSIC_LAYERS neutral orchestral metadata is 100% EN Cyrillic-free', () => {
+  assert.equal(ADAPTIVE_MUSIC_LAYERS.length, 3);
+  const audit = auditBilingualDataCatalog(ADAPTIVE_MUSIC_LAYERS, [
+    ['nameRu', 'nameEn'],
+    ['shortRu', 'shortEn'],
+    ['scaleRu', 'scaleEn'],
+    ['descRu', 'descEn']
+  ]);
+  assert.equal(audit.ok, true, `ADAPTIVE_MUSIC_LAYERS EN audit issues: ${JSON.stringify(audit)}`);
 });

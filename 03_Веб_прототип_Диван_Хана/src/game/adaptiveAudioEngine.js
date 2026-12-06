@@ -28,10 +28,10 @@ export const ADAPTIVE_MUSIC_LAYERS = [
     shortEn: 'Council',
     icon: '🕯️',
     bpm: 64,
-    scaleRu: 'Ре-дорийский • Бурдон и пандур',
-    scaleEn: 'D-Dorian • Mountain Drone & Pandur',
-    descRu: 'Спокойный тёплый бурдон квинты и редкие переборы горского пандура для долгих стратегических сессий.',
-    descEn: 'Warm fifth drone and sparse highland pandur plucks tailored for comfortable long strategy sessions.'
+    scaleRu: 'Кинематографическая виолончель • Нейтральный эмбиент',
+    scaleEn: 'Cinematic Cello • Atmospheric Ambience',
+    descRu: 'Спокойный, глубокий оркестровый эмбиент с тёплой виолончелью без навязчивых мелодий — комфортный фон для долгих стратегических партий.',
+    descEn: 'Calm, deep orchestral ambience with warm sustained cello and spacious atmosphere—tailored for long strategy sessions.'
   },
   {
     id: 'march',
@@ -39,12 +39,12 @@ export const ADAPTIVE_MUSIC_LAYERS = [
     nameEn: 'Highland March & Recon',
     shortRu: 'Марш',
     shortEn: 'March',
-    icon: '🥁',
+    icon: '🧭',
     bpm: 92,
-    scaleRu: 'Доли 6/8 • Ритм переходов и дозоров',
-    scaleEn: '6/8 Doli Drum • March & Patrol Pulse',
-    descRu: 'Присоединяется мерный ритм кавказского барабана-доли и походный бас при движении сотен, гонцов и приближении колонн РИ.',
-    descEn: 'Adds steady Caucasian doli drum cadence and marching bass when squadrons, couriers, or Imperial columns advance.'
+    scaleRu: 'Низкие струнные и валторны • Рассвет в горах',
+    scaleEn: 'Low Strings & Horns • Mountain Dawn',
+    descRu: 'Сдержанное оркестровое напряжение с тёплыми валторнами и струнными при выдвижении сотен, гонцов и приближении колонн РИ.',
+    descEn: 'Restrained orchestral tension with warm horns and low strings when squadrons, couriers, or Imperial columns advance.'
   },
   {
     id: 'battle',
@@ -54,10 +54,10 @@ export const ADAPTIVE_MUSIC_LAYERS = [
     shortEn: 'Battle',
     icon: '⚔️',
     bpm: 118,
-    scaleRu: 'Боевой набат • Рог, ударные и накал',
-    scaleEn: 'War Drums • Highland Horn & Combat Tension',
-    descRu: 'Напряжённый боевой ритм, двойные удары доли и квинтовые переклички горного рога в сражениях и при острых осадах.',
-    descEn: 'Driving war percussion, double-time doli drums, and highland horn fifths during tactical battles and active sieges.'
+    scaleRu: 'Драматический оркестр • Струнные и ударные',
+    scaleEn: 'Dramatic Orchestra • Driving Strings & Percussion',
+    descRu: 'Эпическое оркестровое сопровождение с авто-приглушением под залпами артиллерии во время осад, лесных засад и острых кризисов.',
+    descEn: 'Epic orchestral siege score with automatic ducking under cannon fire during assaults, forest ambushes, and active sieges.'
   }
 ];
 
