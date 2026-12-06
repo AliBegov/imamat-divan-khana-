@@ -57,37 +57,68 @@
       "filename": "screenshot_01_3d_map_table_1920x1080.png",
       "width": 1920,
       "height": 1080,
-      "bytes": 1588400,
-      "source": "sprint10_4_wide_1920x1080_en.png"
+      "bytes": 1621021,
+      "source": "live_webgl2_v2.7_en_1080p",
+      "caption": "3D Caucasus Map Table (4-Season Weather, SRTM Relief, Naib Order Breakdown)"
     },
     {
       "filename": "screenshot_02_siege_cutaway_1920x1080.png",
       "width": 1920,
       "height": 1080,
-      "bytes": 1680578,
-      "source": "sprint10_2_siege_en_zero_leaks.png"
+      "bytes": 1114432,
+      "source": "live_webgl2_v2.7_en_1080p",
+      "caption": "3D Milyutin Gorge Cutaway (Mortar Arcs, Subterranean Camouflet & 1-Click Replay)"
     },
     {
       "filename": "screenshot_03_naib_politics_25orders_1920x1080.png",
       "width": 1920,
       "height": 1080,
-      "bytes": 1324005,
-      "source": "sprint10_3_diplomacy_25orders_en.png"
+      "bytes": 903176,
+      "source": "live_webgl2_v2.7_en_1080p",
+      "caption": "Istanbul Diplomacy, 4 Post-Crimean Branches (1853-1859) & 25 Orders of Shamil"
     },
     {
       "filename": "screenshot_04_forest_ambush_3d_1920x1080.png",
       "width": 1920,
       "height": 1080,
-      "bytes": 3214260,
-      "source": "sprint5_3_forest_ambush_blender.png"
+      "bytes": 2209424,
+      "source": "live_webgl2_v2.7_en_1080p",
+      "caption": "3D Ichkeria Beech Forest Ambush (18 Chest Gazyrs & Convoy Strike)"
     },
     {
       "filename": "screenshot_05_steamdeck_verified_1920x1080.png",
       "width": 1920,
       "height": 1080,
-      "bytes": 1854409,
-      "source": "sprint10_1_steamdeck_1280x800_en.png"
+      "bytes": 1444451,
+      "source": "live_webgl2_v2.7_en_1080p",
+      "caption": "NEW 3D Arena: Upper Gunib 1859 Fortress Plateau (2,350m Above Cloud Sea)"
+    },
+    {
+      "filename": "screenshot_06_5_historical_trials_1920x1080.png",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 632314,
+      "source": "live_webgl2_v2.7_en_1080p",
+      "caption": "5 Historical Trials of the Imamate (1839-1859) with Gold Rank S/A/B Medals"
+    },
+    {
+      "filename": "screenshot_07_modbuilder2_4branch_1920x1080.png",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 359216,
+      "source": "live_webgl2_v2.7_en_1080p",
+      "caption": "Mod Builder 2.0: Live 4-Branch Monte Carlo Balance & .imamat-mod.json"
     }
   ],
-  "trailer60s": null
+  "trailer60s": {
+    "filename": "Imamat_DivanKhana_Steam_Trailer_60s_1080p.mp4",
+    "relativePath": "Trailer_PostProduction/Imamat_DivanKhana_Steam_Trailer_60s_1080p.mp4",
+    "version": "v2.7",
+    "durationSec": 60.0,
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "audioSpec": "Studio Audio 5.1 CC0 Orchestral + SFX Mix (AAC 192kbps, 48kHz, -14 LUFS)",
+    "bytes": 26599827
+  }
 }
