@@ -18,12 +18,11 @@ import {
   createCaucasusPrecipitationSystem,
   createLayeredValleyMistTexture
 } from '../shared/caucasusAtmosphereAndPostFX.js';
-import {
-  createFernUndergrowthTexture,
-  createFoliageCardMaterial,
-  createUndergrowthBushGeometry
-} from '../shared/caucasusFoliageAndUnits3D.js';
 import { createCaucasusHeroForestPack } from '../shared/caucasusHeroTrees3D.js';
+import {
+  createCaucasusHeroRocksPack,
+  createCaucasusHeroUndergrowthPack
+} from '../shared/caucasusHeroFloraAndRocks3D.js';
 import {
   playHistoricalSound,
   playSpatialBattleSound,
@@ -67,7 +66,6 @@ import {
   createRiverBoulderFoamWakeGeometry,
   createRiverBoulderFoamWakeMaterial,
   createRiverRapidBoulderGeometry,
-  createStratifiedCliffRockGeometry,
   disposePhotorealNatureInstance,
   updatePhotorealSignalBeacons
 } from '../shared/caucasusPhotorealNature3D.js';
@@ -1087,7 +1085,6 @@ export default function CaucasusTable3DViewport({
     });
 
     const allBroadleaf = [...beechPositions, ...riparianPositions];
-    const fernAtlasTex = createFernUndergrowthTexture();
 
     // Эталонные ботанические леса Кавказа (Кавказский грецкий орех + Кавказский кедр, 1024² PBR + Normal + SSS + снег по лапам)
     const tableWalnutItems = allBroadleaf.map((tp, idx) => {
@@ -1133,26 +1130,66 @@ export default function CaucasusTable3DViewport({
       seasonPhase: initialPhase
     });
 
-    const undergrowthGeo = createUndergrowthBushGeometry();
-    const undergrowthMat = createFoliageCardMaterial({ map: fernAtlasTex, windStrength: 0.014, isPine: false });
-    const undergrowthInstanced = new THREE.InstancedMesh(undergrowthGeo, undergrowthMat, undergrowthPositions.length);
-    undergrowthInstanced.castShadow = false;
-    undergrowthInstanced.receiveShadow = true;
-
-    const boulderGeo = createStratifiedCliffRockGeometry();
-    const boulderMat = new THREE.MeshStandardMaterial({
-      color: '#a39988',
-      map: pbrPack.rockDiff,
-      normalMap: pbrPack.rockNor,
-      normalScale: new THREE.Vector2(1.05, 1.05),
-      roughnessMap: pbrPack.rockArm,
-      vertexColors: true,
-      roughness: 0.94,
-      metalness: 0.02
+    // Эталонный подлесок Кавказа (3D-розетки папоротника в долинах + глянцевый рододендрон на горных уступах)
+    const tableFernItems = [];
+    const tableRhodoItems = [];
+    undergrowthPositions.forEach((up, idx) => {
+      const sc = up.scale * 0.86;
+      const item = {
+        x: up.wx,
+        y: up.wy - 0.05,
+        z: up.wz,
+        scaleX: sc * 1.08,
+        scaleY: sc * 0.96,
+        scaleZ: sc * 1.08,
+        rotY: idx * 1.21,
+        tintSeed: up.tintSeed
+      };
+      if (up.wy > 3.2 || idx % 3 === 0) tableRhodoItems.push(item);
+      else tableFernItems.push(item);
     });
-    const boulderInstanced = new THREE.InstancedMesh(boulderGeo, boulderMat, boulderPositions.length);
-    boulderInstanced.castShadow = true;
-    boulderInstanced.receiveShadow = true;
+    const heroUndergrowthPack = createCaucasusHeroUndergrowthPack({
+      fernItems: tableFernItems,
+      rhododendronItems: tableRhodoItems,
+      lod: 'table',
+      variantCount: devProfile.isMobile ? 2 : 3,
+      windStrength: 0.018,
+      sunDirection: sunLight.position.clone().normalize(),
+      castShadow: false,
+      receiveShadow: true,
+      seasonPhase: initialPhase
+    });
+
+    // Скульптурные кавказские колотые известняковые скалы и валуны (Triplanar PBR + островковой мох + зимний снег!)
+    const tableOutcropItems = [];
+    const tableBoulderItems = [];
+    boulderPositions.forEach((bp, idx) => {
+      const entry = {
+        x: bp.wx,
+        y: bp.wy - 0.22 * bp.scale,
+        z: bp.wz,
+        scaleX: bp.scale * 1.08,
+        scaleY: bp.scale * 0.84,
+        scaleZ: bp.scale * 0.94,
+        rotX: Math.sin(bp.rot) * 0.10,
+        rotY: bp.rot,
+        rotZ: Math.cos(bp.rot) * 0.08,
+        tintSeed: idx
+      };
+      if (idx % 2 === 0 || bp.wy > 4.2) tableOutcropItems.push(entry);
+      else tableBoulderItems.push(entry);
+    });
+    const heroRocksPack = createCaucasusHeroRocksPack({
+      outcropItems: tableOutcropItems,
+      boulderItems: tableBoulderItems,
+      lod: 'table',
+      variantCount: devProfile.isMobile ? 2 : 3,
+      mossAmount: 0.30,
+      triplanarScale: 0.82,
+      castShadow: true,
+      receiveShadow: true,
+      seasonPhase: initialPhase
+    });
 
     const riverBoulderGeo = createRiverRapidBoulderGeometry();
     const riverBoulderMat = new THREE.MeshStandardMaterial({
@@ -1184,24 +1221,6 @@ export default function CaucasusTable3DViewport({
 
     const dummy = new THREE.Object3D();
 
-    undergrowthPositions.forEach((up, idx) => {
-      const sc = up.scale * 0.74;
-      dummy.position.set(up.wx, up.wy - 0.06, up.wz);
-      dummy.scale.set(sc * 1.15, sc * 0.85, sc * 1.15);
-      dummy.rotation.set(0, idx * 1.21, 0);
-      dummy.updateMatrix();
-      undergrowthInstanced.setMatrixAt(idx, dummy.matrix);
-    });
-
-    boulderPositions.forEach((bp, idx) => {
-      // Глубокая посадка в склон (bp.wy - 0.34 * scale): ноль парящих камней даже на отвесных стенах куэст!
-      dummy.position.set(bp.wx, bp.wy - 0.34 * bp.scale, bp.wz);
-      dummy.scale.set(bp.scale * 1.34, bp.scale * 0.90, bp.scale * 1.06);
-      dummy.rotation.set(Math.sin(bp.rot) * 0.14, bp.rot, Math.cos(bp.rot) * 0.12);
-      dummy.updateMatrix();
-      boulderInstanced.setMatrixAt(idx, dummy.matrix);
-    });
-
     riverRapidPoints.forEach((rp, idx) => {
       // Мокрый речной валун уверенно выступает над поверхностью бурной воды (не накрывается пеной!)
       dummy.rotation.order = 'XYZ';
@@ -1222,27 +1241,11 @@ export default function CaucasusTable3DViewport({
     });
     dummy.rotation.order = 'XYZ';
 
-    // Сезонная палитра эталонных лесов (Весна / Лето / Золотая осень ореха / Зима со снегом по лапам кедра) и подлеска
+    // Сезонная палитра эталонных лесов, подлеска и слоистых скал (Весна / Лето / Золотая осень / Зима со снегом)
     const applySeasonalFoliagePalette = (phase) => {
       heroForestPack.setSeasonPhase(phase);
-      const col = new THREE.Color();
-      const bushSpring = ['#528f38', '#68a644', '#488234', '#7ab54c'];
-      const bushSummer = ['#3f6b32', '#527d3b', '#365e2d', '#62853d'];
-      const bushAutumn = ['#9e5620', '#b87624', '#7a4b1f', '#6b7528'];
-      const bushWinter = ['#7b8d9c', '#95a7b5', '#687987', '#899ca9'];
-      const bPal =
-        phase === 'winter'
-          ? bushWinter
-          : phase === 'autumn'
-          ? bushAutumn
-          : phase === 'spring'
-          ? bushSpring
-          : bushSummer;
-      undergrowthPositions.forEach((up, idx) => {
-        col.set(bPal[up.tintSeed % bPal.length]);
-        undergrowthInstanced.setColorAt(idx, col);
-      });
-      if (undergrowthInstanced.instanceColor) undergrowthInstanced.instanceColor.needsUpdate = true;
+      heroUndergrowthPack.setSeasonPhase(phase);
+      heroRocksPack.setSeasonPhase(phase);
 
       terrainUniforms.uSeasonMix.value =
         phase === 'winter' ? 2.0 : phase === 'autumn' ? 1.0 : phase === 'spring' ? -1.0 : 0.0;
@@ -1253,8 +1256,8 @@ export default function CaucasusTable3DViewport({
 
     scene.add(
       heroForestPack.group,
-      undergrowthInstanced,
-      boulderInstanced,
+      heroUndergrowthPack.group,
+      heroRocksPack.group,
       riverBoulderInstanced,
       riverFoamWakeInstanced
     );
@@ -2894,9 +2897,7 @@ export default function CaucasusTable3DViewport({
       surroundUniforms.uTime.value = elapsed;
       const tableWindBoost = p.weatherMode3D === 'rain' || p.weatherMode3D === 'snow' ? 1.45 : 0.88;
       heroForestPack.update(elapsed, { windStrength: 0.024 * tableWindBoost, sunDir: sunLight.position });
-      if (undergrowthMat.userData.foliageUniforms) {
-        undergrowthMat.userData.foliageUniforms.uFoliageTime.value = elapsed;
-      }
+      heroUndergrowthPack.update(elapsed, { windStrength: 0.018 * tableWindBoost, sunDir: sunLight.position });
       tableMeadow.group.visible = (p.seasonPhase || 'summer') !== 'winter';
       if (tableMeadow.group.visible) {
         updateGrassMeadow(tableMeadow, elapsed, tableWindBoost);
@@ -4349,8 +4350,8 @@ export default function CaucasusTable3DViewport({
       mistGeo.dispose();
       mistMat.dispose();
       heroForestPack.dispose();
-      undergrowthInstanced.dispose();
-      boulderInstanced.dispose();
+      heroUndergrowthPack.dispose();
+      heroRocksPack.dispose();
       riverBoulderInstanced.dispose();
       riverFoamWakeInstanced.dispose();
       tableMeadow.dispose();
@@ -4360,11 +4361,6 @@ export default function CaucasusTable3DViewport({
       marchRibbonSys.dispose();
       siegeArcSys.dispose();
       seasonalDriftSys.dispose();
-      undergrowthGeo.dispose();
-      fernAtlasTex.dispose();
-      undergrowthMat.dispose();
-      boulderGeo.dispose();
-      boulderMat.dispose();
       riverBoulderGeo.dispose();
       riverBoulderMat.dispose();
       riverFoamWakeGeo.dispose();

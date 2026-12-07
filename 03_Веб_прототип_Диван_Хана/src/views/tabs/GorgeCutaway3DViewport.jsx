@@ -63,21 +63,21 @@ import {
 } from '../shared/caucasusPhotorealFortresses3D.js';
 import {
   createPhotorealSignalBeaconInstance,
-  createStratifiedCliffRockGeometry,
   disposePhotorealNatureInstance,
   updatePhotorealSignalBeacons
 } from '../shared/caucasusPhotorealNature3D.js';
 import {
-  createFernUndergrowthTexture,
-  createFoliageCardMaterial,
   createImperialSoldierGeometrySet,
   createMuridWarriorGeometrySet,
   createRidgeTentGeometry,
-  createUndergrowthBushGeometry,
   createWickerGabionTexture,
   createWovenGabionGeometry
 } from '../shared/caucasusFoliageAndUnits3D.js';
 import { createCaucasusHeroForestPack } from '../shared/caucasusHeroTrees3D.js';
+import {
+  createCaucasusHeroRocksPack,
+  createCaucasusHeroUndergrowthPack
+} from '../shared/caucasusHeroFloraAndRocks3D.js';
 import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 import {
   createHearthSmokeSystem,
@@ -626,8 +626,6 @@ export default function GorgeCutaway3DViewport({
       }
     }
 
-    const fernAtlasTex = createFernUndergrowthTexture();
-
     // Эталонные ботанические деревья Кавказа (Кавказский грецкий орех + Кавказский кедр, с поддержкой среза Милютина)
     const gorgeWalnutItems = beechPts.map((tp, idx) => ({
       x: tp.tx,
@@ -649,6 +647,7 @@ export default function GorgeCutaway3DViewport({
       rotZ: 0,
       tintSeed: idx
     }));
+    const gorgeInitSeason = latestRef.current.battleWeather === 'snow' ? 'winter' : 'summer';
     const gorgeHeroForest = createCaucasusHeroForestPack({
       cedarItems: gorgeCedarItems,
       walnutItems: gorgeWalnutItems,
@@ -660,67 +659,70 @@ export default function GorgeCutaway3DViewport({
       castShadow: true,
       receiveShadow: true,
       useCustomDepth: !devProfile.isMobile,
-      seasonPhase: latestRef.current.battleWeather === 'snow' ? 'winter' : 'summer'
+      seasonPhase: gorgeInitSeason
     });
 
-    const bushGeo = createUndergrowthBushGeometry();
-    const bushMat = createFoliageCardMaterial({
-      map: fernAtlasTex,
-      clippingPlanes: [clipPlane],
-      windStrength: 0.024,
-      isPine: false
-    });
-    const rockGeo = createStratifiedCliffRockGeometry();
-    const rockMat = new THREE.MeshStandardMaterial({
-      color: '#c2b9aa',
-      map: pbrPack.rockDiff,
-      normalMap: pbrPack.rockNor,
-      normalScale: new THREE.Vector2(0.92, 0.92),
-      roughnessMap: pbrPack.rockArm,
-      vertexColors: true,
-      roughness: 0.92,
-      metalness: 0.02,
-      clippingPlanes: [clipPlane]
-    });
-
-    const rocksInst = new THREE.InstancedMesh(rockGeo, rockMat, Math.max(1, boulderPts.length));
-    rocksInst.castShadow = true;
-    rocksInst.receiveShadow = true;
-
-    const dummy = new THREE.Object3D();
-    const foliagePalette = ['#5c9241', '#6ca049', '#4e8338', '#78a94e', '#629544'];
-    const tmpCol = new THREE.Color();
-
-    // 95 кустов альпийского папоротника и кустарника у скал, речных берегов и троп
-    const bushPts = [];
-    for (let kIdx = 0; kIdx < 95; kIdx++) {
+    // 115 кустов эталонного подлеска ущелья (папоротник у реки и троп + кавказский рододендрон на скальных уступах)
+    const gorgeFernItems = [];
+    const gorgeRhodoItems = [];
+    for (let kIdx = 0; kIdx < 115; kIdx++) {
       const kx = -15.5 + ((kIdx * 4.87 + 1.3) % 31.0);
       const kz = -15.5 + ((kIdx * 9.31 + 2.7) % 31.0);
       const ky = sampleHeightAt(kx, kz);
-      if (ky > 1.2 && ky < heightScale * 0.72) {
-        bushPts.push({ kx, ky, kz, s: 0.42 + (kIdx % 4) * 0.14 });
+      if (ky > 1.2 && ky < heightScale * 0.74) {
+        const sc = 0.56 + (kIdx % 4) * 0.16;
+        const item = { x: kx, y: ky - 0.03, z: kz, scale: sc, rotY: kIdx * 1.37, tintSeed: kIdx };
+        if (ky > heightScale * 0.42 || kIdx % 3 === 0) gorgeRhodoItems.push(item);
+        else gorgeFernItems.push(item);
       }
     }
-    const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, Math.max(1, bushPts.length));
-    bushPts.forEach((bp, idx) => {
-      dummy.position.set(bp.kx, bp.ky - 0.02, bp.kz);
-      dummy.scale.setScalar(bp.s);
-      dummy.rotation.set(0, idx * 1.37, 0);
-      dummy.updateMatrix();
-      bushInst.setMatrixAt(idx, dummy.matrix);
-      tmpCol.set(foliagePalette[(idx + 2) % foliagePalette.length]);
-      bushInst.setColorAt(idx, tmpCol);
+    const gorgeUndergrowthPack = createCaucasusHeroUndergrowthPack({
+      fernItems: gorgeFernItems,
+      rhododendronItems: gorgeRhodoItems,
+      lod: 'forest',
+      variantCount: devProfile.isMobile ? 2 : 3,
+      clippingPlanes: [clipPlane],
+      windStrength: 0.026,
+      sunDirection: sun.position.clone().normalize(),
+      castShadow: false,
+      receiveShadow: true,
+      seasonPhase: gorgeInitSeason
     });
-    if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
 
+    // Скульптурные колотые известняковые утёсы и валуны теснины (с поддержкой среза Милютина)
+    const gorgeOutcropItems = [];
+    const gorgeBoulderItems = [];
     boulderPts.forEach((bp, idx) => {
-      dummy.position.set(bp.bx, bp.by - 0.14 * bp.s, bp.bz);
-      dummy.scale.set(bp.s * 1.45, bp.s * 1.05, bp.s * 1.15);
-      dummy.rotation.set(Math.sin(bp.rot) * 0.14, bp.rot, Math.cos(bp.rot) * 0.12);
-      dummy.updateMatrix();
-      rocksInst.setMatrixAt(idx, dummy.matrix);
+      const item = {
+        x: bp.bx,
+        y: bp.by - 0.10 * bp.s,
+        z: bp.bz,
+        scaleX: bp.s * 1.06,
+        scaleY: bp.s * 0.86,
+        scaleZ: bp.s * 0.92,
+        rotX: Math.sin(bp.rot) * 0.10,
+        rotY: bp.rot,
+        rotZ: Math.cos(bp.rot) * 0.08,
+        tintSeed: idx
+      };
+      if (idx % 2 === 0 || bp.by > heightScale * 0.44) gorgeOutcropItems.push(item);
+      else gorgeBoulderItems.push(item);
     });
-    scene.add(gorgeHeroForest.group, bushInst, rocksInst);
+    const gorgeRocksPack = createCaucasusHeroRocksPack({
+      outcropItems: gorgeOutcropItems,
+      boulderItems: gorgeBoulderItems,
+      lod: 'forest',
+      variantCount: devProfile.isMobile ? 2 : 3,
+      clippingPlanes: [clipPlane],
+      mossAmount: 0.34,
+      triplanarScale: 0.85,
+      castShadow: true,
+      receiveShadow: true,
+      seasonPhase: gorgeInitSeason
+    });
+
+    const dummy = new THREE.Object3D();
+    scene.add(gorgeHeroForest.group, gorgeUndergrowthPack.group, gorgeRocksPack.group);
 
     // 3.1. ЖИВОЙ АЛЬПИЙСКИЙ ЛУГ: плотный ковёр травинок с ветром, сухие и сочные куртины, полевые цветы
     const gorgeMeadow = scatterGrassMeadow({
@@ -2410,9 +2412,11 @@ export default function GorgeCutaway3DViewport({
       const gorgeForestSeason = st.battleWeather === 'snow' ? 'winter' : 'summer';
       gorgeHeroForest.setSeasonPhase(gorgeForestSeason);
       outerHeroForest.setSeasonPhase(gorgeForestSeason);
+      gorgeUndergrowthPack.setSeasonPhase(gorgeForestSeason);
+      gorgeRocksPack.setSeasonPhase(gorgeForestSeason);
       gorgeHeroForest.update(tSec, { windStrength: 0.028 * gorgeWindBoost, sunDir: sun.position });
       outerHeroForest.update(tSec, { windStrength: 0.020 * gorgeWindBoost, sunDir: sun.position });
-      if (bushMat.userData.foliageUniforms) bushMat.userData.foliageUniforms.uFoliageTime.value = tSec;
+      gorgeUndergrowthPack.update(tSec, { windStrength: 0.026 * gorgeWindBoost, sunDir: sun.position });
       updateGrassMeadow(gorgeMeadow, tSec, gorgeWindBoost);
 
       impAnimUniforms.uTroopTime.value = tSec;
@@ -3012,12 +3016,9 @@ export default function GorgeCutaway3DViewport({
       backWallMesh.geometry.dispose();
       outerHeroForest.dispose();
       gorgeHeroForest.dispose();
-      bushGeo.dispose();
-      bushMat.dispose();
-      fernAtlasTex.dispose();
+      gorgeUndergrowthPack.dispose();
+      gorgeRocksPack.dispose();
       wickerGabionTex.dispose();
-      rockGeo.dispose();
-      rockMat.dispose();
       gorgeMeadow.dispose();
       gorgeScree.dispose();
       if (gorgeRapids) gorgeRapids.dispose();

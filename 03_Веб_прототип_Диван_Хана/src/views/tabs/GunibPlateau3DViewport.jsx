@@ -65,6 +65,11 @@ import {
   createHeroFoliageMaterial,
   createHeroWalnutGeometrySet
 } from '../shared/caucasusHeroTrees3D.js';
+import {
+  createCaucasusHeroRocksPack,
+  createCaucasusHeroUndergrowthPack,
+  createHeroMountainRockGeometry
+} from '../shared/caucasusHeroFloraAndRocks3D.js';
 import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 
 // Процедурный геодезический профиль Верхнегунибского плато (2350 м) с резкими известняковыми уступами
@@ -747,9 +752,152 @@ export default function GunibPlateau3DViewport({
     });
     if (plateauMeadow?.mesh) scene.add(plateauMeadow.mesh);
 
-    // Плоский камень переговоров в центре Берёзовой рощи и два сигнальных жаровника у Гунибских ворот
-    const parleyStone = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.75, 0.92, 0.36, 7)), stoneWallMat);
-    parleyStone.position.set(-7.6, sampleGunibY(-7.6, 2.2) + 0.16, 2.2);
+    // Эталонный высокогорный подлесок Верхнего Гуниба (1024² Кавказский рододендрон + папоротник) и слоистые скалы
+    const gunibRhodoItems = [];
+    const gunibFernItems = [];
+    for (let i = 0; i < 320 && gunibRhodoItems.length + gunibFernItems.length < 104; i++) {
+      const s1 = Math.sin(i * 89.17 + 1.4) * 43758.5453;
+      const s2 = Math.sin(i * 193.41 + 5.7) * 24634.6345;
+      const s3 = Math.sin(i * 307.11 + 2.3) * 19231.1173;
+      const rx = s1 - Math.floor(s1);
+      const rz = s2 - Math.floor(s2);
+      const rs = s3 - Math.floor(s3);
+      const wx = -13.5 + rx * 27.0;
+      const wz = -11.5 + rz * 23.0;
+      if (Math.hypot(wx, wz) < 2.8) continue;
+      if (Math.hypot(wx - 7.6, wz - 0.8) < 2.7) continue;
+      if (Math.hypot(wx + 7.6, wz - 2.2) < 1.55) continue;
+      if (Math.hypot(wx + 0.6, wz + 6.9) < 2.0) continue;
+      const wy = sampleGunibY(wx, wz);
+      if (wy < 0.35 || (wy > 1.65 && wy < 5.15)) continue;
+      const grad = Math.hypot(
+        sampleGunibY(wx + 0.42, wz) - sampleGunibY(wx - 0.42, wz),
+        sampleGunibY(wx, wz + 0.42) - sampleGunibY(wx, wz - 0.42)
+      );
+      if (grad > 0.72) continue;
+      const nearBirchGrove = Math.hypot(wx + 7.2, wz - 1.9) < 4.2;
+      const sc = 0.72 + rs * 0.44;
+      if ((nearBirchGrove || i % 3 === 0) && gunibFernItems.length < 36) {
+        gunibFernItems.push({
+          x: wx,
+          y: wy - 0.03,
+          z: wz,
+          scaleX: sc * 0.95,
+          scaleY: sc * 0.88,
+          scaleZ: sc * 0.95,
+          rotY: rx * Math.PI * 2,
+          tintSeed: i
+        });
+      } else if (gunibRhodoItems.length < 68) {
+        gunibRhodoItems.push({
+          x: wx,
+          y: wy - 0.04,
+          z: wz,
+          scaleX: sc * (0.88 + rx * 0.22),
+          scaleY: sc * (0.80 + rs * 0.22),
+          scaleZ: sc * (0.88 + rz * 0.22),
+          rotY: rx * Math.PI * 2,
+          tintSeed: i
+        });
+      }
+    }
+    const gunibUndergrowthPack = createCaucasusHeroUndergrowthPack({
+      fernItems: gunibFernItems,
+      rhododendronItems: gunibRhodoItems,
+      lod: 'forest',
+      variantCount: mobileProfile.isMobile ? 2 : 3,
+      windStrength: 0.028,
+      sunDirection: sunLight.position.clone().normalize(),
+      castShadow: !mobileProfile.isMobile,
+      receiveShadow: true,
+      seasonPhase: 'summer'
+    });
+    landmarkGroup.add(gunibUndergrowthPack.group);
+
+    // Колотые известняковые выходы Дагестана строго на плато и у дальних подножий (без «висящих» камней на обрыве!)
+    const gunibOutcropItems = [];
+    const gunibBoulderItems = [];
+    const gunibCragItems = [];
+    for (let i = 0; i < 420 && gunibOutcropItems.length + gunibBoulderItems.length + gunibCragItems.length < 78; i++) {
+      const s1 = Math.sin(i * 127.1 + 4.3) * 43758.5453;
+      const s2 = Math.sin(i * 269.5 + 1.9) * 24634.6345;
+      const s3 = Math.sin(i * 383.3 + 7.1) * 18371.4123;
+      const rx = s1 - Math.floor(s1);
+      const rz = s2 - Math.floor(s2);
+      const rs = s3 - Math.floor(s3);
+      const wx = -15.6 + rx * 31.2;
+      const wz = -13.4 + rz * 26.8;
+      if (Math.hypot(wx, wz) < 3.1) continue;
+      if (Math.hypot(wx - 7.6, wz - 0.8) < 2.9) continue;
+      if (Math.hypot(wx + 7.6, wz - 2.2) < 1.85) continue;
+      if (Math.hypot(wx + 0.6, wz + 6.9) < 2.3) continue;
+      const wy = sampleGunibY(wx, wz);
+      const distCenter = Math.hypot(wx / 10.6, wz / 8.8);
+      const onPlateauTop = wy >= 5.55 && distCenter <= 0.84;
+      const onFoothill = wy >= 0.45 && wy <= 1.35 && distCenter >= 1.28;
+      if (!onPlateauTop && !onFoothill) continue;
+      const grad = Math.hypot(
+        sampleGunibY(wx + 0.48, wz) - sampleGunibY(wx - 0.48, wz),
+        sampleGunibY(wx, wz + 0.48) - sampleGunibY(wx, wz - 0.48)
+      );
+      if (grad > 0.44) continue;
+      const sc = 0.36 + rs * 0.28;
+      if ((distCenter > 0.56 || onFoothill) && gunibOutcropItems.length < 32) {
+        gunibOutcropItems.push({
+          x: wx,
+          y: wy - 0.06,
+          z: wz,
+          scaleX: sc * (1.08 + rx * 0.22),
+          scaleY: sc * (0.86 + rs * 0.24),
+          scaleZ: sc * (0.94 + rz * 0.18),
+          rotY: rx * Math.PI * 2,
+          tintSeed: i
+        });
+      } else if (onPlateauTop && gunibBoulderItems.length < 26) {
+        gunibBoulderItems.push({
+          x: wx,
+          y: wy - 0.03,
+          z: wz,
+          scaleX: sc * 0.78,
+          scaleY: sc * 0.58,
+          scaleZ: sc * 0.74,
+          rotY: rx * Math.PI * 2,
+          tintSeed: i + 40
+        });
+      } else if (onFoothill && gunibCragItems.length < 20) {
+        gunibCragItems.push({
+          x: wx,
+          y: wy - 0.04,
+          z: wz,
+          scaleX: sc * 0.82,
+          scaleY: sc * 0.68,
+          scaleZ: sc * 0.78,
+          rotY: rx * Math.PI * 2,
+          tintSeed: i + 80
+        });
+      }
+    }
+    const gunibRocksPack = createCaucasusHeroRocksPack({
+      outcropItems: gunibOutcropItems,
+      boulderItems: gunibBoulderItems,
+      cragItems: gunibCragItems,
+      lod: 'forest',
+      variantCount: mobileProfile.isMobile ? 2 : 3,
+      mossAmount: 0.28,
+      wetness: 0.03,
+      triplanarScale: 0.90,
+      castShadow: true,
+      receiveShadow: true,
+      seasonPhase: 'summer'
+    });
+    landmarkGroup.add(gunibRocksPack.group);
+
+    // Плоский известняковый Камень переговоров в центре Берёзовой рощи и два сигнальных жаровника у Гунибских ворот
+    const parleyStoneGeo = trackGeo(createHeroMountainRockGeometry({ style: 'boulder', variant: 0, lod: 'forest' }));
+    const parleyStone = new THREE.Mesh(parleyStoneGeo, gunibRocksPack.material);
+    parleyStone.scale.set(0.92, 0.38, 0.84);
+    parleyStone.position.set(-7.6, sampleGunibY(-7.6, 2.2) - 0.04, 2.2);
+    parleyStone.castShadow = true;
     parleyStone.receiveShadow = true;
     landmarkGroup.add(parleyStone);
 
@@ -875,14 +1023,13 @@ export default function GunibPlateau3DViewport({
       pointSize: 13.5
     });
 
-    // Катящиеся 3D-валуны для камнепада (rock_avalanche)
-    const boulderGeo = trackGeo(new THREE.DodecahedronGeometry(0.36, 0));
-    const boulderMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9b8e78, roughness: 0.92 }));
+    // Катящиеся 3D-глыбы слоистого известняка для камнепада (rock_avalanche)
+    const boulderGeo = trackGeo(createHeroMountainRockGeometry({ style: 'crag', variant: 0, lod: 'forest' }));
     const activeBoulders = [];
     const spawnAvalanche = (origin, target) => {
       for (let i = 0; i < 12; i++) {
-        const mesh = new THREE.Mesh(boulderGeo, boulderMat);
-        mesh.scale.setScalar(0.65 + (i % 4) * 0.24);
+        const mesh = new THREE.Mesh(boulderGeo, gunibRocksPack.material);
+        mesh.scale.setScalar(0.54 + (i % 4) * 0.20);
         mesh.castShadow = true;
         const ox = origin[0] + (Math.random() - 0.5) * 1.6;
         const oz = origin[2] + (Math.random() - 0.5) * 1.6;
@@ -1185,6 +1332,7 @@ export default function GunibPlateau3DViewport({
       updateOrnateBanners(banners, elapsed, 1.15);
       gunibHeroForest.update(elapsed, { windStrength: 0.032, sunDir: sunLight.position });
       gunibOuterForest.update(elapsed, { windStrength: 0.022, sunDir: sunLight.position });
+      gunibUndergrowthPack.update(elapsed, { windStrength: 0.028, sunDir: sunLight.position });
       if (birchCrownMat.userData?.heroTreeUniforms) {
         birchCrownMat.userData.heroTreeUniforms.uTime.value = elapsed;
         birchCrownMat.userData.heroTreeUniforms.uSunDir.value.copy(sunLight.position).normalize();
@@ -1251,6 +1399,8 @@ export default function GunibPlateau3DViewport({
       birchCrownMat.userData?.customDepthMaterial?.dispose?.();
       gunibOuterForest.dispose();
       gunibHeroForest.dispose();
+      gunibUndergrowthPack.dispose();
+      gunibRocksPack.dispose();
       trackedGeos.forEach((g) => g.dispose?.());
       trackedMats.forEach((m) => m.dispose?.());
       trackedTex.forEach((tx) => tx.dispose?.());

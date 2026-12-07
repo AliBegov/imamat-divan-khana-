@@ -60,13 +60,14 @@ import {
   disposePhotorealFortressInstance
 } from '../shared/caucasusPhotorealFortresses3D.js';
 import {
-  createFernUndergrowthTexture,
-  createFoliageCardMaterial,
   createImperialSoldierGeometrySet,
-  createMuridWarriorGeometrySet,
-  createUndergrowthBushGeometry
+  createMuridWarriorGeometrySet
 } from '../shared/caucasusFoliageAndUnits3D.js';
 import { createCaucasusHeroForestPack } from '../shared/caucasusHeroTrees3D.js';
+import {
+  createCaucasusHeroRocksPack,
+  createCaucasusHeroUndergrowthPack
+} from '../shared/caucasusHeroFloraAndRocks3D.js';
 import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 import {
   createOrnateBannerMesh,
@@ -723,14 +724,6 @@ export default function ForestAmbush3DViewport({
     }
 
     // Эталонные ботанические леса Ичкерии: Кавказский грецкий орех + высокогорный Кавказский кедр (1024² PBR + SSS)
-    const fernAtlasTex = trackTex(createFernUndergrowthTexture());
-    const fernPalette = [
-      new THREE.Color(0x86bc56),
-      new THREE.Color(0x98cc60),
-      new THREE.Color(0x74aa4c),
-      new THREE.Color(0xa6d668)
-    ];
-
     const forestWalnutItems = beechPositions.map((p, idx) => {
       const sc = p.scale * 1.18;
       return {
@@ -775,41 +768,62 @@ export default function ForestAmbush3DViewport({
     });
     scene.add(forestHeroPack.group);
 
-    // Лесной подлесок: папоротники и кустарник вдоль валунов, берега ручья и лесных склонов Ичкерии
-    const bushGeo = trackGeo(createUndergrowthBushGeometry());
-    const bushMat = trackMat(
-      createFoliageCardMaterial({ map: fernAtlasTex, windStrength: 0.024, isPine: false })
-    );
-    const bushPlacements = [];
-    for (let i = 0; i < 380 && bushPlacements.length < 175; i++) {
+    // Эталонный лесной подлесок Ичкерии: 1024² Кавказский горный папоротник + цветущий Кавказский рододендрон
+    const forestFernItems = [];
+    const forestRhodoItems = [];
+    for (let i = 0; i < 420 && forestFernItems.length + forestRhodoItems.length < 190; i++) {
       const s1 = Math.sin(i * 97.31 + 3.1) * 43758.5453;
       const s2 = Math.sin(i * 211.73 + 6.4) * 24634.6345;
+      const s3 = Math.sin(i * 313.17 + 1.9) * 19531.2311;
       const rx = s1 - Math.floor(s1);
       const rz = s2 - Math.floor(s2);
+      const rs = s3 - Math.floor(s3);
       const wx = -15.4 + rx * 30.8;
       const wz = -11.8 + rz * 22.4;
       const rZ = sampleRoadZ(wx);
-      if (Math.abs(wz - rZ) < 1.85) continue;
+      if (Math.abs(wz - rZ) < 1.82) continue;
       const sCenter = Math.min(worldD * 0.5 - 2.2, rZ + 5.6);
       if (Math.abs(wz - sCenter) < 0.72) continue;
       const wy = sampleForestY(wx, wz);
-      bushPlacements.push({ wx, wy, wz, sc: 0.78 + ((i % 5) * 0.16), rotY: rx * Math.PI * 2, idx: i });
+      const nearStream = Math.abs(wz - sCenter) < 3.4;
+      const sc = 0.84 + rs * 0.52;
+      const isRhodo = !nearStream && (wy > 2.35 || i % 3 === 0) && forestRhodoItems.length < 68;
+      if (isRhodo) {
+        forestRhodoItems.push({
+          x: wx,
+          y: wy - 0.04,
+          z: wz,
+          scaleX: sc * (0.86 + rx * 0.22),
+          scaleY: sc * (0.82 + rs * 0.24),
+          scaleZ: sc * (0.86 + rz * 0.22),
+          rotY: rx * Math.PI * 2,
+          tintSeed: i
+        });
+      } else if (forestFernItems.length < 126) {
+        forestFernItems.push({
+          x: wx,
+          y: wy - 0.03,
+          z: wz,
+          scaleX: sc * (0.94 + rx * 0.22),
+          scaleY: sc * (0.90 + rs * 0.24),
+          scaleZ: sc * (0.94 + rz * 0.22),
+          rotY: rx * Math.PI * 2,
+          tintSeed: i
+        });
+      }
     }
-    if (bushPlacements.length > 0) {
-      const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, bushPlacements.length);
-      bushInst.receiveShadow = true;
-      bushPlacements.forEach((b, idx) => {
-        dummy.position.set(b.wx, b.wy - 0.03, b.wz);
-        dummy.rotation.set(0, b.rotY, 0);
-        dummy.scale.setScalar(b.sc);
-        dummy.updateMatrix();
-        bushInst.setMatrixAt(idx, dummy.matrix);
-        bushInst.setColorAt(idx, fernPalette[b.idx % fernPalette.length]);
-      });
-      bushInst.instanceMatrix.needsUpdate = true;
-      if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
-      scene.add(bushInst);
-    }
+    const forestUndergrowthPack = createCaucasusHeroUndergrowthPack({
+      fernItems: forestFernItems,
+      rhododendronItems: forestRhodoItems,
+      lod: 'forest',
+      variantCount: devProfile.isMobile ? 2 : 3,
+      windStrength: 0.026,
+      sunDirection: sunLight.position.clone().normalize(),
+      castShadow: !devProfile.isMobile,
+      receiveShadow: true,
+      seasonPhase: latestPropsRef.current.forestWeather === 'snow' ? 'winter' : 'summer'
+    });
+    scene.add(forestUndergrowthPack.group);
 
     // Лесная трава и полевые цветы на опушках Ичкерии (тропа и русло ручья остаются чистыми)
     const forestMeadow = scatterGrassMeadow({
@@ -886,46 +900,84 @@ export default function ForestAmbush3DViewport({
     });
     scene.add(outerHeroForest.group);
 
-    // Колотые известняковые глыбы и укрытия мюридов (угловатые грани + фотограмметрия CC0 Rock Face 03)
-    const boulderGeo = trackGeo(new THREE.DodecahedronGeometry(0.44, 1));
-    const bPos = boulderGeo.attributes.position;
-    for (let i = 0; i < bPos.count; i++) {
-      const vx = bPos.getX(i);
-      const vy = bPos.getY(i);
-      const vz = bPos.getZ(i);
-      const h = Math.sin(vx * 11.7 + vy * 17.3 + vz * 23.9) * 43758.5453;
-      const frac = h - Math.floor(h);
-      const disp = 0.72 + frac * 0.52;
-      bPos.setXYZ(i, vx * disp, vy * (0.82 + frac * 0.28), vz * disp);
-    }
-    boulderGeo.computeVertexNormals();
-    const boulderMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        color: '#c9c6bc',
-        map: pbrPack.rockDiff,
-        normalMap: pbrPack.rockNor,
-        normalScale: new THREE.Vector2(0.88, 0.88),
-        roughnessMap: pbrPack.rockArm,
-        roughness: 0.94,
-        metalness: 0.03
-      })
-    );
-    const boulders = new THREE.InstancedMesh(boulderGeo, boulderMat, 64);
-    boulders.castShadow = true;
-    boulders.receiveShadow = true;
-    for (let i = 0; i < 64; i++) {
+    // Эталонные колотые известняковые скалы, валуны-укрытия мюридов и речные камни на гребнях Ичкерии
+    const forestBoulderItems = [];
+    const forestOutcropItems = [];
+    const forestCragItems = [];
+    for (let i = 0; i < 44; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const wx = -14.8 + (i / 64) * 29.6;
-      const wz = sampleRoadZ(wx) + side * (2.05 + (i % 5) * 0.48);
+      const wx = -14.8 + (i / 44) * 29.6;
+      const wz = sampleRoadZ(wx) + side * (2.05 + (i % 5) * 0.46);
       const wy = sampleForestY(wx, wz);
-      dummy.position.set(wx, wy + 0.14, wz);
-      dummy.rotation.set(i * 0.7, i * 1.3, i * 0.4);
-      dummy.scale.set(0.85 + (i % 4) * 0.35, 0.55 + (i % 3) * 0.22, 0.8 + (i % 5) * 0.25);
-      dummy.updateMatrix();
-      boulders.setMatrixAt(i, dummy.matrix);
+      const sc = 0.28 + (i % 4) * 0.08;
+      forestBoulderItems.push({
+        x: wx,
+        y: wy - 0.02,
+        z: wz,
+        scaleX: sc * (1.02 + (i % 3) * 0.14),
+        scaleY: sc * (0.72 + (i % 3) * 0.12),
+        scaleZ: sc * (0.94 + (i % 5) * 0.08),
+        rotX: ((i % 7) - 3) * 0.05,
+        rotY: i * 1.37,
+        rotZ: ((i % 5) - 2) * 0.05,
+        tintSeed: i
+      });
     }
-    boulders.instanceMatrix.needsUpdate = true;
-    scene.add(boulders);
+    for (let i = 0; i < 28; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const wx = -14.2 + (i / 28) * 28.4;
+      const rZ = sampleRoadZ(wx);
+      const wz = rZ + side * (4.4 + (i % 4) * 1.35);
+      const sCenter = Math.min(worldD * 0.5 - 2.2, rZ + 5.6);
+      if (Math.abs(wz - sCenter) < 1.85 || wz > worldD * 0.36 || wz < -worldD * 0.45) continue;
+      const wy = sampleForestY(wx, wz);
+      const sc = 0.44 + (i % 4) * 0.14;
+      forestOutcropItems.push({
+        x: wx,
+        y: wy - 0.05,
+        z: wz,
+        scaleX: sc * (1.10 + (i % 3) * 0.14),
+        scaleY: sc * (0.92 + (i % 3) * 0.16),
+        scaleZ: sc * (0.94 + (i % 2) * 0.14),
+        rotX: 0,
+        rotY: i * 1.83,
+        rotZ: 0,
+        tintSeed: i + 50
+      });
+    }
+    for (let i = 0; i < 26; i++) {
+      const wx = -14.4 + (i / 26) * 28.8;
+      const rZ = sampleRoadZ(wx);
+      const sCenter = Math.min(worldD * 0.5 - 2.2, rZ + 5.6);
+      const wz = sCenter + (i % 2 === 0 ? -1 : 1) * (0.98 + (i % 3) * 0.34);
+      if (Math.abs(wz - rZ) < 1.9 || wz > worldD * 0.42) continue;
+      const wy = sampleForestY(wx, wz);
+      const sc = 0.26 + (i % 4) * 0.08;
+      forestCragItems.push({
+        x: wx,
+        y: wy - 0.03,
+        z: wz,
+        scaleX: sc * 1.12,
+        scaleY: sc * 0.76,
+        scaleZ: sc,
+        rotY: i * 2.11,
+        tintSeed: i + 100
+      });
+    }
+    const forestRocksPack = createCaucasusHeroRocksPack({
+      outcropItems: forestOutcropItems,
+      boulderItems: forestBoulderItems,
+      cragItems: forestCragItems,
+      lod: 'forest',
+      variantCount: devProfile.isMobile ? 2 : 3,
+      mossAmount: 0.44,
+      wetness: 0.12,
+      triplanarScale: 0.85,
+      castShadow: true,
+      receiveShadow: true,
+      seasonPhase: latestPropsRef.current.forestWeather === 'snow' ? 'winter' : 'summer'
+    });
+    scene.add(forestRocksPack.group);
 
     // 3.3. МШИСТЫЕ КАМЕННЫЕ ОСЫПИ НА ЛЕСНЫХ ОВРАГАХ И БЕРЕГАХ РУЧЬЯ ИЧКЕРИИ
     const forestScree = scatterMossyScreeTalus({
@@ -1942,9 +1994,9 @@ export default function ForestAmbush3DViewport({
       outerHeroForest.setSeasonPhase(forestSeason);
       forestHeroPack.update(elapsed, { windStrength: 0.030 * forestWindBoost, sunDir: sunLight.position });
       outerHeroForest.update(elapsed, { windStrength: 0.022 * forestWindBoost, sunDir: sunLight.position });
-      if (bushMat.userData?.foliageUniforms?.uFoliageTime) {
-        bushMat.userData.foliageUniforms.uFoliageTime.value = elapsed;
-      }
+      forestUndergrowthPack.setSeasonPhase(forestSeason);
+      forestRocksPack.setSeasonPhase(forestSeason);
+      forestUndergrowthPack.update(elapsed, { windStrength: 0.026 * forestWindBoost, sunDir: sunLight.position });
       updateGrassMeadow(forestMeadow, elapsed, forestWindBoost);
       updateOrnateBanners(forestBanners, elapsed, forestWindBoost);
 
@@ -2134,6 +2186,8 @@ export default function ForestAmbush3DViewport({
       pbrPack.dispose();
       outerHeroForest.dispose();
       forestHeroPack.dispose();
+      forestUndergrowthPack.dispose();
+      forestRocksPack.dispose();
       forestMeadow.dispose();
       forestScree.dispose();
       forestRapids.dispose();

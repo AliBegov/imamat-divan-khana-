@@ -224,6 +224,12 @@ import {
   loadLocalFeedbackReports,
   saveLocalFeedbackReport
 } from '../src/game/playtestFeedbackEngine.js';
+import {
+  HERO_FLORA_AND_ROCKS_META,
+  createHeroFernGeometry,
+  createHeroMountainRockGeometry,
+  createHeroRhododendronGeometry
+} from '../src/views/shared/caucasusHeroFloraAndRocks3D.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -3675,5 +3681,62 @@ test('157. Hero Cedar & Walnut table LOD meets GPU budget and is wired across al
   for (const rel of scenes) {
     const code = fs.readFileSync(path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана', rel), 'utf8');
     assert.ok(code.includes('createCaucasusHeroForestPack'), `${rel} must use createCaucasusHeroForestPack`);
+  }
+});
+
+test('158. Hero Undergrowth (Caucasian Fern & Rhododendron) generates valid curved 3D geometry across forest and table LODs', () => {
+  assert.equal(HERO_FLORA_AND_ROCKS_META.fern.id, 'fern');
+  assert.equal(HERO_FLORA_AND_ROCKS_META.rhododendron.id, 'rhododendron');
+  assert.equal(HERO_FLORA_AND_ROCKS_META.limestoneRock.id, 'limestone_rock');
+
+  const fernForest0 = createHeroFernGeometry({ variant: 0, lod: 'forest' });
+  const fernForest1 = createHeroFernGeometry({ variant: 1, lod: 'forest' });
+  const fernTable0 = createHeroFernGeometry({ variant: 0, lod: 'table' });
+  const rhodoForest0 = createHeroRhododendronGeometry({ variant: 0, lod: 'forest' });
+  const rhodoTable0 = createHeroRhododendronGeometry({ variant: 0, lod: 'table' });
+
+  for (const geo of [fernForest0, fernTable0, rhodoForest0, rhodoTable0]) {
+    for (const attr of ['position', 'normal', 'uv', 'color', 'aWind', 'aSnowUp']) {
+      assert.ok(geo.attributes[attr], `Undergrowth geometry missing ${attr}`);
+    }
+    assert.ok(geo.index && geo.index.count > 0, 'Undergrowth geometry must be indexed');
+  }
+  assert.ok(fernTable0.index.count < fernForest0.index.count, 'Fern table LOD must be lighter than forest LOD');
+  assert.ok(rhodoTable0.index.count < rhodoForest0.index.count, 'Rhododendron table LOD must be lighter than forest LOD');
+  assert.notEqual(fernForest0.attributes.position.getX(6), fernForest1.attributes.position.getX(6));
+
+  fernForest0.dispose();
+  fernForest1.dispose();
+  fernTable0.dispose();
+  rhodoForest0.dispose();
+  rhodoTable0.dispose();
+});
+
+test('159. Hero Stratified Limestone Rocks generate valid outcrop/boulder/crag geometry and both packs are wired across all 4 WebGL2 scenes', () => {
+  for (const style of ['outcrop', 'boulder', 'crag']) {
+    const g0 = createHeroMountainRockGeometry({ style, variant: 0, lod: 'forest' });
+    const g1 = createHeroMountainRockGeometry({ style, variant: 1, lod: 'forest' });
+    const gt = createHeroMountainRockGeometry({ style, variant: 0, lod: 'table' });
+    for (const attr of ['position', 'normal', 'uv', 'color']) {
+      assert.ok(g0.attributes[attr], `Limestone ${style} missing ${attr}`);
+    }
+    assert.ok(g0.boundingBox.min.y < 0.0, `Limestone ${style} must have a sunk root skirt to avoid floating`);
+    assert.ok(g0.boundingBox.max.y > 0.3, `Limestone ${style} must have positive height above ground`);
+    assert.notEqual(g0.attributes.position.getX(4), g1.attributes.position.getX(4));
+    g0.dispose();
+    g1.dispose();
+    gt.dispose();
+  }
+
+  const scenes = [
+    'src/views/map/CaucasusTable3DViewport.jsx',
+    'src/views/tabs/GorgeCutaway3DViewport.jsx',
+    'src/views/tabs/ForestAmbush3DViewport.jsx',
+    'src/views/tabs/GunibPlateau3DViewport.jsx'
+  ];
+  for (const rel of scenes) {
+    const code = fs.readFileSync(path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана', rel), 'utf8');
+    assert.ok(code.includes('createCaucasusHeroUndergrowthPack'), `${rel} must use createCaucasusHeroUndergrowthPack`);
+    assert.ok(code.includes('createCaucasusHeroRocksPack'), `${rel} must use createCaucasusHeroRocksPack`);
   }
 });
