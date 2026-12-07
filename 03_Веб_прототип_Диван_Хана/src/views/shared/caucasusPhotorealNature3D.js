@@ -321,13 +321,13 @@ export function createStratifiedCliffRockGeometry() {
 }
 
 /**
- * Окатанные горным потоком тёмные мокрые речные валуны для порогов Терека, Сунжи, Аргуна и Койсу.
+ * Окатанные и сколотые горным потоком речные валуны (мокрая тёмно-сланцевая ватерлиния + светлая сухая макушка).
  */
 export function createRiverRapidBoulderGeometry() {
   const stones = [
-    { rx: 0.24, ry: 0.16, rz: 0.20, ox: 0.0, oy: 0.02, oz: 0.0, seed: 2.1 },
-    { rx: 0.14, ry: 0.11, rz: 0.13, ox: 0.17, oy: -0.02, oz: 0.08, seed: 5.4 },
-    { rx: 0.12, ry: 0.09, rz: 0.11, ox: -0.15, oy: -0.03, oz: -0.07, seed: 9.2 }
+    { rx: 0.23, ry: 0.13, rz: 0.19, ox: 0.0, oy: 0.01, oz: 0.0, seed: 2.1, rotY: 0.4 },
+    { rx: 0.14, ry: 0.09, rz: 0.12, ox: 0.16, oy: -0.02, oz: 0.08, seed: 5.4, rotY: 1.7 },
+    { rx: 0.11, ry: 0.08, rz: 0.10, ox: -0.14, oy: -0.03, oz: -0.07, seed: 9.2, rotY: 2.8 }
   ];
 
   const parts = stones.map((st) => {
@@ -335,20 +335,40 @@ export function createRiverRapidBoulderGeometry() {
     const pos = g.attributes.position;
     const cols = new Float32Array(pos.count * 3);
     const v = new THREE.Vector3();
+    const cY = Math.cos(st.rotY);
+    const sY = Math.sin(st.rotY);
+    // 5 плоскостей природного речного скола (окатанная верхняя грань + плоские боковые фаски)
+    const cutPlanes = [
+      { nx: 0.0, ny: 0.96, nz: 0.28, d: 0.72 },
+      { nx: 0.82, ny: 0.42, nz: 0.38, d: 0.78 },
+      { nx: -0.78, ny: 0.35, nz: -0.52, d: 0.76 },
+      { nx: 0.32, ny: 0.30, nz: -0.89, d: 0.80 },
+      { nx: -0.28, ny: 0.26, nz: 0.92, d: 0.78 }
+    ];
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
-      const n = valueNoise2D(v.x * 2.4 + st.seed, v.z * 2.4 - st.seed);
-      const rx = v.x * st.rx * (0.86 + n * 0.28) + st.ox;
-      const rz = v.z * st.rz * (0.86 + (1 - n) * 0.28) + st.oz;
-      const ry = (v.y < -0.1 ? v.y * st.ry * 1.9 - 0.08 : v.y * st.ry * (0.88 + n * 0.22)) + st.oy;
-      pos.setXYZ(i, rx, ry, rz);
+      for (let p = 0; p < cutPlanes.length; p++) {
+        const cp = cutPlanes[p];
+        const proj = v.x * cp.nx + v.y * cp.ny + v.z * cp.nz;
+        if (proj > cp.d) {
+          const ex = (proj - cp.d) * 0.82;
+          v.x -= cp.nx * ex;
+          v.y -= cp.ny * ex;
+          v.z -= cp.nz * ex;
+        }
+      }
+      const n = valueNoise2D(v.x * 2.8 + st.seed, v.z * 2.8 - st.seed);
+      const lx = v.x * st.rx * (0.88 + n * 0.24);
+      const lz = v.z * st.rz * (0.88 + (1 - n) * 0.24);
+      const ly = (v.y < -0.1 ? v.y * st.ry * 1.75 - 0.06 : v.y * st.ry * (0.88 + n * 0.20)) + st.oy;
+      pos.setXYZ(i, lx * cY - lz * sY + st.ox, ly, lx * sY + lz * cY + st.oz);
 
-      // Мокрая тёмная ватерлиния и более светлая окатанная макушка валуна
-      const dryTop = Math.max(0, Math.min(1, (v.y + 0.15) * 0.9));
-      const shade = 0.56 + dryTop * 0.42;
-      cols[i * 3] = shade * 0.94;
-      cols[i * 3 + 1] = shade * 0.98;
-      cols[i * 3 + 2] = shade * 1.02;
+      // Чёткая мокрая тёмная ватерлиния и выветренная светло-серая известняковая макушка
+      const dryTop = Math.max(0, Math.min(1, (v.y - 0.05) * 1.25));
+      const shade = 0.44 + dryTop * 0.56;
+      cols[i * 3] = shade * (0.94 + dryTop * 0.08);
+      cols[i * 3 + 1] = shade * (0.96 + dryTop * 0.06);
+      cols[i * 3 + 2] = shade * (0.98 - dryTop * 0.04);
     }
     g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     g.computeVertexNormals();
@@ -359,14 +379,14 @@ export function createRiverRapidBoulderGeometry() {
 }
 
 /**
- * GLSL V-образный пенистый бурун, обтекающий речной валун по течению (1 draw call через InstancedMesh).
+ * GLSL V-образный кружевной бурун, мягко обтекающий речной валун по течению (1 draw call через InstancedMesh).
  */
 export function createRiverBoulderFoamWakeGeometry() {
-  const geo = new THREE.PlaneGeometry(0.68, 1.16, 1, 1);
+  const geo = new THREE.PlaneGeometry(0.62, 1.24, 1, 1);
   // rotateX(+PI/2): uv.y=0 -> -Z (вверх по течению), uv.y=1 -> +Z (хвост буруна вниз по течению)
   geo.rotateX(Math.PI / 2);
   // Центрируем воротник пены (uv.y = 0.26) точно на z = 0 вокруг валуна
-  geo.translate(0, 0.0, 0.278);
+  geo.translate(0, 0.0, 0.296);
   return geo;
 }
 
@@ -377,14 +397,14 @@ export function createRiverBoulderFoamWakeMaterial({ clippingPlanes = null } = {
     depthWrite: false,
     side: THREE.DoubleSide,
     polygonOffset: true,
-    polygonOffsetFactor: -5,
-    polygonOffsetUnits: -5,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
     clipping: hasClip,
     clippingPlanes: hasClip ? clippingPlanes : [],
     uniforms: {
       uTime: { value: 0.0 },
       uLightScale: { value: 1.0 },
-      uFoamTint: { value: new THREE.Color('#eef7fc') }
+      uFoamTint: { value: new THREE.Color('#dceff5') }
     },
     vertexShader: `
       #include <common>
@@ -430,32 +450,35 @@ export function createRiverBoulderFoamWakeMaterial({ clippingPlanes = null } = {
 
       void main() {
         #include <clipping_planes_fragment>
-        // vUv.y: 0 = вверх по течению перед камнем, 1 = хвост буруна вниз по течению
         float x = (vUv.x - 0.5) * 2.0;
         float y = vUv.y;
 
-        // Мягкое затухание к краям плоскости (полностью исключает прямоугольную кромку!)
-        float edgeMask = smoothstep(1.0, 0.62, abs(x)) * smoothstep(0.0, 0.14, y) * smoothstep(1.0, 0.72, y);
+        // Плавное затухание границ без прямоугольного контура
+        float edgeMask = smoothstep(1.0, 0.45, abs(x)) * smoothstep(0.0, 0.16, y) * smoothstep(1.0, 0.66, y);
 
-        // Воротник белой пены с набегающей стороны камня (вокруг y = 0.26, без захода на макушку!)
-        float collarDist = length(vec2(x * 1.35, (y - 0.26) * 2.35));
-        float collar = smoothstep(0.66, 0.32, collarDist) * smoothstep(0.14, 0.30, collarDist);
+        // Тонкая набегающая дуга пены с передней стороны камня (без плотного белого «блина»!)
+        float collarDist = length(vec2(x * 1.45, (y - 0.24) * 2.55));
+        float collar = smoothstep(0.56, 0.34, collarDist) * smoothstep(0.18, 0.30, collarDist) * smoothstep(0.36, 0.18, y);
 
-        // Тонкий кружевной V-образный шлейф пены за камнем вниз по течению
-        float wakeY = max(0.0, y - 0.24);
-        float vSpread = 0.16 + wakeY * 0.44;
-        float vArm = exp(-pow((abs(x) - vSpread) / (0.12 + wakeY * 0.14), 2.0));
-        float centerBoil = exp(-pow(x / (0.18 + wakeY * 0.15), 2.0)) * (1.0 - smoothstep(0.26, 0.78, y)) * 0.48;
-        float tailFade = smoothstep(0.20, 0.34, y) * (1.0 - smoothstep(0.56, 0.96, y));
+        // Кружевные расходящиеся V-струи пены вниз по течению
+        float wakeY = max(0.0, y - 0.22);
+        float vSpread = 0.14 + wakeY * 0.38;
+        float vArm = exp(-pow((abs(x) - vSpread) / (0.09 + wakeY * 0.13), 2.0));
+        float centerRibbon = exp(-pow(x / (0.14 + wakeY * 0.12), 2.0)) * (1.0 - smoothstep(0.28, 0.72, y)) * 0.36;
+        float tailFade = smoothstep(0.18, 0.32, y) * (1.0 - smoothstep(0.52, 0.96, y));
 
-        float n1 = wNoise(vec2(x * 6.5 + vSeed, y * 8.5 - uTime * 3.4));
-        float n2 = wNoise(vec2(x * 13.0 - vSeed * 0.7, y * 15.0 - uTime * 4.8));
-        float froth = smoothstep(0.32, 0.80, n1 * 0.58 + n2 * 0.42);
+        // Мелкое ячеистое кружево бурной воды (3 октавы шума, бегущие вниз по потоку)
+        float n1 = wNoise(vec2(x * 7.5 + vSeed, y * 10.5 - uTime * 3.8));
+        float n2 = wNoise(vec2(x * 16.0 - vSeed * 0.7, y * 20.0 - uTime * 5.6));
+        float n3 = wNoise(vec2(x * 28.0 + vSeed * 1.3, y * 32.0 - uTime * 7.2));
+        float lace = smoothstep(0.42, 0.84, n1 * 0.48 + n2 * 0.34 + n3 * 0.18);
 
-        float alpha = clamp((collar * 0.85 + (vArm * 0.76 + centerBoil) * tailFade) * (0.42 + 0.65 * froth) * edgeMask, 0.0, 0.78);
-        if (alpha < 0.03) discard;
+        float rawMask = collar * 0.72 + (vArm * 0.68 + centerRibbon) * tailFade;
+        float alpha = clamp(rawMask * (0.24 + 0.76 * lace) * edgeMask * 0.64, 0.0, 0.48);
+        if (alpha < 0.025) discard;
 
-        vec3 col = uFoamTint * (0.72 + 0.28 * froth) * (0.34 + 0.66 * uLightScale);
+        vec3 aeratedWater = mix(vec3(0.42, 0.68, 0.72), uFoamTint, 0.45 + 0.55 * lace);
+        vec3 col = aeratedWater * (0.42 + 0.58 * uLightScale);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

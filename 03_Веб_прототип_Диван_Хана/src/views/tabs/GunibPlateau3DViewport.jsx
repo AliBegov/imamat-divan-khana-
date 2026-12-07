@@ -24,8 +24,7 @@ import {
 import {
   attachCinematicPostFX,
   createBillowingSmokeTexture,
-  createBlackPowderSmokeSystem,
-  createLayeredValleyMistTexture
+  createBlackPowderSmokeSystem
 } from '../shared/caucasusAtmosphereAndPostFX.js';
 import {
   attachUnified3DTouchControls,
@@ -48,6 +47,7 @@ import {
   disposePhotorealFortressInstance
 } from '../shared/caucasusPhotorealFortresses3D.js';
 import {
+  createHearthSmokeSystem,
   createOrnateBannerMesh,
   createSeasonalAtmosphereDriftSystem,
   createSiegeBallisticArcSystem,
@@ -489,77 +489,340 @@ export default function GunibPlateau3DViewport({
     terrainMesh.castShadow = true;
     scene.add(terrainMesh);
 
-    // 2. ОБЛАЧНОЕ МОРЕ ПОД ПЛАТО (фирменная деталь высоты 2350 м!)
-    const mistTex = trackTex(createLayeredValleyMistTexture());
+    // 2. ОБЪЁМНОЕ 360° GLSL-МОРЕ ОБЛАКОВ ПОД ПЛАТО (бесшовный кучевой океан высоты 2350 м без границ плоскостей!)
     const cloudSeaGroup = new THREE.Group();
-    const cloudGeo = trackGeo(new THREE.PlaneGeometry(14.5, 9.5));
-    const cloudMat = trackMat(
-      new THREE.MeshBasicMaterial({
-        map: mistTex,
-        color: 0xf4e3d7,
-        transparent: true,
-        opacity: 0.34,
-        depthWrite: false,
-        side: THREE.DoubleSide
-      })
-    );
-    const cloudPlanes = [];
-    for (let i = 0; i < 24; i++) {
-      const ang = (i / 24) * Math.PI * 2;
-      const rad = 12.2 + (i % 3) * 4.4;
-      const cMesh = new THREE.Mesh(cloudGeo, cloudMat);
-      cMesh.rotation.x = -Math.PI / 2;
-      cMesh.rotation.z = ang * 0.7;
-      cMesh.position.set(Math.cos(ang) * rad, 1.35 + (i % 4) * 0.38, Math.sin(ang) * rad);
-      cloudSeaGroup.add(cMesh);
-      cloudPlanes.push({ mesh: cMesh, ang, rad, speed: 0.018 + (i % 5) * 0.004, baseY: cMesh.position.y });
-    }
+    const cloudUniforms = {
+      uTime: { value: 0.0 },
+      uSunDir: { value: sunLight.position.clone().normalize() },
+      uLitColor: { value: new THREE.Color('#ffe2c6') },
+      uShadowColor: { value: new THREE.Color('#96889d') },
+      uDensity: { value: 0.74 }
+    };
+    const createCloudDeckMaterial = (layerPhase, layerScale, layerAlpha) =>
+      trackMat(
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uTime: cloudUniforms.uTime,
+            uSunDir: cloudUniforms.uSunDir,
+            uLitColor: cloudUniforms.uLitColor,
+            uShadowColor: cloudUniforms.uShadowColor,
+            uDensity: cloudUniforms.uDensity,
+            uLayerPhase: { value: layerPhase },
+            uLayerScale: { value: layerScale },
+            uLayerAlpha: { value: layerAlpha }
+          },
+          vertexShader: `
+            #include <common>
+            uniform float uTime;
+            uniform float uLayerPhase;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 pos = position;
+              vec4 wp = modelMatrix * vec4(pos, 1.0);
+              float billow = sin(wp.x * 0.13 + uTime * 0.22 + uLayerPhase) * cos(wp.z * 0.11 - uTime * 0.17);
+              wp.y += billow * 0.44;
+              vWorldPos = wp.xyz;
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            #include <common>
+            uniform float uTime;
+            uniform vec3 uSunDir;
+            uniform vec3 uLitColor;
+            uniform vec3 uShadowColor;
+            uniform float uDensity;
+            uniform float uLayerPhase;
+            uniform float uLayerScale;
+            uniform float uLayerAlpha;
+            varying vec3 vWorldPos;
+
+            float cHash(vec2 p) {
+              return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+            }
+            float cNoise(vec2 p) {
+              vec2 i = floor(p);
+              vec2 f = fract(p);
+              vec2 u = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(cHash(i), cHash(i + vec2(1.0, 0.0)), u.x),
+                mix(cHash(i + vec2(0.0, 1.0)), cHash(i + vec2(1.0, 1.0)), u.x),
+                u.y
+              );
+            }
+            float cFbm(vec2 p) {
+              float v = 0.0;
+              float a = 0.52;
+              mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+              for (int i = 0; i < 4; i++) {
+                v += a * cNoise(p);
+                p = rot * p * 2.04 + vec2(1.7, 9.2);
+                a *= 0.48;
+              }
+              return v;
+            }
+
+            void main() {
+              // Бесшовное органическое огибание скального овала Гуниба и мягкое растворение до дальних гор (без линии стыка!)
+              float mesaR = length(vec2(vWorldPos.x / 10.7, vWorldPos.z / 8.9));
+              float outerR = length(vWorldPos.xz);
+              float edgeNoise = (cFbm(vWorldPos.xz * 0.14 + vec2(uLayerPhase * 2.1, -uTime * 0.04)) - 0.5) * 6.5;
+              float innerFade = smoothstep(0.96, 1.44, mesaR + edgeNoise * 0.025);
+              float outerFade = 1.0 - smoothstep(16.5, 34.0, outerR + edgeNoise);
+              float ringMask = innerFade * outerFade;
+              if (ringMask < 0.008) discard;
+
+              vec2 drift = vec2(uTime * (0.28 + uLayerPhase * 0.06), -uTime * 0.16);
+              vec2 p = vWorldPos.xz * uLayerScale + drift + vec2(uLayerPhase * 4.7, -uLayerPhase * 3.1);
+              vec2 warp = vec2(cFbm(p * 0.72), cFbm(p * 0.72 + vec2(5.2, 1.3)));
+              float dens = cFbm(p + (warp - 0.5) * 1.45);
+              float puffs = smoothstep(0.26, 0.78, dens);
+
+              // Объёмное подсвечивание кучевых вершин со стороны солнца (направленный градиент плотности)
+              float densSun = cFbm(p + (warp - 0.5) * 1.45 + normalize(uSunDir.xz) * 0.32);
+              float topRim = clamp((dens - densSun) * 2.4 + 0.54, 0.0, 1.0);
+              float sunLift = clamp(puffs * 0.55 + topRim * 0.45, 0.0, 1.0);
+              vec3 cloudCol = mix(uShadowColor, uLitColor, sunLift);
+
+              float alpha = clamp(puffs * ringMask * uDensity * uLayerAlpha, 0.0, 0.82);
+              if (alpha < 0.015) discard;
+              gl_FragColor = vec4(cloudCol, alpha);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+            }
+          `
+        })
+      );
+
+    const cloudRingGeo = trackGeo(new THREE.RingGeometry(8.4, 58.0, 96, 18));
+    cloudRingGeo.rotateX(-Math.PI / 2);
+    const cloudLower = new THREE.Mesh(cloudRingGeo, createCloudDeckMaterial(0.0, 0.072, 0.78));
+    cloudLower.position.y = 1.52;
+    cloudLower.renderOrder = 1;
+    const cloudUpper = new THREE.Mesh(cloudRingGeo, createCloudDeckMaterial(1.4, 0.105, 0.56));
+    cloudUpper.position.y = 2.38;
+    cloudUpper.renderOrder = 2;
+    cloudSeaGroup.add(cloudLower, cloudUpper);
     scene.add(cloudSeaGroup);
 
-    // 3. ЗНАКОВЫЕ ОБЪЕКТЫ ПЛАТО ВЕРХНИЙ ГУНИБ
+    // 3. ЗНАКОВЫЕ ОБЪЕКТЫ ПЛАТО ВЕРХНИЙ ГУНИБ (КАМЕННАЯ КЛАДКА PBR, ЗУБЦЫ ВОРОТ, ТЕРРАСНЫЕ САКЛИ, МЕЧЕТЬ И МИНАРЕТ)
     const landmarkGroup = new THREE.Group();
     scene.add(landmarkGroup);
 
     const stoneWallMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x8b7e6b, roughness: 0.92, metalness: 0.05 })
+      new THREE.MeshStandardMaterial({
+        color: '#dfd9cc',
+        map: pbrPack?.rockDiff || pbrPack?.masonryDiff || null,
+        normalMap: pbrPack?.masonryNor || null,
+        normalScale: new THREE.Vector2(1.15, 1.15),
+        roughnessMap: pbrPack?.masonryArm || null,
+        roughness: 0.92,
+        metalness: 0.02
+      })
     );
     const roofMat = trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x5c5043, roughness: 0.94, metalness: 0.04 })
+      new THREE.MeshStandardMaterial({
+        color: '#736759',
+        map: pbrPack?.mudDiff || null,
+        normalMap: pbrPack?.mudNor || null,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughness: 0.95,
+        metalness: 0.02
+      })
+    );
+    const timberMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: '#4d3726', roughness: 0.88, metalness: 0.02 })
+    );
+    const windowGlowMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: '#ffe09e',
+        emissive: '#f59e0b',
+        emissiveIntensity: 1.15,
+        roughness: 0.35
+      })
+    );
+    const crescentGoldMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: '#f5c954', roughness: 0.28, metalness: 0.85 })
     );
 
-    // 3a. Каменная стена и Гунибские ворота (Восток)
-    const wallLeft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 1.45, 3.2)), stoneWallMat);
-    wallLeft.position.set(8.6, sampleGunibY(8.6, 0.1) + 0.55, 0.1);
-    wallLeft.rotation.y = 0.22;
-    wallLeft.castShadow = true;
-    wallLeft.receiveShadow = true;
-    landmarkGroup.add(wallLeft);
+    // 3a. Укреплённые Гунибские ворота (Восток): зубчатые каменные стены, бастионные пилоны и арка проезда
+    const buildCrenellatedWall = (wx, wz, length, height, thickness, rotY) => {
+      const grp = new THREE.Group();
+      const wy = sampleGunibY(wx, wz);
+      grp.position.set(wx, wy, wz);
+      grp.rotation.y = rotY;
+      const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(thickness, height + 0.45, length)), stoneWallMat);
+      body.position.y = height * 0.5 - 0.22;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      grp.add(body);
+      const coping = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(thickness + 0.10, 0.12, length + 0.08)), roofMat);
+      coping.position.y = height + 0.04;
+      grp.add(coping);
+      const merlonCount = Math.max(3, Math.floor(length / 0.62));
+      for (let m = 0; m < merlonCount; m++) {
+        const mz = -length * 0.42 + (m / Math.max(1, merlonCount - 1)) * length * 0.84;
+        const merlon = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(thickness * 0.65, 0.34, 0.34)), stoneWallMat);
+        merlon.position.set(thickness * 0.16, height + 0.22, mz);
+        merlon.castShadow = true;
+        grp.add(merlon);
+      }
+      landmarkGroup.add(grp);
+    };
+    buildCrenellatedWall(8.6, 0.05, 3.0, 1.38, 0.92, 0.22);
+    buildCrenellatedWall(8.1, 3.55, 2.8, 1.38, 0.92, -0.18);
 
-    const wallRight = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 1.45, 3.0)), stoneWallMat);
-    wallRight.position.set(8.1, sampleGunibY(8.1, 3.6) + 0.55, 3.6);
-    wallRight.rotation.y = -0.18;
-    wallRight.castShadow = true;
-    wallRight.receiveShadow = true;
-    landmarkGroup.add(wallRight);
-
-    // 3b. Аул Верхний Гуниб и Мечеть на гребне (Центр)
-    const aulHouses = [
-      [0.2, 0.2, 2.2, 1.15, 1.6],
-      [-1.5, -0.7, 1.8, 0.95, 1.4],
-      [1.8, -0.9, 1.9, 1.0, 1.4],
-      [-0.6, 1.9, 1.7, 0.9, 1.3],
-      [1.4, 1.6, 1.6, 0.85, 1.3]
-    ];
-    aulHouses.forEach(([hx, hz, w, h, d]) => {
-      const hy = sampleGunibY(hx, hz);
-      const box = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h, d)), stoneWallMat);
-      box.position.set(hx, hy + h * 0.45, hz);
-      box.castShadow = true;
-      box.receiveShadow = true;
-      const roof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w + 0.14, 0.12, d + 0.14)), roofMat);
-      roof.position.set(hx, hy + h * 0.95, hz);
-      landmarkGroup.add(box, roof);
+    // Каменный портал и перемычка самих Гунибских ворот (между двумя стенами)
+    const gateGroup = new THREE.Group();
+    const gateY = sampleGunibY(8.35, 1.82);
+    gateGroup.position.set(8.35, gateY, 1.82);
+    gateGroup.rotation.y = 0.04;
+    [-0.78, 0.78].forEach((pz) => {
+      const pylon = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.08, 2.15, 0.56)), stoneWallMat);
+      pylon.position.set(0, 0.88, pz);
+      pylon.castShadow = true;
+      pylon.receiveShadow = true;
+      gateGroup.add(pylon);
     });
+    const gateArchLintel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.12, 0.58, 2.16)), stoneWallMat);
+    gateArchLintel.position.set(0, 1.98, 0);
+    gateArchLintel.castShadow = true;
+    gateGroup.add(gateArchLintel);
+    const gateTimberBeam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.18, 0.16, 1.56)), timberMat);
+    gateTimberBeam.position.set(0, 1.66, 0);
+    gateGroup.add(gateTimberBeam);
+    [-0.72, 0.0, 0.72].forEach((mz) => {
+      const topMerlon = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.68, 0.32, 0.38)), stoneWallMat);
+      topMerlon.position.set(0.18, 2.40, mz);
+      topMerlon.castShadow = true;
+      gateGroup.add(topMerlon);
+    });
+    landmarkGroup.add(gateGroup);
+
+    // 3b. Террасный каменный Аул Верхний Гуниб (сакли с балконами, балками и окнами) + Мечеть с минаретом
+    const aulChimneys = [];
+    const buildMountainSaklya = (hx, hz, w, h, d, rotY = 0) => {
+      const hy = sampleGunibY(hx, hz);
+      const grp = new THREE.Group();
+      grp.position.set(hx, hy, hz);
+      grp.rotation.y = rotY;
+      // Заглублённый каменный цоколь + стены сухой кладки
+      const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h + 0.42, d)), stoneWallMat);
+      body.position.y = h * 0.5 - 0.18;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      grp.add(body);
+      // Плоская земляная крыша с нависающим карнизом и дубовыми балками-матицами
+      const roof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w + 0.22, 0.14, d + 0.22)), roofMat);
+      roof.position.y = h + 0.05;
+      roof.castShadow = true;
+      roof.receiveShadow = true;
+      grp.add(roof);
+      const beamCount = Math.max(3, Math.round(w * 2.2));
+      for (let b = 0; b < beamCount; b++) {
+        const bx = -w * 0.42 + (b / Math.max(1, beamCount - 1)) * w * 0.84;
+        const beam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.08, d + 0.38)), timberMat);
+        beam.position.set(bx, h - 0.04, 0);
+        grp.add(beam);
+      }
+      // Традиционная горская деревянная галерея-веранда с резными столбиками на фасадной стороне
+      const loggiaRail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w * 0.78, 0.09, 0.08)), timberMat);
+      loggiaRail.position.set(0, h * 0.52, d * 0.5 + 0.14);
+      grp.add(loggiaRail);
+      [-w * 0.36, 0, w * 0.36].forEach((px) => {
+        const post = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.07, h * 0.96, 0.07)), timberMat);
+        post.position.set(px, h * 0.5, d * 0.5 + 0.14);
+        grp.add(post);
+      });
+      // Тёплые светящиеся окна сакли на двух фасадах
+      [-w * 0.24, w * 0.24].forEach((wx) => {
+        const winFront = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.28, 0.06)), windowGlowMat);
+        winFront.position.set(wx, h * 0.62, d * 0.5 + 0.01);
+        const winBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 0.24, 0.06)), windowGlowMat);
+        winBack.position.set(wx, h * 0.60, -d * 0.5 - 0.01);
+        grp.add(winFront, winBack);
+      });
+      // Каменный дымоход на крыше
+      const chimney = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.36, 0.24)), stoneWallMat);
+      chimney.position.set(w * 0.28, h + 0.24, -d * 0.22);
+      grp.add(chimney);
+      aulChimneys.push({ x: hx + w * 0.24, y: hy + h + 0.44, z: hz - d * 0.18 });
+      landmarkGroup.add(grp);
+    };
+
+    [
+      [-1.55, -0.75, 1.85, 0.96, 1.38, 0.18],
+      [1.92, -0.95, 1.92, 1.02, 1.40, -0.22],
+      [-0.78, 1.95, 1.72, 0.92, 1.28, 0.12],
+      [1.52, 1.65, 1.65, 0.88, 1.26, -0.15]
+    ].forEach(([hx, hz, w, h, d, ry]) => buildMountainSaklya(hx, hz, w, h, d, ry));
+
+    // Соборная каменная Мечеть Верхнего Гуниба с арочным портиком и восьмигранным минаретом (Центр плато)
+    const mosqueGroup = new THREE.Group();
+    const mosqueY = sampleGunibY(0.18, 0.18);
+    mosqueGroup.position.set(0.18, mosqueY, 0.18);
+    mosqueGroup.rotation.y = 0.08;
+    const mosqueHall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.35, 1.55, 1.75)), stoneWallMat);
+    mosqueHall.position.y = 0.62;
+    mosqueHall.castShadow = true;
+    mosqueHall.receiveShadow = true;
+    const mosqueCornice = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.56, 0.16, 1.96)), roofMat);
+    mosqueCornice.position.y = 1.44;
+    mosqueCornice.castShadow = true;
+    const mosqueDome = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.68, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55)), roofMat);
+    mosqueDome.position.set(0, 1.48, 0);
+    mosqueDome.castShadow = true;
+    const domeFinial = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.025, 0.04, 0.42, 8)), crescentGoldMat);
+    domeFinial.position.set(0, 2.28, 0);
+    // Трёхарочный входной портик мечети
+    [-0.72, 0.0, 0.72].forEach((ax) => {
+      const win = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.32, 0.48, 0.08)), windowGlowMat);
+      win.position.set(ax, 0.72, 0.88);
+      mosqueGroup.add(win);
+    });
+    // Стройный восьмигранный каменный минарет с деревянной галереей (шерефе) и золотым навершием
+    const minaretBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.66, 0.95, 0.66)), stoneWallMat);
+    minaretBase.position.set(-1.12, 0.35, 0.64);
+    minaretBase.castShadow = true;
+    const minaretShaft = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.22, 0.30, 2.35, 8)), stoneWallMat);
+    minaretShaft.position.set(-1.12, 1.95, 0.64);
+    minaretShaft.castShadow = true;
+    const minaretBalcony = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.34, 0.28, 0.22, 8)), timberMat);
+    minaretBalcony.position.set(-1.12, 2.86, 0.64);
+    const minaretCap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.26, 0.64, 8)), roofMat);
+    minaretCap.position.set(-1.12, 3.38, 0.64);
+    minaretCap.castShadow = true;
+    const minaretFinial = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.02, 0.03, 0.38, 6)), crescentGoldMat);
+    minaretFinial.position.set(-1.12, 3.84, 0.64);
+    mosqueGroup.add(
+      mosqueHall,
+      mosqueCornice,
+      mosqueDome,
+      domeFinial,
+      minaretBase,
+      minaretShaft,
+      minaretBalcony,
+      minaretCap,
+      minaretFinial
+    );
+    landmarkGroup.add(mosqueGroup);
+
+    // Лёгкий дымок из очагов каменных саклей аула Верхний Гуниб
+    const gunibHearthSmoke = createHearthSmokeSystem({
+      chimneys: aulChimneys,
+      maxChimneys: 8,
+      puffsPerChimney: 7,
+      baseScale: 0.26,
+      riseHeight: 1.85,
+      windX: 0.62,
+      windZ: -0.22,
+      speed: 0.20,
+      opacity: 0.38
+    });
+    scene.add(gunibHearthSmoke.mesh);
 
     const gunibTower = createPhotorealVainakhTowerInstance({ scale: 0.95, castShadow: true });
     gunibTower.position.set(0.6, sampleGunibY(0.6, -1.6) - 0.12, -1.6);
@@ -1253,8 +1516,9 @@ export default function GunibPlateau3DViewport({
         skyUniforms.uHorizonColor.value.set('#223250');
         skyUniforms.uTintColor.value.set('#4c648f');
         skyUniforms.uNightFactor.value = 0.92;
-        cloudMat.color.setHex(0x526585);
-        cloudMat.opacity = 0.28;
+        cloudUniforms.uLitColor.value.set('#63799c');
+        cloudUniforms.uShadowColor.value.set('#222e48');
+        cloudUniforms.uDensity.value = 0.62;
       } else if (lm === 'mist') {
         sunLight.color.setHex(0xdfe6ee);
         sunLight.intensity = 1.5;
@@ -1264,8 +1528,9 @@ export default function GunibPlateau3DViewport({
         skyUniforms.uHorizonColor.value.set('#c4d0da');
         skyUniforms.uTintColor.value.set('#dce4ec');
         skyUniforms.uNightFactor.value = 0.0;
-        cloudMat.color.setHex(0xe8eef4);
-        cloudMat.opacity = 0.46;
+        cloudUniforms.uLitColor.value.set('#eef4f8');
+        cloudUniforms.uShadowColor.value.set('#9caab8');
+        cloudUniforms.uDensity.value = 0.94;
       } else if (lm === 'day') {
         sunLight.color.setHex(0xfff1d6);
         sunLight.intensity = 2.45;
@@ -1275,8 +1540,9 @@ export default function GunibPlateau3DViewport({
         skyUniforms.uHorizonColor.value.set('#9ec2dc');
         skyUniforms.uTintColor.value.set('#ffffff');
         skyUniforms.uNightFactor.value = 0.0;
-        cloudMat.color.setHex(0xf4f7fa);
-        cloudMat.opacity = 0.26;
+        cloudUniforms.uLitColor.value.set('#f8fbfe');
+        cloudUniforms.uShadowColor.value.set('#96acc2');
+        cloudUniforms.uDensity.value = 0.64;
       } else {
         // Фирменный золотисто-розовый рассвет над облаками (25 августа 1859)
         sunLight.color.setHex(0xffb87a);
@@ -1287,20 +1553,18 @@ export default function GunibPlateau3DViewport({
         skyUniforms.uHorizonColor.value.set('#e8b28c');
         skyUniforms.uTintColor.value.set('#ffd9ba');
         skyUniforms.uNightFactor.value = 0.0;
-        cloudMat.color.setHex(0xf6dfd0);
-        cloudMat.opacity = 0.34;
+        cloudUniforms.uLitColor.value.set('#ffe2c6');
+        cloudUniforms.uShadowColor.value.set('#96889d');
+        cloudUniforms.uDensity.value = 0.78;
       }
 
-      // Плывущее море облаков под обрывом
-      for (let i = 0; i < cloudPlanes.length; i++) {
-        const cp = cloudPlanes[i];
-        cp.ang += cp.speed * dt;
-        cp.mesh.position.set(
-          Math.cos(cp.ang) * cp.rad,
-          cp.baseY + Math.sin(elapsed * 0.6 + i) * 0.16,
-          Math.sin(cp.ang) * cp.rad
-        );
-      }
+      // Бесшовное течение объёмного моря облаков и дымка саклей
+      cloudUniforms.uTime.value = elapsed;
+      cloudUniforms.uSunDir.value.copy(sunLight.position).normalize();
+      gunibHearthSmoke.update(elapsed, {
+        windBoost: lm === 'mist' ? 0.72 : 1.05,
+        opacity: lm === 'night' ? 0.24 : 0.38
+      });
 
       // Обновляем живые позиции 3 штурмовых колонн Барятинского
       const liveCols = gunibStateRef.current?.columns || [];
@@ -1401,6 +1665,7 @@ export default function GunibPlateau3DViewport({
       gunibHeroForest.dispose();
       gunibUndergrowthPack.dispose();
       gunibRocksPack.dispose();
+      gunibHearthSmoke.dispose();
       trackedGeos.forEach((g) => g.dispose?.());
       trackedMats.forEach((m) => m.dispose?.());
       trackedTex.forEach((tx) => tx.dispose?.());

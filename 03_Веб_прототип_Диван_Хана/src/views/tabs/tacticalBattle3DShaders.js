@@ -333,6 +333,17 @@ export function applyBattleTerrainPBRShader(
           mudEarth = scanMud * vec3(0.96, 0.89, 0.80) * (0.88 + 0.24 * microN);
         }
 
+        // Выразительные слоистые известняковые пласты Дагестана на отвесных стенах ущелий и плато Гуниб
+        float steepCliff = smoothstep(0.34, 0.72, slope);
+        float strataCoord = wp.y * 2.15 + bFbm(wp.xz * 0.26) * 2.4 + (wp.x * 0.08 - wp.z * 0.06);
+        float strataWave = sin(strataCoord * 3.14159) * 0.5 + 0.5;
+        float strataFissure = pow(1.0 - abs(fract(strataCoord * 0.85) * 2.0 - 1.0), 7.5);
+        float vertWeather = smoothstep(0.25, 0.82, bFbm(vec2(wp.x * 0.95 + wp.z * 0.85, wp.y * 0.22)));
+        vec3 paleLimestone = mix(vec3(0.38, 0.34, 0.29), vec3(0.62, 0.56, 0.47), strataWave);
+        paleLimestone = mix(paleLimestone, vec3(0.26, 0.24, 0.22), vertWeather * 0.36);
+        paleLimestone *= (1.0 - strataFissure * 0.38);
+        cliffCol = mix(cliffCol, paleLimestone * (0.86 + 0.26 * microN), steepCliff * 0.50);
+
         float distRedoubt = length((wp.xz - vec2(7.8, 0.0)) * vec2(0.65, 0.55));
         float distSap = exp(-pow((wp.x - 4.2) * 0.38, 2.0) - pow(wp.z * 0.55, 2.0));
         float distAul = length((wp.xz - vec2(-5.6, -0.4)) * vec2(0.6, 0.55));
@@ -416,7 +427,7 @@ export function applyBattleTerrainPBRShader(
       );
   };
   material.customProgramCacheKey = () =>
-    `imamat_battle_pbr_${isForest ? 'forest' : 'gorge'}_${pbrPack ? 'scan' : 'proc'}_v3`;
+    `imamat_battle_pbr_${isForest ? 'forest' : 'gorge'}_${pbrPack ? 'scan' : 'proc'}_v4`;
   return material;
 }
 
@@ -690,55 +701,73 @@ export function createCanyonRiverMaterial(
       void main() {
         #include <clipping_planes_fragment>
         vec2 flowUv1 = uIsStream > 0.5
-          ? vec2(vWorldPos.x * 1.4 - uTime * 1.9, vWorldPos.z * 2.1)
-          : vec2(vWorldPos.x * 1.8, vWorldPos.z * 1.15 - uTime * 2.05);
+          ? vec2(vWorldPos.x * 1.45 - uTime * 1.85, vWorldPos.z * 2.25)
+          : vec2(vWorldPos.x * 1.85, vWorldPos.z * 1.15 - uTime * 2.0);
         vec2 flowUv2 = uIsStream > 0.5
-          ? vec2(vWorldPos.x * 2.8 - uTime * 2.6, vWorldPos.z * 3.6 + 1.1)
-          : vec2(vWorldPos.x * 3.4 + 1.3, vWorldPos.z * 2.35 - uTime * 2.85);
+          ? vec2(vWorldPos.x * 3.1 - uTime * 2.75, vWorldPos.z * 4.1 + 1.1)
+          : vec2(vWorldPos.x * 3.6 + 1.3, vWorldPos.z * 2.45 - uTime * 2.85);
+        vec2 flowUv3 = uIsStream > 0.5
+          ? vec2(vWorldPos.x * 6.4 - uTime * 3.9, vWorldPos.z * 7.8 - 0.7)
+          : vec2(vWorldPos.x * 7.2 - 0.9, vWorldPos.z * 5.2 - uTime * 4.1);
         float n1 = wNoise(flowUv1);
-        float n2 = wNoise(flowUv2);
-        float wave = n1 * 0.58 + n2 * 0.42;
+        float n2 = wNoise(flowUv2 + vec2(n1 * 0.45, -n1 * 0.35));
+        float n3 = wNoise(flowUv3);
+        float wave = n1 * 0.46 + n2 * 0.36 + n3 * 0.18;
 
-        vec3 norm = normalize(vec3((n1 - 0.5) * 0.58, 1.0, (n2 - 0.5) * 0.58));
+        // Многослойные направленные нормали горного потока (живая рябь и блики!)
+        vec3 norm = normalize(vec3(
+          (n1 - 0.5) * 0.42 + (n3 - 0.5) * 0.24,
+          1.0,
+          (n2 - 0.5) * 0.42 + (n3 - 0.5) * 0.22
+        ));
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
         float ndv = max(0.0, dot(viewDir, norm));
-        float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 3.8);
+        float fresnel = 0.03 + 0.97 * pow(1.0 - ndv, 4.2);
 
-        // Оценка глубины и ширины русла (каньон или лесной ручей)
+        // Оценка глубины и ширины русла (каньон Койсу или горный ручей Ичкерии)
         float centerFactor = 0.7;
-        float bankFoam = 0.0;
+        float bankProximity = 0.0;
         if (uIsStream > 0.5) {
           float sEdge = min(vRiverUv.y, 1.0 - vRiverUv.y) * 2.0;
-          centerFactor = smoothstep(0.0, 0.85, sEdge);
-          bankFoam = (1.0 - smoothstep(0.08, 0.42, sEdge)) * 0.46;
+          centerFactor = smoothstep(0.0, 0.88, sEdge);
+          bankProximity = 1.0 - smoothstep(0.06, 0.38, sEdge);
         } else {
           float riverAxis = 0.45 + sin(vWorldPos.z * 0.22) * 1.05;
           float bankDist = abs(vWorldPos.x - riverAxis);
-          centerFactor = smoothstep(2.0, 0.2, bankDist);
-          bankFoam = smoothstep(0.65, 1.75, bankDist) * 0.42;
+          centerFactor = smoothstep(2.0, 0.18, bankDist);
+          bankProximity = smoothstep(0.68, 1.78, bankDist);
         }
 
-        // Преломление галечного русла под прозрачными мелководьями + Бера–Ламберт
-        vec3 bedCol = vec3(0.24, 0.22, 0.18);
+        // Преломление галечного русла + солнечные каустики на мелководье + Бера–Ламберт
+        vec3 bedCol = vec3(0.20, 0.19, 0.15);
         if (uHasPbr > 0.5) {
-          bedCol = texture2D(uRockDiff, vWorldPos.xz * 0.48 + norm.xz * 0.12).rgb * vec3(0.82, 0.86, 0.78);
+          bedCol = texture2D(uRockDiff, vWorldPos.xz * 0.58 + norm.xz * 0.14).rgb * vec3(0.76, 0.80, 0.72);
         }
-        float depth = centerFactor * 1.25;
-        vec3 beerLambert = exp(-depth * vec3(2.35, 0.92, 0.72));
-        vec3 glacialCol = mix(uShallowColor, uDeepColor, clamp(centerFactor * 0.85 + wave * 0.18, 0.0, 1.0));
-        vec3 waterCol = mix(glacialCol, bedCol, beerLambert * 0.88);
+        float causticA = 1.0 - abs(wNoise(flowUv2 * 1.45) * 2.0 - 1.0);
+        float causticB = 1.0 - abs(wNoise(flowUv3 * 0.88 + vec2(0.4, 0.7)) * 2.0 - 1.0);
+        float caustics = pow(max(0.0, causticA * causticB), 2.4) * (1.0 - centerFactor * 0.45);
+        bedCol += uSunColor * caustics * 0.38;
 
-        // Отражение облачного неба Pure Sky по Френелю
-        vec3 skyRefl = vec3(0.56, 0.74, 0.88);
+        float depth = 0.18 + centerFactor * (uIsStream > 0.5 ? 0.95 : 1.45);
+        vec3 beerLambert = exp(-depth * vec3(2.45, 0.95, 0.76));
+        vec3 glacialCol = mix(uShallowColor, uDeepColor, clamp(centerFactor * 0.88 + wave * 0.16, 0.0, 1.0));
+        vec3 waterCol = mix(glacialCol, bedCol, beerLambert * 0.82);
+
+        // Отражение неба Pure Sky по Френелю (с лесной тенью в чащобе Ичкерии)
+        vec3 skyRefl = vec3(0.42, 0.62, 0.76);
         if (uHasSky > 0.5) {
           vec3 reflDir = reflect(-viewDir, norm);
           float ru = atan(reflDir.z, reflDir.x) / 6.28318530718 + 0.5;
           float rv = asin(clamp(reflDir.y, -1.0, 1.0)) / 3.14159265359 + 0.5;
           skyRefl = texture2D(uSkyTex, vec2(ru, rv)).rgb;
         }
-        waterCol = mix(waterCol, skyRefl, fresnel * 0.65);
+        if (uIsStream > 0.5) {
+          // Тёплая тень крон буково-орехового леса смягчает зеркальность ручья
+          skyRefl = mix(skyRefl, vec3(0.18, 0.30, 0.22), 0.34);
+        }
+        waterCol = mix(waterCol, skyRefl, fresnel * (uIsStream > 0.5 ? 0.48 : 0.62));
 
-        // V-образный бурун за опорами каменного моста через Койсу + пенные перекаты
+        // V-образный бурун за опорами каменного моста через Койсу + кружевные нити пены на перекатах
         float bridgeWake = 0.0;
         if (uIsStream < 0.5) {
           float bdz = vWorldPos.z - uBridgePos.y;
@@ -750,18 +779,24 @@ export function createCanyonRiverMaterial(
           }
         }
 
-        float rapids = smoothstep(0.56, 0.86, wave + bankFoam + bridgeWake * 0.75);
-        waterCol = mix(waterCol, vec3(0.86, 0.92, 0.96), rapids * 0.68);
+        // Тонкое живое кружево пены (никогда не сплошная белая полоса!)
+        float foamLace = smoothstep(0.56, 0.88, n2 * 0.55 + n3 * 0.45);
+        float bankFoam = bankProximity * (0.28 + 0.72 * foamLace) * 0.48;
+        float rapidStreaks = smoothstep(0.68, 0.92, wave + bridgeWake * 0.72) * (0.45 + 0.55 * foamLace) * 0.56;
+        float foamMask = clamp(bankFoam + rapidStreaks, 0.0, 0.62);
+        waterCol = mix(waterCol, vec3(0.84, 0.91, 0.94), foamMask);
 
         vec3 halfVec = normalize(uSunDir + viewDir);
-        float spec = pow(max(0.0, dot(norm, halfVec)), 72.0);
-        waterCol += uSunColor * spec * 0.88;
+        float spec = pow(max(0.0, dot(norm, halfVec)), 96.0);
+        waterCol += uSunColor * spec * 1.15;
 
-        float alpha = mix(0.68, 0.94, 1.0 - beerLambert.r * 0.62);
+        float alpha = mix(0.66, 0.95, 1.0 - beerLambert.r * 0.64);
         if (uIsStream > 0.5) {
-          alpha *= smoothstep(0.0, 0.16, min(vRiverUv.y, 1.0 - vRiverUv.y) * 2.0);
+          alpha *= smoothstep(0.0, 0.18, min(vRiverUv.y, 1.0 - vRiverUv.y) * 2.0);
         }
         gl_FragColor = vec4(waterCol, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });

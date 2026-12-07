@@ -1193,10 +1193,10 @@ export default function CaucasusTable3DViewport({
 
     const riverBoulderGeo = createRiverRapidBoulderGeometry();
     const riverBoulderMat = new THREE.MeshStandardMaterial({
-      color: '#5a6369',
+      color: '#868e93',
       map: pbrPack.rockDiff,
       normalMap: pbrPack.rockNor,
-      normalScale: new THREE.Vector2(0.88, 0.88),
+      normalScale: new THREE.Vector2(0.86, 0.86),
       vertexColors: true,
       roughness: 0.34,
       metalness: 0.08
@@ -1206,7 +1206,7 @@ export default function CaucasusTable3DViewport({
       riverBoulderMat,
       Math.max(1, riverRapidPoints.length)
     );
-    riverBoulderInstanced.castShadow = true;
+    riverBoulderInstanced.castShadow = false;
     riverBoulderInstanced.receiveShadow = true;
 
     const riverFoamWakeGeo = createRiverBoulderFoamWakeGeometry();

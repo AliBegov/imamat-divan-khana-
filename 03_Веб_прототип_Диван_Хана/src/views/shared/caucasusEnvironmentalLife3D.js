@@ -394,10 +394,10 @@ export function createRiverSpraySplashSystem({
         worldCenter.y -= 0.5 * uGravity * arcT * arcT;
         worldCenter.y = max(aOrigin.y - 0.02, worldCenter.y);
 
-        float sz = uSize * aSeed.y * (vMist > 0.5 ? (1.6 + t * 2.1) : (0.55 + sin(t * 3.14159) * 0.75));
+        float sz = uSize * aSeed.y * (vMist > 0.5 ? (1.05 + t * 1.15) : (0.36 + sin(t * 3.14159) * 0.42));
         vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-        vec3 wp = worldCenter + camRight * (position.x * sz) + camUp * (position.y * sz * (vMist > 0.5 ? 1.0 : 1.35));
+        vec3 wp = worldCenter + camRight * (position.x * sz) + camUp * (position.y * sz * (vMist > 0.5 ? 0.92 : 1.18));
 
         vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
         gl_Position = projectionMatrix * mvPosition;
@@ -415,15 +415,18 @@ export function createRiverSpraySplashSystem({
 
       void main() {
         #include <clipping_planes_fragment>
-        float d = length(vUv * 2.0 - 1.0);
+        vec2 p = vUv * 2.0 - 1.0;
+        float d = length(p);
         if (d > 1.0) discard;
 
-        float lifeEnv = smoothstep(0.0, 0.12, vLife) * (1.0 - smoothstep(0.58, 1.0, vLife));
-        float shape = vMist > 0.5 ? smoothstep(1.0, 0.10, d) * 0.54 : smoothstep(1.0, 0.18, d) * 0.94;
+        float lifeEnv = smoothstep(0.0, 0.15, vLife) * (1.0 - smoothstep(0.50, 1.0, vLife));
+        // Деликатная водяная пыль и мелкие искрящиеся капли (без плотных белых кружков!)
+        float wispBreak = 0.68 + 0.32 * sin(p.x * 7.5 + vLife * 5.0) * cos(p.y * 7.5 - vLife * 4.0);
+        float shape = vMist > 0.5 ? pow(1.0 - d, 2.2) * 0.28 * wispBreak : pow(1.0 - d, 1.8) * 0.62;
         float alpha = shape * lifeEnv;
-        if (alpha < 0.02) discard;
+        if (alpha < 0.015) discard;
 
-        vec3 col = uTint * (0.54 + 0.54 * uLightScale);
+        vec3 col = uTint * (0.48 + 0.48 * uLightScale);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -472,13 +475,13 @@ export function createRiverRapidsAndBoulders({
 
   const boulderGeo = createRiverRapidBoulderGeometry();
   const boulderMat = new THREE.MeshStandardMaterial({
-    color: '#525c62',
+    color: '#889094',
     map: pbrPack?.rockDiff || null,
     normalMap: pbrPack?.rockNor || null,
-    normalScale: new THREE.Vector2(0.92, 0.92),
+    normalScale: new THREE.Vector2(0.86, 0.86),
     vertexColors: true,
-    roughness: 0.28,
-    metalness: 0.1,
+    roughness: 0.34,
+    metalness: 0.08,
     clippingPlanes: clippingPlanes || undefined
   });
 
@@ -487,7 +490,7 @@ export function createRiverRapidsAndBoulders({
 
   const count = Math.max(1, points.length);
   const boulderInst = new THREE.InstancedMesh(boulderGeo, boulderMat, count);
-  boulderInst.castShadow = true;
+  boulderInst.castShadow = false;
   boulderInst.receiveShadow = true;
   boulderInst.frustumCulled = false;
 

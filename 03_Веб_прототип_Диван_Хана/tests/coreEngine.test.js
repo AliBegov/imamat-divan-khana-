@@ -3740,3 +3740,20 @@ test('159. Hero Stratified Limestone Rocks generate valid outcrop/boulder/crag g
     assert.ok(code.includes('createCaucasusHeroRocksPack'), `${rel} must use createCaucasusHeroRocksPack`);
   }
 });
+
+test('160. Mountain water caustics/ACES shader, stratified limestone cliffs, and Upper Gunib volumetric cloud sea & stone architecture are wired cleanly', () => {
+  const shaderCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/tacticalBattle3DShaders.js'),
+    'utf8'
+  );
+  assert.ok(shaderCode.includes('causticA') && shaderCode.includes('tonemapping_fragment'), 'River shader must include caustics and ACES tonemapping');
+  assert.ok(shaderCode.includes('paleLimestone') && shaderCode.includes('strataFissure'), 'Battle terrain shader must include steep Dagestan limestone cliff strata');
+
+  const gunibCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/GunibPlateau3DViewport.jsx'),
+    'utf8'
+  );
+  assert.ok(gunibCode.includes('createCloudDeckMaterial') && gunibCode.includes('mesaR'), 'Gunib must use volumetric 360 cloud sea shader');
+  assert.ok(gunibCode.includes('buildCrenellatedWall') && gunibCode.includes('buildMountainSaklya'), 'Gunib must build crenellated gate walls and mountain saklyas');
+  assert.ok(gunibCode.includes('minaretShaft') && gunibCode.includes('createHearthSmokeSystem'), 'Gunib must include Mosque minaret and rising hearth smoke');
+});

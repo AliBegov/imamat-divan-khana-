@@ -663,11 +663,11 @@ export default function ForestAmbush3DViewport({
     const forestRapids = createRiverRapidsAndBoulders({
       points: streamRapidPts,
       pbrPack,
-      boulderScaleMult: 0.98,
-      wakeScaleMult: 1.15,
-      dropletSize: 0.115,
-      maxLift: 0.52,
-      sprayPerPoint: 12,
+      boulderScaleMult: 0.72,
+      wakeScaleMult: 0.86,
+      dropletSize: 0.068,
+      maxLift: 0.34,
+      sprayPerPoint: 8,
       isMobile: devProfile.isMobileGPU
     });
     scene.add(forestRapids.group);
