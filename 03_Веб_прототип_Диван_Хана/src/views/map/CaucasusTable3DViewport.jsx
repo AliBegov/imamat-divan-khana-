@@ -19,15 +19,11 @@ import {
   createLayeredValleyMistTexture
 } from '../shared/caucasusAtmosphereAndPostFX.js';
 import {
-  createBeechFoliageAtlasTexture,
-  createConiferBoughAtlasTexture,
   createFernUndergrowthTexture,
   createFoliageCardMaterial,
-  createRealisticBeechCanopyGeometry,
-  createRealisticConiferGeometry,
-  createRealisticTrunkGeometry,
   createUndergrowthBushGeometry
 } from '../shared/caucasusFoliageAndUnits3D.js';
+import { createCaucasusHeroForestPack } from '../shared/caucasusHeroTrees3D.js';
 import {
   playHistoricalSound,
   playSpatialBattleSound,
@@ -67,7 +63,6 @@ import {
   updatePhotorealFortressFlags
 } from '../shared/caucasusPhotorealFortresses3D.js';
 import {
-  createBarkPbrMaterials,
   createPhotorealSignalBeaconInstance,
   createRiverBoulderFoamWakeGeometry,
   createRiverBoulderFoamWakeMaterial,
@@ -1092,32 +1087,51 @@ export default function CaucasusTable3DViewport({
     });
 
     const allBroadleaf = [...beechPositions, ...riparianPositions];
-
-    const beechAtlasTex = createBeechFoliageAtlasTexture();
-    const pineAtlasTex = createConiferBoughAtlasTexture();
     const fernAtlasTex = createFernUndergrowthTexture();
-    const barkMats = createBarkPbrMaterials();
 
-    const trunkGeo = createRealisticTrunkGeometry({ isPine: false });
-    const pineTrunkGeo = createRealisticTrunkGeometry({ isPine: true });
-    const trunkInstanced = new THREE.InstancedMesh(trunkGeo, barkMats.beechBarkMat, allBroadleaf.length);
-    const pineTrunkInstanced = new THREE.InstancedMesh(pineTrunkGeo, barkMats.pineBarkMat, pinePositions.length);
-    trunkInstanced.castShadow = true;
-    trunkInstanced.receiveShadow = true;
-    pineTrunkInstanced.castShadow = true;
-    pineTrunkInstanced.receiveShadow = true;
-
-    const crownGeo = createRealisticBeechCanopyGeometry();
-    const crownMat = createFoliageCardMaterial({ map: beechAtlasTex, windStrength: 0.022, isPine: false });
-    const beechCrownInstanced = new THREE.InstancedMesh(crownGeo, crownMat, allBroadleaf.length);
-    beechCrownInstanced.castShadow = true;
-    beechCrownInstanced.receiveShadow = true;
-
-    const pineGeo = createRealisticConiferGeometry();
-    const pineMat = createFoliageCardMaterial({ map: pineAtlasTex, windStrength: 0.016, isPine: true });
-    const pineInstanced = new THREE.InstancedMesh(pineGeo, pineMat, pinePositions.length);
-    pineInstanced.castShadow = true;
-    pineInstanced.receiveShadow = true;
+    // Эталонные ботанические леса Кавказа (Кавказский грецкий орех + Кавказский кедр, 1024² PBR + Normal + SSS + снег по лапам)
+    const tableWalnutItems = allBroadleaf.map((tp, idx) => {
+      const sc = tp.scale * 0.76;
+      return {
+        x: tp.wx,
+        y: tp.wy - 0.09,
+        z: tp.wz,
+        scaleX: sc * 1.04,
+        scaleY: sc * (0.96 + (idx % 3) * 0.05),
+        scaleZ: sc * 1.04,
+        rotX: ((idx % 3) - 1) * 0.032,
+        rotY: idx * 0.95,
+        rotZ: (((idx + 1) % 3) - 1) * 0.032,
+        tintSeed: tp.tintSeed
+      };
+    });
+    const tableCedarItems = pinePositions.map((pp, idx) => {
+      const sc = pp.scale * 0.84;
+      return {
+        x: pp.wx,
+        y: pp.wy - 0.09,
+        z: pp.wz,
+        scaleX: sc * 0.96,
+        scaleY: sc * (0.96 + (idx % 3) * 0.10),
+        scaleZ: sc * 0.96,
+        rotX: ((idx % 3) - 1) * 0.028,
+        rotY: idx * 0.73,
+        rotZ: 0,
+        tintSeed: pp.tintSeed
+      };
+    });
+    const heroForestPack = createCaucasusHeroForestPack({
+      cedarItems: tableCedarItems,
+      walnutItems: tableWalnutItems,
+      lod: 'table',
+      variantCount: devProfile.isMobile ? 2 : 3,
+      windStrength: 0.024,
+      sunDirection: sunLight.position.clone().normalize(),
+      castShadow: true,
+      receiveShadow: true,
+      useCustomDepth: !devProfile.isMobile,
+      seasonPhase: initialPhase
+    });
 
     const undergrowthGeo = createUndergrowthBushGeometry();
     const undergrowthMat = createFoliageCardMaterial({ map: fernAtlasTex, windStrength: 0.014, isPine: false });
@@ -1169,26 +1183,6 @@ export default function CaucasusTable3DViewport({
     riverFoamWakeInstanced.renderOrder = 2;
 
     const dummy = new THREE.Object3D();
-    allBroadleaf.forEach((tp, idx) => {
-      const sc = tp.scale * 0.78;
-      const rotY = idx * 0.95;
-      dummy.position.set(tp.wx, tp.wy - 0.09, tp.wz);
-      dummy.scale.set(sc * 1.06, sc, sc * 1.06);
-      dummy.rotation.set(((idx % 3) - 1) * 0.035, rotY, (((idx + 1) % 3) - 1) * 0.035);
-      dummy.updateMatrix();
-      trunkInstanced.setMatrixAt(idx, dummy.matrix);
-      beechCrownInstanced.setMatrixAt(idx, dummy.matrix);
-    });
-
-    pinePositions.forEach((pp, idx) => {
-      const sc = pp.scale * 0.82;
-      dummy.position.set(pp.wx, pp.wy - 0.09, pp.wz);
-      dummy.scale.set(sc * 0.94, sc * (0.96 + (idx % 3) * 0.11), sc * 0.94);
-      dummy.rotation.set(((idx % 3) - 1) * 0.03, idx * 0.73, 0);
-      dummy.updateMatrix();
-      pineTrunkInstanced.setMatrixAt(idx, dummy.matrix);
-      pineInstanced.setMatrixAt(idx, dummy.matrix);
-    });
 
     undergrowthPositions.forEach((up, idx) => {
       const sc = up.scale * 0.74;
@@ -1228,38 +1222,10 @@ export default function CaucasusTable3DViewport({
     });
     dummy.rotation.order = 'XYZ';
 
-    // Реалистичная природная палитра кавказской листвы, хвои и подлеска под все 4 сезона (Весна/Лето/Осень/Зима)
+    // Сезонная палитра эталонных лесов (Весна / Лето / Золотая осень ореха / Зима со снегом по лапам кедра) и подлеска
     const applySeasonalFoliagePalette = (phase) => {
+      heroForestPack.setSeasonPhase(phase);
       const col = new THREE.Color();
-      const springPalette = ['#63b03e', '#7ac74e', '#8cd25e', '#53a038', '#a2da6c'];
-      const summerPalette = ['#5c9241', '#6ca049', '#4e8338', '#78a94e', '#629544'];
-      const autumnPalette = ['#d66b1d', '#e58e26', '#b83f18', '#798c2b', '#e2ad2c'];
-      const winterPalette = ['#93a4b5', '#b0becb', '#738494', '#8697a6', '#c5d1dc'];
-      const pal =
-        phase === 'winter'
-          ? winterPalette
-          : phase === 'autumn'
-          ? autumnPalette
-          : phase === 'spring'
-          ? springPalette
-          : summerPalette;
-
-      allBroadleaf.forEach((tp, idx) => {
-        col.set(pal[tp.tintSeed % pal.length]);
-        beechCrownInstanced.setColorAt(idx, col);
-      });
-      if (beechCrownInstanced.instanceColor) beechCrownInstanced.instanceColor.needsUpdate = true;
-
-      const pineSpring = ['#488758', '#569764', '#3f7a4f', '#60a06c'];
-      const pineSummer = ['#457d4c', '#538c56', '#3c7044', '#5e965b'];
-      const pineWinter = ['#6c888c', '#829da1', '#5c787c', '#92abb0'];
-      const pPal = phase === 'winter' ? pineWinter : phase === 'spring' ? pineSpring : pineSummer;
-      pinePositions.forEach((pp, idx) => {
-        col.set(pPal[pp.tintSeed % pPal.length]);
-        pineInstanced.setColorAt(idx, col);
-      });
-      if (pineInstanced.instanceColor) pineInstanced.instanceColor.needsUpdate = true;
-
       const bushSpring = ['#528f38', '#68a644', '#488234', '#7ab54c'];
       const bushSummer = ['#3f6b32', '#527d3b', '#365e2d', '#62853d'];
       const bushAutumn = ['#9e5620', '#b87624', '#7a4b1f', '#6b7528'];
@@ -1286,10 +1252,7 @@ export default function CaucasusTable3DViewport({
     applySeasonalFoliagePalette(initialPhase);
 
     scene.add(
-      trunkInstanced,
-      pineTrunkInstanced,
-      beechCrownInstanced,
-      pineInstanced,
+      heroForestPack.group,
       undergrowthInstanced,
       boulderInstanced,
       riverBoulderInstanced,
@@ -2929,13 +2892,12 @@ export default function CaucasusTable3DViewport({
       riverFoamWakeMat.uniforms.uTime.value = elapsed;
       skyUniforms.uTime.value = elapsed;
       surroundUniforms.uTime.value = elapsed;
-      if (crownMat.userData.foliageUniforms) crownMat.userData.foliageUniforms.uFoliageTime.value = elapsed;
-      if (pineMat.userData.foliageUniforms) pineMat.userData.foliageUniforms.uFoliageTime.value = elapsed;
+      const tableWindBoost = p.weatherMode3D === 'rain' || p.weatherMode3D === 'snow' ? 1.45 : 0.88;
+      heroForestPack.update(elapsed, { windStrength: 0.024 * tableWindBoost, sunDir: sunLight.position });
       if (undergrowthMat.userData.foliageUniforms) {
         undergrowthMat.userData.foliageUniforms.uFoliageTime.value = elapsed;
       }
       tableMeadow.group.visible = (p.seasonPhase || 'summer') !== 'winter';
-      const tableWindBoost = p.weatherMode3D === 'rain' || p.weatherMode3D === 'snow' ? 1.45 : 0.88;
       if (tableMeadow.group.visible) {
         updateGrassMeadow(tableMeadow, elapsed, tableWindBoost);
       }
@@ -4386,10 +4348,7 @@ export default function CaucasusTable3DViewport({
       mistTex.dispose();
       mistGeo.dispose();
       mistMat.dispose();
-      trunkInstanced.dispose();
-      pineTrunkInstanced.dispose();
-      beechCrownInstanced.dispose();
-      pineInstanced.dispose();
+      heroForestPack.dispose();
       undergrowthInstanced.dispose();
       boulderInstanced.dispose();
       riverBoulderInstanced.dispose();
@@ -4401,15 +4360,6 @@ export default function CaucasusTable3DViewport({
       marchRibbonSys.dispose();
       siegeArcSys.dispose();
       seasonalDriftSys.dispose();
-      trunkGeo.dispose();
-      pineTrunkGeo.dispose();
-      barkMats.dispose();
-      crownGeo.dispose();
-      beechAtlasTex.dispose();
-      crownMat.dispose();
-      pineGeo.dispose();
-      pineAtlasTex.dispose();
-      pineMat.dispose();
       undergrowthGeo.dispose();
       fernAtlasTex.dispose();
       undergrowthMat.dispose();

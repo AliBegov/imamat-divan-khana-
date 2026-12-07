@@ -61,11 +61,10 @@ import {
   createSeamlessOuterValley
 } from './tacticalBattle3DShaders.js';
 import {
-  createBeechFoliageAtlasTexture,
-  createFoliageCardMaterial,
-  createRealisticBeechCanopyGeometry,
-  createRealisticTrunkGeometry
-} from '../shared/caucasusFoliageAndUnits3D.js';
+  createCaucasusHeroForestPack,
+  createHeroFoliageMaterial,
+  createHeroWalnutGeometrySet
+} from '../shared/caucasusHeroTrees3D.js';
 import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 
 // Процедурный геодезический профиль Верхнегунибского плато (2350 м) с резкими известняковыми уступами
@@ -580,13 +579,122 @@ export default function GunibPlateau3DViewport({
       gunibCannons.push(gun);
     });
 
-    // 3d. Фотореалистичная Берёзовая роща с живыми кронами и Камень переговоров (Запад)
-    const birchAtlasTex = trackTex(createBeechFoliageAtlasTexture());
-    const birchTrunkGeo = trackGeo(createRealisticTrunkGeometry({ isPine: false }));
-    const birchTrunkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe6e0d5, roughness: 0.78 }));
-    const birchCrownGeo = trackGeo(createRealisticBeechCanopyGeometry());
+    // 3d. Озеленение плато Верхний Гуниб (2350 м): эталонные Кавказские кедры на обрывах, вековые орехи у аула и обновлённая Берёзовая роща
+    const gunibCedarItems = [];
+    const gunibWalnutItems = [];
+    for (let i = 0; i < 240 && gunibCedarItems.length + gunibWalnutItems.length < 96; i++) {
+      const s1 = Math.sin(i * 127.1 + 4.3) * 43758.5453;
+      const s2 = Math.sin(i * 311.7 + 9.1) * 24634.6345;
+      const rx = (s1 - Math.floor(s1)) * 2 - 1;
+      const rz = (s2 - Math.floor(s2)) * 2 - 1;
+      const wx = rx * 14.2;
+      const wz = rz * 11.8;
+      // Обходим Берёзовую рощу (-7.2, 1.9), площадь Аул/Мечеть (0, -0.4), Гунибские ворота (7.6, 0.8) и Кегерский пост (0.8, 6.2)
+      if (Math.hypot(wx + 7.2, wz - 1.9) < 3.6) continue;
+      if (Math.hypot(wx, wz + 0.4) < 3.1) continue;
+      if (Math.hypot(wx - 7.6, wz - 0.8) < 2.8) continue;
+      if (Math.hypot(wx - 0.8, wz - 6.2) < 2.4) continue;
+      const wy = sampleGunibY(wx, wz);
+      // Сажаем строго на вершине плато (wy >= 5.15) либо у пологих подножий (wy <= 1.65) — ноль деревьев на 80° отвесном обрыве!
+      if (wy < 0.25 || (wy > 1.65 && wy < 5.15)) continue;
+      const grad = Math.hypot(
+        sampleGunibY(wx + 0.45, wz) - sampleGunibY(wx - 0.45, wz),
+        sampleGunibY(wx, wz + 0.45) - sampleGunibY(wx, wz - 0.45)
+      );
+      if (grad > 0.78) continue;
+      const sc = 0.68 + ((i * 0.37) % 1) * 0.42;
+      const item = {
+        x: wx,
+        y: wy - 0.06,
+        z: wz,
+        scaleX: sc,
+        scaleY: sc * (0.94 + (i % 4) * 0.06),
+        scaleZ: sc,
+        rotY: i * 1.37,
+        tintSeed: i
+      };
+      // Высокие известняковые края плато и горные склоны — Кавказские кедры; защищённые террасы аула — Грецкий орех
+      const distCenter = Math.hypot(wx / 10.2, wz / 8.4);
+      if (distCenter > 0.62 || wy < 4.9 || i % 3 === 0) {
+        if (gunibCedarItems.length < 66) gunibCedarItems.push(item);
+      } else if (gunibWalnutItems.length < 30) {
+        gunibWalnutItems.push(item);
+      }
+    }
+
+    const gunibHeroForest = createCaucasusHeroForestPack({
+      cedarItems: gunibCedarItems,
+      walnutItems: gunibWalnutItems,
+      lod: 'forest',
+      variantCount: mobileProfile.isMobile ? 2 : 3,
+      windStrength: 0.032,
+      sunDirection: sunLight.position.clone().normalize(),
+      castShadow: true,
+      receiveShadow: true,
+      useCustomDepth: !mobileProfile.isMobile,
+      seasonPhase: 'summer'
+    });
+    landmarkGroup.add(gunibHeroForest.group);
+
+    // Высокогорные кедры и орехи на дальних хребтах вокруг Гуниба (переиспользуют 1024² текстуры без дублирования!)
+    const gunibOuterPos = outerValley.geometry.attributes.position;
+    const gunibOuterCands = [];
+    for (let i = 0; i < gunibOuterPos.count; i++) {
+      const ox = gunibOuterPos.getX(i);
+      const oy = gunibOuterPos.getY(i);
+      const oz = gunibOuterPos.getZ(i);
+      const edgeD = Math.hypot(ox, oz);
+      if (edgeD >= 18.0 && edgeD <= 58.0 && oy > 0.6 && oy < 14.5) {
+        gunibOuterCands.push({ x: ox, y: oy, z: oz });
+      }
+    }
+    const gunibOuterCedars = [];
+    const gunibOuterWalnuts = [];
+    if (gunibOuterCands.length > 0) {
+      const distCnt = Math.min(110, gunibOuterCands.length);
+      for (let dIdx = 0; dIdx < distCnt; dIdx++) {
+        const cand = gunibOuterCands[Math.floor(((dIdx * 0.6180339887) % 1) * gunibOuterCands.length)];
+        const sc = 0.92 + (dIdx % 5) * 0.16;
+        const entry = { x: cand.x, y: cand.y - 0.06, z: cand.z, scale: sc, rotY: dIdx * 1.4, tintSeed: dIdx };
+        if (cand.y > 4.2 || dIdx % 2 === 0) gunibOuterCedars.push(entry);
+        else gunibOuterWalnuts.push(entry);
+      }
+    }
+    const gunibOuterForest = createCaucasusHeroForestPack({
+      cedarItems: gunibOuterCedars,
+      walnutItems: gunibOuterWalnuts,
+      lod: 'table',
+      variantCount: 2,
+      windStrength: 0.022,
+      sunDirection: sunLight.position.clone().normalize(),
+      castShadow: false,
+      receiveShadow: true,
+      useCustomDepth: false,
+      seasonPhase: 'summer',
+      sharedTextures: gunibHeroForest.textures
+    });
+    scene.add(gunibOuterForest.group);
+
+    // Историческая Берёзовая роща на западной террасе и Камень переговоров (белоствольные кроны на базе 1024² PBR)
+    const birchGeoSet = createHeroWalnutGeometrySet({ variant: 1, lod: 'forest' });
+    trackGeo(birchGeoSet.trunkGeo);
+    trackGeo(birchGeoSet.foliageGeo);
+    const birchTrunkMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xece6dc,
+        normalMap: gunibHeroForest.textures.walnutBark.normalMap,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughness: 0.74,
+        vertexColors: true
+      })
+    );
     const birchCrownMat = trackMat(
-      createFoliageCardMaterial({ map: birchAtlasTex, windStrength: 0.032, isPine: false })
+      createHeroFoliageMaterial({
+        foliageTextures: gunibHeroForest.textures.walnutFoliage,
+        species: 'walnut',
+        windStrength: 0.036,
+        sunDirection: sunLight.position.clone().normalize()
+      })
     );
     const birchCoords = [];
     for (let i = 0; i < 28; i++) {
@@ -596,22 +704,25 @@ export default function GunibPlateau3DViewport({
       const bz = 1.9 + Math.sin(a) * dist;
       const by = sampleGunibY(bx, bz);
       if (by < 5.1) continue;
-      birchCoords.push({ bx, by, bz, scale: 0.58 + (i % 4) * 0.11, rot: a });
+      birchCoords.push({ bx, by, bz, scale: 0.56 + (i % 4) * 0.10, rot: a });
     }
     if (birchCoords.length > 0) {
       const dummy = new THREE.Object3D();
-      const bTrunks = new THREE.InstancedMesh(birchTrunkGeo, birchTrunkMat, birchCoords.length);
-      const bCrowns = new THREE.InstancedMesh(birchCrownGeo, birchCrownMat, birchCoords.length);
+      const bTrunks = new THREE.InstancedMesh(birchGeoSet.trunkGeo, birchTrunkMat, birchCoords.length);
+      const bCrowns = new THREE.InstancedMesh(birchGeoSet.foliageGeo, birchCrownMat, birchCoords.length);
       bTrunks.castShadow = true;
       bCrowns.castShadow = true;
       bCrowns.receiveShadow = true;
-      const tintA = new THREE.Color(0x88b865);
-      const tintB = new THREE.Color(0xa6c46a);
-      const tintC = new THREE.Color(0x6e9e54);
+      if (birchCrownMat.userData.customDepthMaterial) {
+        bCrowns.customDepthMaterial = birchCrownMat.userData.customDepthMaterial;
+      }
+      const tintA = new THREE.Color(0xf6f9e4);
+      const tintB = new THREE.Color(0xfff4d6);
+      const tintC = new THREE.Color(0xe6f2dc);
       birchCoords.forEach((item, idx) => {
         dummy.position.set(item.bx, item.by - 0.05, item.bz);
         dummy.rotation.set(0, item.rot, 0);
-        dummy.scale.set(item.scale * 0.72, item.scale * 0.92, item.scale * 0.72);
+        dummy.scale.set(item.scale * 0.72, item.scale * 0.94, item.scale * 0.72);
         dummy.updateMatrix();
         bTrunks.setMatrixAt(idx, dummy.matrix);
         bCrowns.setMatrixAt(idx, dummy.matrix);
@@ -1072,6 +1183,12 @@ export default function GunibPlateau3DViewport({
         updatePhotorealGoldenEagle(eg.obj, elapsed, idx === 0 ? sunDirTmp : null);
       });
       updateOrnateBanners(banners, elapsed, 1.15);
+      gunibHeroForest.update(elapsed, { windStrength: 0.032, sunDir: sunLight.position });
+      gunibOuterForest.update(elapsed, { windStrength: 0.022, sunDir: sunLight.position });
+      if (birchCrownMat.userData?.heroTreeUniforms) {
+        birchCrownMat.userData.heroTreeUniforms.uTime.value = elapsed;
+        birchCrownMat.userData.heroTreeUniforms.uSunDir.value.copy(sunLight.position).normalize();
+      }
       if (plateauMeadow) updateGrassMeadow(plateauMeadow, elapsed, 1.12);
 
       // Физика катящихся 3D-валунов камнепада
@@ -1131,6 +1248,9 @@ export default function GunibPlateau3DViewport({
       gunibCannons.forEach((g) => disposePhotorealCorpsInstance(g));
       muridSquads.forEach((s) => disposePhotorealCorpsInstance(s));
       Object.values(columnMeshes).forEach((e) => disposePhotorealCorpsInstance(e.impCol));
+      birchCrownMat.userData?.customDepthMaterial?.dispose?.();
+      gunibOuterForest.dispose();
+      gunibHeroForest.dispose();
       trackedGeos.forEach((g) => g.dispose?.());
       trackedMats.forEach((m) => m.dispose?.());
       trackedTex.forEach((tx) => tx.dispose?.());

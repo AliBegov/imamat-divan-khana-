@@ -62,27 +62,22 @@ import {
   getDetailedSaklyaAssets
 } from '../shared/caucasusPhotorealFortresses3D.js';
 import {
-  createBarkPbrMaterials,
   createPhotorealSignalBeaconInstance,
   createStratifiedCliffRockGeometry,
   disposePhotorealNatureInstance,
   updatePhotorealSignalBeacons
 } from '../shared/caucasusPhotorealNature3D.js';
 import {
-  createBeechFoliageAtlasTexture,
-  createConiferBoughAtlasTexture,
   createFernUndergrowthTexture,
   createFoliageCardMaterial,
   createImperialSoldierGeometrySet,
   createMuridWarriorGeometrySet,
-  createRealisticBeechCanopyGeometry,
-  createRealisticConiferGeometry,
-  createRealisticTrunkGeometry,
   createRidgeTentGeometry,
   createUndergrowthBushGeometry,
   createWickerGabionTexture,
   createWovenGabionGeometry
 } from '../shared/caucasusFoliageAndUnits3D.js';
+import { createCaucasusHeroForestPack } from '../shared/caucasusHeroTrees3D.js';
 import { scatterGrassMeadow, updateGrassMeadow } from '../shared/caucasusGrassMeadow3D.js';
 import {
   createHearthSmokeSystem,
@@ -631,27 +626,43 @@ export default function GorgeCutaway3DViewport({
       }
     }
 
-    const beechAtlasTex = createBeechFoliageAtlasTexture();
-    const pineAtlasTex = createConiferBoughAtlasTexture();
     const fernAtlasTex = createFernUndergrowthTexture();
 
-    const trunkGeo = createRealisticTrunkGeometry({ isPine: false });
-    const pineTrunkGeo = createRealisticTrunkGeometry({ isPine: true });
-    const barkMats = createBarkPbrMaterials({ clippingPlanes: [clipPlane] });
-    const beechCrownGeo = createRealisticBeechCanopyGeometry();
-    const beechCrownMat = createFoliageCardMaterial({
-      map: beechAtlasTex,
+    // Эталонные ботанические деревья Кавказа (Кавказский грецкий орех + Кавказский кедр, с поддержкой среза Милютина)
+    const gorgeWalnutItems = beechPts.map((tp, idx) => ({
+      x: tp.tx,
+      y: tp.ty - 0.05,
+      z: tp.tz,
+      scale: tp.s * 0.84,
+      rotX: ((idx % 3) - 1) * 0.036,
+      rotY: idx * 1.1,
+      rotZ: 0,
+      tintSeed: idx
+    }));
+    const gorgeCedarItems = pinePts.map((pp, idx) => ({
+      x: pp.tx,
+      y: pp.ty - 0.05,
+      z: pp.tz,
+      scale: pp.s * 0.90,
+      rotX: 0,
+      rotY: idx * 0.9,
+      rotZ: 0,
+      tintSeed: idx
+    }));
+    const gorgeHeroForest = createCaucasusHeroForestPack({
+      cedarItems: gorgeCedarItems,
+      walnutItems: gorgeWalnutItems,
+      lod: 'forest',
+      variantCount: devProfile.isMobile ? 2 : 3,
       clippingPlanes: [clipPlane],
-      windStrength: 0.032,
-      isPine: false
+      windStrength: 0.030,
+      sunDirection: sun.position.clone().normalize(),
+      castShadow: true,
+      receiveShadow: true,
+      useCustomDepth: !devProfile.isMobile,
+      seasonPhase: latestRef.current.battleWeather === 'snow' ? 'winter' : 'summer'
     });
-    const pineGeo = createRealisticConiferGeometry();
-    const pineMat = createFoliageCardMaterial({
-      map: pineAtlasTex,
-      clippingPlanes: [clipPlane],
-      windStrength: 0.022,
-      isPine: true
-    });
+
     const bushGeo = createUndergrowthBushGeometry();
     const bushMat = createFoliageCardMaterial({
       map: fernAtlasTex,
@@ -672,47 +683,13 @@ export default function GorgeCutaway3DViewport({
       clippingPlanes: [clipPlane]
     });
 
-    const beechTrunks = new THREE.InstancedMesh(trunkGeo, barkMats.beechBarkMat, Math.max(1, beechPts.length));
-    const beechCrowns = new THREE.InstancedMesh(beechCrownGeo, beechCrownMat, Math.max(1, beechPts.length));
-    const pineTrunksInst = new THREE.InstancedMesh(pineTrunkGeo, barkMats.pineBarkMat, Math.max(1, pinePts.length));
-    const pinesInst = new THREE.InstancedMesh(pineGeo, pineMat, Math.max(1, pinePts.length));
     const rocksInst = new THREE.InstancedMesh(rockGeo, rockMat, Math.max(1, boulderPts.length));
-    beechTrunks.castShadow = true;
-    beechCrowns.castShadow = true;
-    beechCrowns.receiveShadow = true;
-    pineTrunksInst.castShadow = true;
-    pinesInst.castShadow = true;
-    pinesInst.receiveShadow = true;
     rocksInst.castShadow = true;
     rocksInst.receiveShadow = true;
 
     const dummy = new THREE.Object3D();
     const foliagePalette = ['#5c9241', '#6ca049', '#4e8338', '#78a94e', '#629544'];
-    const pinePalette = ['#477d4d', '#548c57', '#3d7045', '#5e965b'];
     const tmpCol = new THREE.Color();
-    beechPts.forEach((tp, idx) => {
-      dummy.position.set(tp.tx, tp.ty - 0.04, tp.tz);
-      dummy.scale.setScalar(tp.s * 0.86);
-      dummy.rotation.set((idx % 3 - 1) * 0.04, idx * 1.1, 0);
-      dummy.updateMatrix();
-      beechTrunks.setMatrixAt(idx, dummy.matrix);
-      beechCrowns.setMatrixAt(idx, dummy.matrix);
-      tmpCol.set(foliagePalette[idx % foliagePalette.length]);
-      beechCrowns.setColorAt(idx, tmpCol);
-    });
-    if (beechCrowns.instanceColor) beechCrowns.instanceColor.needsUpdate = true;
-
-    pinePts.forEach((pp, idx) => {
-      dummy.position.set(pp.tx, pp.ty - 0.04, pp.tz);
-      dummy.scale.setScalar(pp.s * 0.92);
-      dummy.rotation.set(0, idx * 0.9, 0);
-      dummy.updateMatrix();
-      pineTrunksInst.setMatrixAt(idx, dummy.matrix);
-      pinesInst.setMatrixAt(idx, dummy.matrix);
-      tmpCol.set(pinePalette[idx % pinePalette.length]);
-      pinesInst.setColorAt(idx, tmpCol);
-    });
-    if (pinesInst.instanceColor) pinesInst.instanceColor.needsUpdate = true;
 
     // 95 кустов альпийского папоротника и кустарника у скал, речных берегов и троп
     const bushPts = [];
@@ -743,7 +720,7 @@ export default function GorgeCutaway3DViewport({
       dummy.updateMatrix();
       rocksInst.setMatrixAt(idx, dummy.matrix);
     });
-    scene.add(beechTrunks, beechCrowns, pineTrunksInst, pinesInst, bushInst, rocksInst);
+    scene.add(gorgeHeroForest.group, bushInst, rocksInst);
 
     // 3.1. ЖИВОЙ АЛЬПИЙСКИЙ ЛУГ: плотный ковёр травинок с ветром, сухие и сочные куртины, полевые цветы
     const gorgeMeadow = scatterGrassMeadow({
@@ -834,7 +811,7 @@ export default function GorgeCutaway3DViewport({
       scene.add(gorgeRapids.group);
     }
 
-    // 140 фоновых деревьев на внешних хребтах Кавказа (скрываются в режиме Среза сапы)
+    // 140 фоновых эталонных кедров и орехов на внешних хребтах Кавказа (скрываются в режиме Среза сапы)
     const outerTreesGroup = new THREE.Group();
     const outerPosAttr = outerValleyMesh.geometry.attributes.position;
     const outerTreeCands = [];
@@ -847,31 +824,32 @@ export default function GorgeCutaway3DViewport({
         outerTreeCands.push({ x: ox, y: oy, z: oz });
       }
     }
-    const outerTrunkMat = new THREE.MeshStandardMaterial({ color: '#453226', roughness: 0.94 });
-    const outerCrownMat = createFoliageCardMaterial({
-      map: beechAtlasTex,
-      windStrength: 0.02,
-      isPine: false
-    });
+    const outerWalnutItems = [];
+    const outerCedarItems = [];
     if (outerTreeCands.length > 0) {
       const distCnt = Math.min(140, outerTreeCands.length);
-      const oTrunks = new THREE.InstancedMesh(trunkGeo, outerTrunkMat, distCnt);
-      const oCrowns = new THREE.InstancedMesh(beechCrownGeo, outerCrownMat, distCnt);
       for (let dIdx = 0; dIdx < distCnt; dIdx++) {
         const cand = outerTreeCands[Math.floor(((dIdx * 0.6180339887) % 1) * outerTreeCands.length)];
-        const sc = 0.85 + (dIdx % 5) * 0.14;
-        dummy.position.set(cand.x, cand.y - 0.04, cand.z);
-        dummy.scale.setScalar(sc);
-        dummy.rotation.set(0, dIdx * 1.4, 0);
-        dummy.updateMatrix();
-        oTrunks.setMatrixAt(dIdx, dummy.matrix);
-        oCrowns.setMatrixAt(dIdx, dummy.matrix);
-        tmpCol.set(foliagePalette[dIdx % foliagePalette.length]);
-        oCrowns.setColorAt(dIdx, tmpCol);
+        const sc = 0.86 + (dIdx % 5) * 0.14;
+        const entry = { x: cand.x, y: cand.y - 0.05, z: cand.z, scale: sc, rotY: dIdx * 1.4, tintSeed: dIdx };
+        if (cand.y > 4.2 || dIdx % 3 === 0) outerCedarItems.push(entry);
+        else outerWalnutItems.push(entry);
       }
-      if (oCrowns.instanceColor) oCrowns.instanceColor.needsUpdate = true;
-      outerTreesGroup.add(oTrunks, oCrowns);
     }
+    const outerHeroForest = createCaucasusHeroForestPack({
+      cedarItems: outerCedarItems,
+      walnutItems: outerWalnutItems,
+      lod: 'table',
+      variantCount: 2,
+      windStrength: 0.020,
+      sunDirection: sun.position.clone().normalize(),
+      castShadow: false,
+      receiveShadow: true,
+      useCustomDepth: false,
+      seasonPhase: latestRef.current.battleWeather === 'snow' ? 'winter' : 'summer',
+      sharedTextures: gorgeHeroForest.textures
+    });
+    outerTreesGroup.add(outerHeroForest.group);
     scene.add(outerTreesGroup);
 
     // Опциональная геодезическая сетка SRTM
@@ -2429,10 +2407,12 @@ export default function GorgeCutaway3DViewport({
         windBoost: gorgeWindBoost,
         opacityScale: (st.cam3D?.cutawayRatio ?? 0.98) < 0.92 ? 0.55 : 1.0
       });
-      if (beechCrownMat.userData.foliageUniforms) beechCrownMat.userData.foliageUniforms.uFoliageTime.value = tSec;
-      if (pineMat.userData.foliageUniforms) pineMat.userData.foliageUniforms.uFoliageTime.value = tSec;
+      const gorgeForestSeason = st.battleWeather === 'snow' ? 'winter' : 'summer';
+      gorgeHeroForest.setSeasonPhase(gorgeForestSeason);
+      outerHeroForest.setSeasonPhase(gorgeForestSeason);
+      gorgeHeroForest.update(tSec, { windStrength: 0.028 * gorgeWindBoost, sunDir: sun.position });
+      outerHeroForest.update(tSec, { windStrength: 0.020 * gorgeWindBoost, sunDir: sun.position });
       if (bushMat.userData.foliageUniforms) bushMat.userData.foliageUniforms.uFoliageTime.value = tSec;
-      if (outerCrownMat.userData.foliageUniforms) outerCrownMat.userData.foliageUniforms.uFoliageTime.value = tSec;
       updateGrassMeadow(gorgeMeadow, tSec, gorgeWindBoost);
 
       impAnimUniforms.uTroopTime.value = tSec;
@@ -3030,19 +3010,10 @@ export default function GorgeCutaway3DViewport({
       leftWallMesh.geometry.dispose();
       rightWallMesh.geometry.dispose();
       backWallMesh.geometry.dispose();
-      trunkGeo.dispose();
-      pineTrunkGeo.dispose();
-      barkMats.dispose();
-      beechCrownGeo.dispose();
-      beechCrownMat.dispose();
-      outerTrunkMat.dispose();
-      outerCrownMat.dispose();
-      pineGeo.dispose();
-      pineMat.dispose();
+      outerHeroForest.dispose();
+      gorgeHeroForest.dispose();
       bushGeo.dispose();
       bushMat.dispose();
-      beechAtlasTex.dispose();
-      pineAtlasTex.dispose();
       fernAtlasTex.dispose();
       wickerGabionTex.dispose();
       rockGeo.dispose();

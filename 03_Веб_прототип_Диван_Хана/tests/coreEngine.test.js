@@ -5,6 +5,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  HERO_TREE_SPECIES,
+  createHeroCedarGeometrySet,
+  createHeroWalnutGeometrySet
+} from '../src/views/shared/caucasusHeroTrees3D.js';
+import {
   TARGET_RESOLUTION_MATRIX,
   auditBilingualDataCatalog,
   detectCyrillicLeaksInEnglishText,
@@ -3590,4 +3595,85 @@ test('154. index.html includes instant-paint #imamat-boot-splash before JS bundl
   const html = fs.readFileSync(indexHtmlPath, 'utf8');
   assert.ok(html.includes('id="imamat-boot-splash"'));
   assert.ok(html.indexOf('id="imamat-boot-splash"') < html.indexOf('/src/main.jsx'));
+});
+
+test('155. createHeroCedarGeometrySet generates valid right-handed tiered Cedar geometry for hero and forest LODs across 3 variants', () => {
+  assert.equal(HERO_TREE_SPECIES.cedar.id, 'cedar');
+  assert.equal(HERO_TREE_SPECIES.cedar.variantCount, 3);
+
+  const hero0 = createHeroCedarGeometrySet({ variant: 0, lod: 'hero' });
+  const hero1 = createHeroCedarGeometrySet({ variant: 1, lod: 'hero' });
+  const forest0 = createHeroCedarGeometrySet({ variant: 0, lod: 'forest' });
+
+  for (const attr of ['position', 'normal', 'uv', 'color', 'aWind', 'aSnowUp']) {
+    assert.ok(hero0.trunkGeo.attributes[attr], `Cedar trunk missing ${attr}`);
+    assert.ok(hero0.foliageGeo.attributes[attr], `Cedar foliage missing ${attr}`);
+  }
+  const heroTris = hero0.trunkGeo.index.count / 3 + hero0.foliageGeo.index.count / 3;
+  const forestTris = forest0.trunkGeo.index.count / 3 + forest0.foliageGeo.index.count / 3;
+  assert.ok(heroTris > 6000 && heroTris < 14000, `Unexpected Cedar hero tris: ${heroTris}`);
+  assert.ok(forestTris < heroTris, `Forest LOD (${forestTris}) must be lighter than Hero LOD (${heroTris})`);
+  assert.ok(hero0.trunkGeo.boundingBox.max.y > 2.0, 'Cedar trunk should reach > 2.0 world height');
+  assert.ok(hero0.foliageGeo.boundingBox.max.y > 2.1, 'Cedar crown should top > 2.1 world height');
+  // Variants must be deterministically distinct
+  assert.notEqual(hero0.foliageGeo.attributes.position.getX(10), hero1.foliageGeo.attributes.position.getX(10));
+
+  hero0.trunkGeo.dispose();
+  hero0.foliageGeo.dispose();
+  hero1.trunkGeo.dispose();
+  hero1.foliageGeo.dispose();
+  forest0.trunkGeo.dispose();
+  forest0.foliageGeo.dispose();
+});
+
+test('156. createHeroWalnutGeometrySet generates wide-domed 7-limb Caucasian Walnut geometry for hero and forest LODs across 3 variants', () => {
+  assert.equal(HERO_TREE_SPECIES.walnut.id, 'walnut');
+  assert.equal(HERO_TREE_SPECIES.walnut.latin, 'Juglans regia');
+
+  const hero0 = createHeroWalnutGeometrySet({ variant: 0, lod: 'hero' });
+  const hero2 = createHeroWalnutGeometrySet({ variant: 2, lod: 'hero' });
+  const forest0 = createHeroWalnutGeometrySet({ variant: 0, lod: 'forest' });
+
+  for (const attr of ['position', 'normal', 'uv', 'color', 'aWind', 'aSnowUp']) {
+    assert.ok(hero0.trunkGeo.attributes[attr], `Walnut trunk missing ${attr}`);
+    assert.ok(hero0.foliageGeo.attributes[attr], `Walnut foliage missing ${attr}`);
+  }
+  const heroTris = hero0.trunkGeo.index.count / 3 + hero0.foliageGeo.index.count / 3;
+  const forestTris = forest0.trunkGeo.index.count / 3 + forest0.foliageGeo.index.count / 3;
+  assert.ok(heroTris > 5000 && heroTris < 12000, `Unexpected Walnut hero tris: ${heroTris}`);
+  assert.ok(forestTris < heroTris, `Forest LOD (${forestTris}) must be lighter than Hero LOD (${heroTris})`);
+  const spreadX = hero0.foliageGeo.boundingBox.max.x - hero0.foliageGeo.boundingBox.min.x;
+  assert.ok(spreadX > 2.0, `Walnut crown spread (${spreadX}) should form a wide spreading dome`);
+  assert.notEqual(hero0.foliageGeo.attributes.position.getX(12), hero2.foliageGeo.attributes.position.getX(12));
+
+  hero0.trunkGeo.dispose();
+  hero0.foliageGeo.dispose();
+  hero2.trunkGeo.dispose();
+  hero2.foliageGeo.dispose();
+  forest0.trunkGeo.dispose();
+  forest0.foliageGeo.dispose();
+});
+
+test('157. Hero Cedar & Walnut table LOD meets GPU budget and is wired across all 4 WebGL2 scenes', () => {
+  const cedarTable = createHeroCedarGeometrySet({ variant: 0, lod: 'table' });
+  const walnutTable = createHeroWalnutGeometrySet({ variant: 0, lod: 'table' });
+  const cedarTableTris = cedarTable.trunkGeo.index.count / 3 + cedarTable.foliageGeo.index.count / 3;
+  const walnutTableTris = walnutTable.trunkGeo.index.count / 3 + walnutTable.foliageGeo.index.count / 3;
+  assert.ok(cedarTableTris > 400 && cedarTableTris < 1300, `Cedar table LOD tris out of budget: ${cedarTableTris}`);
+  assert.ok(walnutTableTris > 350 && walnutTableTris < 1100, `Walnut table LOD tris out of budget: ${walnutTableTris}`);
+  cedarTable.trunkGeo.dispose();
+  cedarTable.foliageGeo.dispose();
+  walnutTable.trunkGeo.dispose();
+  walnutTable.foliageGeo.dispose();
+
+  const scenes = [
+    'src/views/map/CaucasusTable3DViewport.jsx',
+    'src/views/tabs/GorgeCutaway3DViewport.jsx',
+    'src/views/tabs/ForestAmbush3DViewport.jsx',
+    'src/views/tabs/GunibPlateau3DViewport.jsx'
+  ];
+  for (const rel of scenes) {
+    const code = fs.readFileSync(path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана', rel), 'utf8');
+    assert.ok(code.includes('createCaucasusHeroForestPack'), `${rel} must use createCaucasusHeroForestPack`);
+  }
 });
