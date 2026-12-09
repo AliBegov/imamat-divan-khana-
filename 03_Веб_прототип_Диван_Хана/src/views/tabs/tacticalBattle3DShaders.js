@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { decodeSrtmHeightGrid } from '../../data/srtmReal3DData.js';
 import { AKHULGO_REAL_GEODATA, decodeAkhulgoRealDem } from '../../data/akhulgoRealGeoData.js';
+import { decodeGunibRealDem } from '../../data/gunibRealGeoData.js';
+import { SALTY_REAL_GEODATA, decodeSaltyRealDem } from '../../data/saltyRealGeoData.js';
 
 function catmullRom(p0, p1, p2, p3, t) {
   const t2 = t * t;
@@ -58,22 +60,15 @@ function getNeutralFallbackTexture() {
   return tx;
 }
 
-/**
- * Создаёт GPU-текстуры для 1:1 геодезической модели Ахульго:
- *  - satTex (65×65 sRGB): реальный очищенный спутниковый цвет ESRI World Imagery
- *  - riverDistTex (129×129 Linear): точное поле расстояний до реальной подковы Андийского Койсу
- */
-export function createAkhulgoGeoTextures() {
-  const { gridSize: rN, riverDist, satTintGrid: sN, satRgb } = decodeAkhulgoRealDem();
-
-  const satRgba = new Uint8Array(sN * sN * 4);
-  for (let i = 0; i < sN * sN; i++) {
+function buildSatAndMaskTextures({ maskArr, maskGrid, satRgb, satGrid, heightNormArr = null }) {
+  const satRgba = new Uint8Array(satGrid * satGrid * 4);
+  for (let i = 0; i < satGrid * satGrid; i++) {
     satRgba[i * 4] = satRgb[i * 3];
     satRgba[i * 4 + 1] = satRgb[i * 3 + 1];
     satRgba[i * 4 + 2] = satRgb[i * 3 + 2];
     satRgba[i * 4 + 3] = 255;
   }
-  const satTex = new THREE.DataTexture(satRgba, sN, sN, THREE.RGBAFormat);
+  const satTex = new THREE.DataTexture(satRgba, satGrid, satGrid, THREE.RGBAFormat);
   satTex.colorSpace = THREE.SRGBColorSpace;
   satTex.minFilter = THREE.LinearFilter;
   satTex.magFilter = THREE.LinearFilter;
@@ -82,44 +77,106 @@ export function createAkhulgoGeoTextures() {
   satTex.flipY = false;
   satTex.needsUpdate = true;
 
-  const distRgba = new Uint8Array(rN * rN * 4);
-  for (let i = 0; i < rN * rN; i++) {
-    const v = riverDist[i];
-    distRgba[i * 4] = v;
-    distRgba[i * 4 + 1] = v;
-    distRgba[i * 4 + 2] = v;
-    distRgba[i * 4 + 3] = 255;
+  const maskRgba = new Uint8Array(maskGrid * maskGrid * 4);
+  for (let i = 0; i < maskGrid * maskGrid; i++) {
+    const v = maskArr[i];
+    const hByte = heightNormArr ? Math.round(Math.max(0, Math.min(1, heightNormArr[i])) * 255) : v;
+    maskRgba[i * 4] = v;
+    maskRgba[i * 4 + 1] = hByte;
+    maskRgba[i * 4 + 2] = v;
+    maskRgba[i * 4 + 3] = 255;
   }
-  const riverDistTex = new THREE.DataTexture(distRgba, rN, rN, THREE.RGBAFormat);
-  riverDistTex.minFilter = THREE.LinearFilter;
-  riverDistTex.magFilter = THREE.LinearFilter;
-  riverDistTex.wrapS = THREE.ClampToEdgeWrapping;
-  riverDistTex.wrapT = THREE.ClampToEdgeWrapping;
-  riverDistTex.flipY = false;
-  riverDistTex.needsUpdate = true;
+  const maskTex = new THREE.DataTexture(maskRgba, maskGrid, maskGrid, THREE.RGBAFormat);
+  maskTex.minFilter = THREE.LinearFilter;
+  maskTex.magFilter = THREE.LinearFilter;
+  maskTex.wrapS = THREE.ClampToEdgeWrapping;
+  maskTex.wrapT = THREE.ClampToEdgeWrapping;
+  maskTex.flipY = false;
+  maskTex.needsUpdate = true;
 
+  return { satTex, maskTex };
+}
+
+/**
+ * Создаёт GPU-текстуры для 1:1 геодезической модели Ахульго:
+ *  - satTex (65×65 sRGB): реальный очищенный спутниковый цвет ESRI World Imagery
+ *  - riverDistTex (129×129 Linear): точное поле расстояний до реальной подковы Андийского Койсу
+ */
+export function createAkhulgoGeoTextures() {
+  const { gridSize: rN, riverDist, satTintGrid: sN, satRgb } = decodeAkhulgoRealDem();
+  const { satTex, maskTex: riverDistTex } = buildSatAndMaskTextures({
+    maskArr: riverDist,
+    maskGrid: rN,
+    satRgb,
+    satGrid: sN
+  });
+  return { satTex, riverDistTex };
+}
+
+/**
+ * Создаёт GPU-текстуры для 1:1 геодезической модели плато Верхний Гуниб (1859):
+ *  - satTex (65×65 sRGB): реальный спутниковый ортофотоснимок ESRI
+ *  - mesaMaskTex (129×129 Linear): точная маска клиновидного плато-крепости (для 360° моря облаков)
+ */
+export function createGunibGeoTextures() {
+  const { gridSize: mN, heights, mesaMask, satTintGrid: sN, satRgb } = decodeGunibRealDem();
+  const { satTex, maskTex: mesaMaskTex } = buildSatAndMaskTextures({
+    maskArr: mesaMask,
+    maskGrid: mN,
+    satRgb,
+    satGrid: sN,
+    heightNormArr: heights
+  });
+  return { satTex, mesaMaskTex };
+}
+
+/**
+ * Создаёт GPU-текстуры для 1:1 геодезической модели аула Салты и Салтинской теснины (1847):
+ *  - satTex (65×65 sRGB): реальный спутниковый ортофотоснимок ESRI
+ *  - riverDistTex (129×129 Linear): точное поле расстояний до реального русла реки Салтинки
+ */
+export function createSaltyGeoTextures() {
+  const { gridSize: rN, riverDist, satTintGrid: sN, satRgb } = decodeSaltyRealDem();
+  const { satTex, maskTex: riverDistTex } = buildSatAndMaskTextures({
+    maskArr: riverDist,
+    maskGrid: rN,
+    satRgb,
+    satGrid: sN
+  });
   return { satTex, riverDistTex };
 }
 
 /**
  * Повышает детализацию 16-битной спутниковой матрицы NASA SRTM (65x65 -> 176x176,
- * а для Ахульго 1839 — реальная 129x129 геодезическая DEM-модель с подковой Койсу и ущельем Ашильтинки)
+ * а для Ахульго 1839 и Салты 1847 — реальные 129x129 геодезические DEM-модели с подлинными руслами рек)
  * с бикубической сплайн-интерполяцией Катмулла-Рома и скальной микро-эрозией.
  */
 export function buildHighResBattleHeightfield(terrainId, targetGrid = 176) {
   const isAkhulgoReal = terrainId === 'akhulgo_1839';
-  const decoded = isAkhulgoReal ? decodeAkhulgoRealDem() : decodeSrtmHeightGrid(terrainId);
+  const isSaltyReal = terrainId === 'salty_1847';
+  const isRealGeoCanyon = isAkhulgoReal || isSaltyReal;
+  const decoded = isAkhulgoReal
+    ? decodeAkhulgoRealDem()
+    : isSaltyReal
+      ? decodeSaltyRealDem()
+      : decodeSrtmHeightGrid(terrainId);
   const srcN = decoded.gridSize;
   const srcH = decoded.heights;
   const isForestDefile = terrainId === 'dargo_1845';
   const heightScale = isAkhulgoReal
     ? AKHULGO_REAL_GEODATA.heightScale
-    : isForestDefile
-      ? 7.8
-      : terrainId === 'gunib_1859'
-        ? 10.6
-        : 9.8;
-  const waterY = isAkhulgoReal ? AKHULGO_REAL_GEODATA.waterNorm * heightScale : 1.08;
+    : isSaltyReal
+      ? SALTY_REAL_GEODATA.heightScale
+      : isForestDefile
+        ? 7.8
+        : terrainId === 'gunib_1859'
+          ? 10.6
+          : 9.8;
+  const waterY = isAkhulgoReal
+    ? AKHULGO_REAL_GEODATA.waterNorm * heightScale
+    : isSaltyReal
+      ? SALTY_REAL_GEODATA.waterNorm * heightScale
+      : 1.08;
 
   const getSrc = (gx, gz) => {
     const cx = Math.max(0, Math.min(srcN - 1, gx));
@@ -145,7 +202,7 @@ export function buildHighResBattleHeightfield(terrainId, targetGrid = 176) {
         tx
       );
     }
-    const minClamp = isAkhulgoReal ? 0.0 : 0.02;
+    const minClamp = isRealGeoCanyon ? 0.0 : 0.02;
     return Math.max(minClamp, Math.min(1.04, catmullRom(col[0], col[1], col[2], col[3], tz)));
   };
 
@@ -160,14 +217,14 @@ export function buildHighResBattleHeightfield(terrainId, targetGrid = 176) {
 
       let h = sampleBicubicNorm(u, v) * heightScale;
 
-      if (isAkhulgoReal) {
-        // Для 1:1 Ахульго сохраняем подлинную спутниковую подкову Койсу, оба утёса и пик Щулалъул гохӀ,
+      if (isRealGeoCanyon) {
+        // Для 1:1 Ахульго и Салты сохраняем подлинную спутниковую геометрию каньонов и утёсов,
         // добавляя лишь тонкий скальный микрорельеф известняка строго выше уреза воды.
         const aboveWater = Math.max(0, Math.min(1, (h - (waterY + 0.55)) / 2.2));
-        const cragDetail = (ridgedFbm(wx * 0.48 + 2.3, wz * 0.48 - 1.9) - 0.44) * 0.34;
-        const fineLimestone = (noise2D(wx * 1.65, wz * 1.65) - 0.5) * 0.14;
+        const cragDetail = (ridgedFbm(wx * 0.48 + 2.3, wz * 0.48 - 1.9) - 0.44) * (isSaltyReal ? 0.26 : 0.34);
+        const fineLimestone = (noise2D(wx * 1.65, wz * 1.65) - 0.5) * 0.12;
         h += (cragDetail + fineLimestone) * aboveWater;
-        outHeights[gz * targetGrid + gx] = Math.max(0.18, h);
+        outHeights[gz * targetGrid + gx] = Math.max(0.14, h);
         continue;
       }
 
@@ -227,6 +284,7 @@ export function buildHighResBattleHeightfield(terrainId, targetGrid = 176) {
     heightScale,
     isForestDefile,
     isAkhulgoReal,
+    isSaltyReal,
     waterY,
     sampleHeightAt
   };
@@ -242,6 +300,11 @@ export function applyBattleTerrainPBRShader(
     heightScale = 9.8,
     isForest = false,
     isAkhulgo = false,
+    isSaltyReal = false,
+    isGunibReal = false,
+    geoWorldSpan = 34.0,
+    geoSatTex = null,
+    geoRiverDistTex = null,
     akhulgoSatTex = null,
     akhulgoRiverDistTex = null,
     waterY = 1.08,
@@ -250,15 +313,19 @@ export function applyBattleTerrainPBRShader(
 ) {
   const fb = getNeutralFallbackTexture();
   const hasMaps = pbrPack ? 1.0 : 0.0;
+  const activeSatTex = geoSatTex || akhulgoSatTex || null;
+  const activeRiverDistTex = geoRiverDistTex || akhulgoRiverDistTex || null;
+  const geoMode = isAkhulgo ? 1.0 : isSaltyReal ? 2.0 : isGunibReal ? 3.0 : 0.0;
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uHeightScale = { value: heightScale };
     shader.uniforms.uIsForest = { value: isForest ? 1.0 : 0.0 };
-    shader.uniforms.uIsAkhulgo = { value: isAkhulgo ? 1.0 : 0.0 };
+    shader.uniforms.uGeoMode = { value: geoMode };
+    shader.uniforms.uGeoSpan = { value: geoWorldSpan };
     shader.uniforms.uWaterY = { value: waterY };
-    shader.uniforms.uHasAkhulgoSat = { value: akhulgoSatTex ? 1.0 : 0.0 };
-    shader.uniforms.uAkhulgoSat = { value: akhulgoSatTex || fb };
-    shader.uniforms.uAkhulgoRiverDist = { value: akhulgoRiverDistTex || fb };
+    shader.uniforms.uHasAkhulgoSat = { value: activeSatTex ? 1.0 : 0.0 };
+    shader.uniforms.uAkhulgoSat = { value: activeSatTex || fb };
+    shader.uniforms.uAkhulgoRiverDist = { value: activeRiverDistTex || fb };
     shader.uniforms.uHasPbrMaps = { value: hasMaps };
     shader.uniforms.uRockDiff = { value: pbrPack?.rockDiff || fb };
     shader.uniforms.uRockNor = { value: pbrPack?.rockNor || fb };
@@ -294,7 +361,8 @@ export function applyBattleTerrainPBRShader(
         `#include <common>
         uniform float uHeightScale;
         uniform float uIsForest;
-        uniform float uIsAkhulgo;
+        uniform float uGeoMode;
+        uniform float uGeoSpan;
         uniform float uWaterY;
         uniform float uHasAkhulgoSat;
         uniform sampler2D uAkhulgoSat;
@@ -430,66 +498,99 @@ export function applyBattleTerrainPBRShader(
         cliffCol = mix(cliffCol, paleLimestone * (0.86 + 0.26 * microN), steepCliff * 0.50);
 
         vec3 col = lushGrass;
-        if (uIsAkhulgo > 0.5) {
-          // 1:1 реальный полусухой дагестанский каньон горы Ахульго (июнь–август 1839, линейное PBR-пространство!):
-          // выветренный серо-охристый слоистый дагестанский известняк (35° наклон пластов с живой эрозией, без «зебры»),
-          // оливково-степные склоны, зелёные сады Ашильты и подлинный спутниковый цвет ESRI World Imagery
-          float strataWarp = bFbm(wp.xz * 0.22 + vec2(1.4, -2.1)) * 2.6 + bFbm(wp.xz * 0.72) * 0.85;
-          float akhStrata = wp.y * 1.45 + wp.x * 0.36 - wp.z * 0.24 + strataWarp;
-          float akhWave = smoothstep(0.15, 0.85, sin(akhStrata * 3.14159) * 0.5 + 0.5);
-          float akhCrack = pow(1.0 - abs(fract(akhStrata * 0.65) * 2.0 - 1.0), 8.5);
-          // Истинные линейные альбедо дагестанского известняка (по фото ущелья Ашильтинки: 0.08–0.28 linear!)
-          vec3 darkSlate = vec3(0.085, 0.080, 0.072);
-          vec3 warmLimestone = vec3(0.255, 0.222, 0.175);
-          vec3 akhRock = mix(darkSlate, warmLimestone, 0.34 + 0.56 * akhWave);
-          akhRock = mix(akhRock, vec3(0.075, 0.070, 0.064), vertWeather * 0.42);
-          akhRock *= (1.0 - akhCrack * 0.38) * (0.82 + 0.32 * (fineN * 0.5 + microN * 0.5));
-          // Смешиваем фотоскан скалы (приведённый к тёплому дагестанскому тону) со слоистым известняком
+        if (uGeoMode > 0.5) {
+          // 1:1 реальная спутниковая геология Дагестана (линейное PBR-пространство!):
+          // uGeoMode == 1: Ахульго 1839 | uGeoMode == 2: Салты 1847 | uGeoMode == 3: Верхний Гуниб 1859
+          float halfSpan = uGeoSpan * 0.5;
+          vec2 geoUv = clamp((wp.xz + vec2(halfSpan)) / max(1.0, uGeoSpan), 0.0, 1.0);
+          float inGeo = smoothstep(halfSpan + 0.4, halfSpan - 0.8, abs(wp.x)) *
+                        smoothstep(halfSpan + 0.4, halfSpan - 0.8, abs(wp.z));
+
+          float strataWarp = bFbm(wp.xz * 0.22 + vec2(1.4, -2.1)) * 2.4 + bFbm(wp.xz * 0.72) * 0.85;
+          float geoStrata = uGeoMode > 2.5
+            ? (wp.y * 1.65 + wp.x * 0.08 - wp.z * 0.05 + strataWarp * 0.55)
+            : (wp.y * 1.45 + wp.x * 0.36 - wp.z * 0.24 + strataWarp);
+          float geoWave = smoothstep(0.15, 0.85, sin(geoStrata * 3.14159) * 0.5 + 0.5);
+          float geoCrack = pow(1.0 - abs(fract(geoStrata * 0.65) * 2.0 - 1.0), 8.5);
+
+          // Подлинные линейные альбедо дагестанского известняка и сланца (0.07–0.28 linear!)
+          vec3 darkSlate = uGeoMode > 1.5 && uGeoMode < 2.5
+            ? vec3(0.072, 0.082, 0.092)   // сине-серый сланцевый обрыв Салтинской теснины
+            : vec3(0.082, 0.078, 0.070);
+          vec3 warmLimestone = uGeoMode > 2.5
+            ? vec3(0.325, 0.262, 0.195)   // палево-терракотовая корона плато Верхний Гуниб
+            : uGeoMode > 1.5
+              ? vec3(0.268, 0.246, 0.204) // светло-кремовый известняк Салты
+              : vec3(0.255, 0.222, 0.175);
+          vec3 geoRock = mix(darkSlate, warmLimestone, 0.34 + 0.56 * geoWave);
+          if (uGeoMode > 2.5) {
+            // На Верхнем Гунибе верхний венец плато — мощная светлая известняковая стена над тёмными сланцами долины
+            float capBand = smoothstep(2.4, 5.2, wp.y);
+            geoRock = mix(geoRock * vec3(0.76, 0.78, 0.82), mix(geoRock, warmLimestone * 1.12, 0.42), capBand);
+          }
+          geoRock = mix(geoRock, vec3(0.070, 0.068, 0.064), vertWeather * 0.42);
+          geoRock *= (1.0 - geoCrack * 0.38) * (0.82 + 0.32 * (fineN * 0.5 + microN * 0.5));
           vec3 scanCliffToned = cliffCol * vec3(0.54, 0.51, 0.46);
-          cliffCol = mix(scanCliffToned, akhRock, 0.58);
+          cliffCol = mix(scanCliffToned, geoRock, 0.58);
 
-          // Полусухой оливково-охристый склон (линейное альбедо 0.09–0.18)
-          vec3 drySteppe = mix(vec3(0.095, 0.105, 0.062), vec3(0.175, 0.158, 0.102), macroN);
-          vec3 akhTurf = mix(lushGrass * vec3(0.62, 0.64, 0.48), drySteppe * (0.84 + 0.30 * microN), 0.55);
+          vec3 drySteppe = uGeoMode > 2.5
+            ? mix(vec3(0.075, 0.125, 0.055), vec3(0.165, 0.175, 0.085), macroN)
+            : mix(vec3(0.095, 0.105, 0.062), vec3(0.175, 0.158, 0.102), macroN);
+          vec3 geoTurf = mix(lushGrass * vec3(0.62, 0.66, 0.48), drySteppe * (0.84 + 0.30 * microN), 0.52);
 
-          vec2 geoUv = clamp((wp.xz + vec2(17.0)) / 34.0, 0.0, 1.0);
-          float inGeo = smoothstep(17.4, 16.2, abs(wp.x)) * smoothstep(17.4, 16.2, abs(wp.z));
           if (uHasAkhulgoSat > 0.5 && inGeo > 0.01) {
             vec3 satCol = texture2D(uAkhulgoSat, geoUv).rgb;
-            // Модулируем реальный линейный цвет спутника ESRI высокочастотным зерном фотосканов
-            vec3 satMicro = satCol * 0.92 * (0.80 + 0.36 * (detailN * 0.55 + microN * 0.45));
-            akhTurf = mix(akhTurf, satMicro, inGeo * 0.72);
-            cliffCol = mix(cliffCol, mix(satMicro * 0.96, akhRock, 0.56), inGeo * 0.52);
+            vec3 satMicro = satCol * (uGeoMode > 2.5 ? 0.98 : 0.92) * (0.80 + 0.36 * (detailN * 0.55 + microN * 0.45));
+            geoTurf = mix(geoTurf, satMicro, inGeo * (uGeoMode > 2.5 ? 0.78 : 0.72));
+            cliffCol = mix(cliffCol, mix(satMicro * 0.96, geoRock, 0.54), inGeo * 0.56);
           }
 
-          // Вытоптанные площадки саклей Старого/Нового Ахульго, вершины Сурхаева и осадных батарей Граббе
-          float distOldA = length(wp.xz - vec2(-1.53, -1.63));
-          float distNewA = length(wp.xz - vec2(3.23, -1.02));
-          float distSurk = length(wp.xz - vec2(2.31, 2.79));
-          float distGrabS = length(wp.xz - vec2(-4.25, 5.17));
-          float distGrabE = length(wp.xz - vec2(9.69, 3.81));
-          float akhEarth = clamp(
-            smoothstep(2.1, 0.5, distOldA) * 0.55 +
-            smoothstep(2.4, 0.6, distNewA) * 0.58 +
-            smoothstep(1.3, 0.35, distSurk) * 0.48 +
-            smoothstep(2.4, 0.7, distGrabS) * 0.55 +
-            smoothstep(2.2, 0.7, distGrabE) * 0.50,
-            0.0,
-            1.0
-          );
+          float geoEarth = 0.0;
+          if (uGeoMode < 1.5) {
+            // Ахульго 1839: Старое/Новое Ахульго, Сурхаев, батареи Граббе
+            geoEarth = clamp(
+              smoothstep(2.1, 0.5, length(wp.xz - vec2(-1.53, -1.63))) * 0.55 +
+              smoothstep(2.4, 0.6, length(wp.xz - vec2(3.23, -1.02))) * 0.58 +
+              smoothstep(1.3, 0.35, length(wp.xz - vec2(2.31, 2.79))) * 0.48 +
+              smoothstep(2.4, 0.7, length(wp.xz - vec2(-4.25, 5.17))) * 0.55 +
+              smoothstep(2.2, 0.7, length(wp.xz - vec2(9.69, 3.81))) * 0.50,
+              0.0,
+              1.0
+            );
+          } else if (uGeoMode < 2.5) {
+            // Салты 1847: аул Салты, блиндажный бастион Хаджи-Юсуфа, батареи Воронцова
+            geoEarth = clamp(
+              smoothstep(3.2, 0.8, length(wp.xz - vec2(-1.09, -0.61))) * 0.54 +
+              smoothstep(2.0, 0.5, length(wp.xz - vec2(1.29, -0.41))) * 0.56 +
+              smoothstep(2.8, 0.8, length(wp.xz - vec2(8.23, -1.77))) * 0.58 +
+              smoothstep(2.5, 0.7, length(wp.xz - vec2(9.01, 3.91))) * 0.50,
+              0.0,
+              1.0
+            );
+          } else {
+            // Верхний Гуниб 1859: Старый Гуниб и Гунибские ворота
+            geoEarth = clamp(
+              smoothstep(3.2, 0.8, length(wp.xz - vec2(2.64, -0.24))) * 0.44 +
+              smoothstep(2.8, 0.7, length(wp.xz - vec2(13.92, 6.48))) * 0.48,
+              0.0,
+              1.0
+            );
+          }
 
-          float akhCliffMask = smoothstep(0.18, 0.44, slope + (rockPattern - 0.5) * 0.14);
-          col = mix(akhTurf, mudEarth * vec3(0.72, 0.66, 0.56), akhEarth * (1.0 - akhCliffMask * 0.65));
-          col = mix(col, cliffCol, akhCliffMask);
+          float geoCliffMask = smoothstep(0.18, 0.44, slope + (rockPattern - 0.5) * 0.14);
+          col = mix(geoTurf, mudEarth * vec3(0.72, 0.66, 0.56), geoEarth * (1.0 - geoCliffMask * 0.65));
+          col = mix(col, cliffCol, geoCliffMask);
 
-          // Естественная светло-серая известняковая галька и влажная кромка вдоль реальной подковы Койсу
-          float riverDist = texture2D(uAkhulgoRiverDist, geoUv).r * 4.08;
-          float gravelBar = (1.0 - smoothstep(uWaterY + 0.04, uWaterY + 0.78, wp.y)) * smoothstep(1.9, 0.40, riverDist);
-          vec3 wetCobble = mix(vec3(0.11, 0.105, 0.095), vec3(0.24, 0.22, 0.185), fineN) * (0.84 + 0.30 * microN);
-          col = mix(col, wetCobble, gravelBar * 0.70 * inGeo);
+          if (uGeoMode < 2.5) {
+            // Влажная галечная кромка вдоль реального русла Койсу (Ахульго) или Салтинки (Салты)
+            float riverDist = texture2D(uAkhulgoRiverDist, geoUv).r * 4.08;
+            float gravelBar = (1.0 - smoothstep(uWaterY + 0.04, uWaterY + 0.78, wp.y)) * smoothstep(1.9, 0.40, riverDist);
+            vec3 wetCobble = mix(vec3(0.11, 0.105, 0.095), vec3(0.24, 0.22, 0.185), fineN) * (0.84 + 0.30 * microN);
+            col = mix(col, wetCobble, gravelBar * 0.70 * inGeo);
+          }
 
           float gorgeAO = mix(0.70, 1.0, smoothstep(uWaterY - 0.1, uWaterY + 3.6, wp.y));
-          col *= gorgeAO * mix(1.0, rockAO, akhCliffMask);
+          col *= gorgeAO * mix(1.0, rockAO, geoCliffMask);
         } else {
           float distRedoubt = length((wp.xz - vec2(7.8, 0.0)) * vec2(0.65, 0.55));
           float distSap = exp(-pow((wp.x - 4.2) * 0.38, 2.0) - pow(wp.z * 0.55, 2.0));
@@ -575,7 +676,7 @@ export function applyBattleTerrainPBRShader(
       );
   };
   material.customProgramCacheKey = () =>
-    `imamat_battle_pbr_${isAkhulgo ? 'akhulgo' : isForest ? 'forest' : 'gorge'}_${pbrPack ? 'scan' : 'proc'}_v5`;
+    `imamat_battle_pbr_${isAkhulgo ? 'akhulgo' : isSaltyReal ? 'salty' : isGunibReal ? 'gunib' : isForest ? 'forest' : 'gorge'}_${pbrPack ? 'scan' : 'proc'}_v6`;
   return material;
 }
 
@@ -660,6 +761,8 @@ export function createSeamlessOuterValley({
   sampleEdgeHeight,
   isForest = false,
   isAkhulgo = false,
+  isSaltyReal = false,
+  isGunibReal = false,
   pbrPack = null
 }) {
   const sideSegs = 96;
@@ -716,9 +819,11 @@ export function createSeamlessOuterValley({
         const detail = (noise2D(wx * 0.14, wz * 0.14) - 0.5) * 1.4;
         const valleyPass = isAkhulgo
           ? Math.exp(-Math.pow((wz + 2.5) / 14.0, 2.0)) * 0.42
-          : isForest
-            ? Math.exp(-Math.pow(wz / 15.0, 2.0)) * 0.55
-            : Math.exp(-Math.pow((wx - 0.5) / 11.5, 2.0)) * 0.62;
+          : isSaltyReal
+            ? Math.exp(-Math.pow((wz - 0.5) / 14.0, 2.0)) * 0.36
+            : isForest
+              ? Math.exp(-Math.pow(wz / 15.0, 2.0)) * 0.55
+              : Math.exp(-Math.pow((wx - 0.5) / 11.5, 2.0)) * 0.62;
         const mountainGain = ((ridge - 0.26) * (isForest ? 18.0 : 24.0) + detail) * (1.0 - valleyPass);
         y = Math.max(0.25, edgeY - 0.015 + mountainGain * smoothGrow + smoothGrow * (isForest ? 2.4 : 3.2));
       }
@@ -760,7 +865,15 @@ export function createSeamlessOuterValley({
       metalness: 0.02,
       fog: true
     }),
-    { heightScale: isAkhulgo ? 13.8 : 12.2, isForest, isAkhulgo, pbrPack }
+    {
+      heightScale: isAkhulgo ? 13.8 : isSaltyReal ? 11.6 : isGunibReal ? 11.4 : 12.2,
+      isForest,
+      isAkhulgo,
+      isSaltyReal,
+      isGunibReal,
+      geoWorldSpan: isGunibReal ? 48.0 : 34.0,
+      pbrPack
+    }
   );
 
   const mesh = new THREE.Mesh(geo, mat);
@@ -779,12 +892,16 @@ export function createCanyonRiverMaterial(
     pbrPack = null,
     isStream = false,
     isAkhulgo = false,
+    isGeoRiver = false,
     akhulgoRiverDistTex = null,
+    geoRiverDistTex = null,
     bridgePos = new THREE.Vector2(0.45, 1.8)
   } = {}
 ) {
   const fb = getNeutralFallbackTexture();
   const hasPbr = Boolean(pbrPack?.rockDiff);
+  const useGeoRiver = Boolean(isAkhulgo || isGeoRiver);
+  const activeDistTex = geoRiverDistTex || akhulgoRiverDistTex || fb;
   const skyReady = Boolean(
     pbrPack?.skyEquirectTex?.image?.complete && pbrPack?.skyEquirectTex?.image?.naturalWidth > 0
   );
@@ -797,11 +914,11 @@ export function createCanyonRiverMaterial(
       uTime: { value: 0 },
       uSunDir: { value: new THREE.Vector3(0.45, 0.78, 0.42).normalize() },
       uSunColor: { value: new THREE.Color('#fff3d1') },
-      uDeepColor: { value: new THREE.Color(isAkhulgo ? '#0b303c' : '#092530') },
-      uShallowColor: { value: new THREE.Color(isAkhulgo ? '#227285' : '#1c6074') },
+      uDeepColor: { value: new THREE.Color(useGeoRiver ? '#0b303c' : '#092530') },
+      uShallowColor: { value: new THREE.Color(useGeoRiver ? '#227285' : '#1c6074') },
       uIsStream: { value: isStream ? 1.0 : 0.0 },
-      uIsAkhulgo: { value: isAkhulgo ? 1.0 : 0.0 },
-      uAkhulgoRiverDist: { value: akhulgoRiverDistTex || fb },
+      uIsAkhulgo: { value: useGeoRiver ? 1.0 : 0.0 },
+      uAkhulgoRiverDist: { value: activeDistTex },
       uBridgePos: { value: bridgePos },
       uHasPbr: { value: hasPbr ? 1.0 : 0.0 },
       uRockDiff: { value: hasPbr ? pbrPack.rockDiff : fb },

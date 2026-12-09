@@ -250,6 +250,23 @@ import {
   getLabelDensityMeta,
   resolveProjectedLabelLayout
 } from '../src/game/mapLabelDeclutter.js';
+import {
+  GUNIB_REAL_GEODATA,
+  decodeGunibRealDem,
+  sampleGunibMesaMask,
+  sampleGunibRealY
+} from '../src/data/gunibRealGeoData.js';
+import {
+  SALTY_REAL_GEODATA,
+  decodeSaltyRealDem,
+  sampleSaltyRiverDist
+} from '../src/data/saltyRealGeoData.js';
+import {
+  SALTY_CAMERA_PRESETS,
+  SALTY_TOPO_LABELS,
+  buildSaltyBattlefieldLayout,
+  buildSaltyRiverRapidPoints
+} from '../src/views/tabs/saltyFortress3D.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -3773,7 +3790,7 @@ test('160. Mountain water caustics/ACES shader, stratified limestone cliffs, and
     path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/GunibPlateau3DViewport.jsx'),
     'utf8'
   );
-  assert.ok(gunibCode.includes('createCloudDeckMaterial') && gunibCode.includes('mesaR'), 'Gunib must use volumetric 360 cloud sea shader');
+  assert.ok(gunibCode.includes('createCloudDeckMaterial') && gunibCode.includes('uMesaMaskTex'), 'Gunib must use volumetric 360 cloud sea shader');
   assert.ok(gunibCode.includes('buildCrenellatedWall') && gunibCode.includes('buildMountainSaklya'), 'Gunib must build crenellated gate walls and mountain saklyas');
   assert.ok(gunibCode.includes('minaretShaft') && gunibCode.includes('createHearthSmokeSystem'), 'Gunib must include Mosque minaret and rising hearth smoke');
 });
@@ -3915,4 +3932,97 @@ test('164. Akhulgo 1839 historic fortress layout, camera presets, Koysu rapids &
   assert.ok(gorgeCode.includes('createAkhulgoGeoTextures'), 'Gorge viewport must build Akhulgo GPU satellite & river textures');
   assert.ok(gorgeCode.includes('buildAkhulgoUniqueLandmarks'), 'Gorge viewport must build Ashiltinka bridge, Mosque & Surkhaev plinth');
   assert.ok(gorgeCode.includes('AKHULGO_TOPO_LABELS'), 'Gorge viewport must project Akhulgo landmark pills');
+});
+
+test('165. 1:1 real geospatial Upper Gunib Plateau DEM (129x129), arrowhead mesa mask & GunibPlateau3DViewport wiring match real coordinates', () => {
+  assert.equal(GUNIB_REAL_GEODATA.id, 'gunib_1859');
+  assert.equal(GUNIB_REAL_GEODATA.gridSize, 129);
+  assert.ok(Math.abs(GUNIB_REAL_GEODATA.coords.lat - 42.4005) < 0.002);
+  assert.ok(Math.abs(GUNIB_REAL_GEODATA.coords.lon - 46.9215) < 0.002);
+  assert.ok(GUNIB_REAL_GEODATA.maxElevM > 2300, 'Upper Gunib DEM must reach Mount Mayak (>2300m)');
+  for (const k of ['mayak_peak', 'birch_grove', 'besedka_shamil', 'upper_aul', 'cliff_trail', 'gates', 'south_cliff']) {
+    assert.ok(GUNIB_REAL_GEODATA.landmarks[k], `Missing Gunib landmark ${k}`);
+  }
+
+  const dec = decodeGunibRealDem();
+  assert.equal(dec.heights.length, 129 * 129);
+  assert.equal(dec.mesaMask.length, 129 * 129);
+  assert.equal(dec.satRgb.length, 65 * 65 * 3);
+  for (let i = 0; i < dec.heights.length; i += 97) {
+    assert.ok(Number.isFinite(dec.heights[i]) && dec.heights[i] >= 0 && dec.heights[i] <= 1);
+  }
+
+  const lm = GUNIB_REAL_GEODATA.landmarks;
+  const mayakY = sampleGunibRealY(lm.mayak_peak.wx, lm.mayak_peak.wz);
+  const aulY = sampleGunibRealY(lm.upper_aul.wx, lm.upper_aul.wz);
+  const gatesY = sampleGunibRealY(lm.gates.wx, lm.gates.wz);
+  assert.ok(mayakY > aulY + 3.5, `Mount Mayak (${mayakY.toFixed(2)}) must tower over Old Gunib (${aulY.toFixed(2)})`);
+  assert.ok(aulY > gatesY + 0.8, `Old Gunib (${aulY.toFixed(2)}) must slope down toward Gunib Gates (${gatesY.toFixed(2)})`);
+  assert.ok(gatesY > GUNIB_REAL_GEODATA.cloudSeaY, `Gunib Gates (${gatesY.toFixed(2)}) must rise above cloudSeaY (${GUNIB_REAL_GEODATA.cloudSeaY})`);
+  assert.ok(sampleGunibMesaMask(lm.upper_aul.wx, lm.upper_aul.wz) > 0.65, 'Old Gunib interior must be inside mesa mask');
+  assert.ok(sampleGunibMesaMask(lm.birch_grove.wx, lm.birch_grove.wz) > 0.65, 'Birch Grove must be inside mesa mask');
+  assert.ok(sampleGunibMesaMask(21.5, -18.5) < 0.3, 'Surrounding Karakoysu valley must lie outside mesa mask');
+
+  const gunibCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/GunibPlateau3DViewport.jsx'),
+    'utf8'
+  );
+  assert.ok(gunibCode.includes('createGunibGeoTextures'), 'Gunib viewport must build GPU satellite & mesa-mask textures');
+  assert.ok(gunibCode.includes('sampleGunibRealY'), 'Gunib viewport must sample 1:1 real Gunib DEM');
+  assert.ok(gunibCode.includes('uMesaMaskTex'), 'Gunib volumetric cloud sea must wrap around exact 1:1 mesa mask');
+  assert.ok(gunibCode.includes('GUNIB_TOPO_LABELS'), 'Gunib viewport must project 1:1 landmark pills');
+  assert.ok(gunibCode.includes('besedka_shamil'), 'Gunib viewport must construct Shamil Pavilion');
+  assert.ok(gunibCode.includes('glideRes?.next'), 'Gunib camera glide must unwrap stepDioramaCameraGlide().next');
+});
+
+test('166. 1:1 real geospatial Salty (1847) DEM (129x129), Saltinka canyon, emerald-domed mosque & GorgeCutaway3DViewport wiring are complete and bilingual', () => {
+  assert.equal(SALTY_REAL_GEODATA.id, 'salty_1847');
+  assert.equal(SALTY_REAL_GEODATA.gridSize, 129);
+  assert.ok(Math.abs(SALTY_REAL_GEODATA.coords.lat - 42.3953) < 0.002);
+  assert.ok(Math.abs(SALTY_REAL_GEODATA.coords.lon - 47.0708) < 0.002);
+  assert.ok(SALTY_REAL_GEODATA.saltinkaPolylineWorld.length >= 12, 'Saltinka polyline must have >= 12 geodetic vertices');
+  for (const k of ['salty_aul', 'blindage_bastion', 'salty_bridge', 'vorontsov_battery', 'vorontsov_south', 'north_escarpment']) {
+    assert.ok(SALTY_REAL_GEODATA.landmarks[k], `Missing Salty landmark ${k}`);
+  }
+
+  const dec = decodeSaltyRealDem();
+  assert.equal(dec.heights.length, 129 * 129);
+  assert.equal(dec.riverDist.length, 129 * 129);
+  assert.equal(dec.satRgb.length, 65 * 65 * 3);
+
+  const [rx, rz] = SALTY_REAL_GEODATA.saltinkaPolylineWorld[6];
+  assert.ok(sampleSaltyRiverDist(rx, rz) < 0.25, 'Saltinka riverbed centerline must have riverDist < 0.25');
+  assert.ok(sampleSaltyRiverDist(-12.0, 10.0) > 2.5, 'Western Andalal hills must be far from Saltinka channel');
+
+  const hf = buildHighResBattleHeightfield('salty_1847', 129);
+  assert.equal(hf.isSaltyReal, true);
+  assert.ok(hf.waterY > 0.3 && hf.waterY < 1.5, `Unexpected Salty waterY=${hf.waterY}`);
+  const lm = SALTY_REAL_GEODATA.landmarks;
+  const riverH = hf.sampleHeightAt(rx, rz);
+  const aulH = hf.sampleHeightAt(lm.salty_aul.wx, lm.salty_aul.wz);
+  const vorH = hf.sampleHeightAt(lm.vorontsov_battery.wx, lm.vorontsov_battery.wz);
+  assert.ok(riverH < hf.waterY, `Saltinka riverbed (${riverH.toFixed(2)}) must lie below waterY (${hf.waterY.toFixed(2)})`);
+  assert.ok(aulH > hf.waterY + 3.2, `Salty aul (${aulH.toFixed(2)}) must stand high above Saltinka canyon`);
+  assert.ok(vorH > hf.waterY + 3.0, `Vorontsov battery (${vorH.toFixed(2)}) must command eastern plateau`);
+
+  const layout = buildSaltyBattlefieldLayout(hf.sampleHeightAt);
+  assert.ok(layout.saklyaLayout.length >= 16);
+  assert.equal(layout.gunConfigs.length, 3);
+  assert.ok(layout.waterGallerySteps.length >= 6);
+  assert.ok(layout.banners.length >= 5);
+
+  const rapids = buildSaltyRiverRapidPoints(hf.waterY);
+  assert.ok(rapids.length >= 5 && rapids.length <= 12);
+  assert.ok(SALTY_CAMERA_PRESETS.panorama && SALTY_CAMERA_PRESETS.eagle && SALTY_CAMERA_PRESETS.aul);
+  for (const lb of SALTY_TOPO_LABELS) {
+    assert.equal(detectCyrillicLeaksInEnglishText(lb.en).ok, true, `English Salty label leak: ${lb.en}`);
+  }
+
+  const gorgeCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/GorgeCutaway3DViewport.jsx'),
+    'utf8'
+  );
+  assert.ok(gorgeCode.includes('createSaltyGeoTextures'), 'Gorge viewport must build Salty GPU satellite & river textures');
+  assert.ok(gorgeCode.includes('buildSaltyUniqueLandmarks'), 'Gorge viewport must build emerald-domed Salta Mosque');
+  assert.ok(gorgeCode.includes('SALTY_TOPO_LABELS'), 'Gorge viewport must project Salty landmark pills');
 });

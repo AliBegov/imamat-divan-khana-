@@ -98,9 +98,11 @@ import {
   createGeologicalStrataCanvas,
   createGorgeStrataBumpCanvas,
   createPhotorealSkyDome,
+  createSaltyGeoTextures,
   createSeamlessOuterValley
 } from './tacticalBattle3DShaders.js';
 import { AKHULGO_REAL_GEODATA, sampleAkhulgoRiverDist } from '../../data/akhulgoRealGeoData.js';
+import { SALTY_REAL_GEODATA, sampleSaltyRiverDist } from '../../data/saltyRealGeoData.js';
 import {
   AKHULGO_CAMERA_PRESETS,
   AKHULGO_TOPO_LABELS,
@@ -109,6 +111,14 @@ import {
   buildAkhulgoUniqueLandmarks,
   getAkhulgoPresetList
 } from './akhulgoFortress3D.js';
+import {
+  SALTY_CAMERA_PRESETS,
+  SALTY_TOPO_LABELS,
+  buildSaltyBattlefieldLayout,
+  buildSaltyRiverRapidPoints,
+  buildSaltyUniqueLandmarks,
+  getSaltyPresetList
+} from './saltyFortress3D.js';
 
 export default function GorgeCutaway3DViewport({
   cam3D,
@@ -145,18 +155,26 @@ export default function GorgeCutaway3DViewport({
   const [showTopoLabels, setShowTopoLabels] = useState(true);
   const [projectedTopoLabels, setProjectedTopoLabels] = useState([]);
   const isAkhulgoMode = selected3DTerrainId === 'akhulgo_1839';
+  const isSaltyMode = selected3DTerrainId === 'salty_1847';
+  const isRealGeoMode = isAkhulgoMode || isSaltyMode;
+  const activeGeoCoords = isAkhulgoMode ? AKHULGO_REAL_GEODATA.coords : isSaltyMode ? SALTY_REAL_GEODATA.coords : null;
+  const defaultGoalForInit = isAkhulgoMode
+    ? AKHULGO_CAMERA_PRESETS.panorama
+    : isSaltyMode
+      ? SALTY_CAMERA_PRESETS.panorama
+      : { yaw: -0.54, pitch: 0.44, zoom: 1.18, panX: -0.4, panZ: 0.0, cutawayRatio: 0.98 };
   const cameraMenuRef = useRef(null);
   const feedMenuRef = useRef(null);
   const sceneApiRef = useRef(null);
   const replayTimerRef = useRef(null);
-  const panOffsetRef = useRef(isAkhulgoMode ? { x: 1.25, z: 0.2 } : { x: -0.4, z: 0.0 });
+  const panOffsetRef = useRef({ x: defaultGoalForInit.panX, z: defaultGoalForInit.panZ });
   const camGlideGoalRef = useRef(null);
   const liveCamRef = useRef({
-    yaw: isAkhulgoMode ? AKHULGO_CAMERA_PRESETS.panorama.yaw : (cam3D?.yaw ?? -0.54),
-    pitch: isAkhulgoMode ? AKHULGO_CAMERA_PRESETS.panorama.pitch : (cam3D?.pitch ?? 0.44),
-    zoom: isAkhulgoMode ? AKHULGO_CAMERA_PRESETS.panorama.zoom : (cam3D?.zoom ?? 1.18),
-    panX: isAkhulgoMode ? AKHULGO_CAMERA_PRESETS.panorama.panX : -0.4,
-    panZ: isAkhulgoMode ? AKHULGO_CAMERA_PRESETS.panorama.panZ : 0.0,
+    yaw: isRealGeoMode ? defaultGoalForInit.yaw : (cam3D?.yaw ?? -0.54),
+    pitch: isRealGeoMode ? defaultGoalForInit.pitch : (cam3D?.pitch ?? 0.44),
+    zoom: isRealGeoMode ? defaultGoalForInit.zoom : (cam3D?.zoom ?? 1.18),
+    panX: defaultGoalForInit.panX,
+    panZ: defaultGoalForInit.panZ,
     cutawayRatio: cam3D?.cutawayRatio ?? 0.98
   });
   const calloutsRef = useRef([]);
@@ -166,7 +184,9 @@ export default function GorgeCutaway3DViewport({
     const defGoal =
       selected3DTerrainId === 'akhulgo_1839'
         ? AKHULGO_CAMERA_PRESETS.panorama
-        : { yaw: -0.54, pitch: 0.44, zoom: 1.18, panX: -0.4, panZ: 0.0, cutawayRatio: 0.98 };
+        : selected3DTerrainId === 'salty_1847'
+          ? SALTY_CAMERA_PRESETS.panorama
+          : { yaw: -0.54, pitch: 0.44, zoom: 1.18, panX: -0.4, panZ: 0.0, cutawayRatio: 0.98 };
     panOffsetRef.current = { x: defGoal.panX, z: defGoal.panZ };
     liveCamRef.current = { ...defGoal };
     camGlideGoalRef.current = null;
@@ -267,24 +287,28 @@ export default function GorgeCutaway3DViewport({
 
   const GORGE_PRESET_TARGETS = isAkhulgoMode
     ? AKHULGO_CAMERA_PRESETS
-    : {
-        panorama: { yaw: -0.54, pitch: 0.44, zoom: 1.18, panX: -0.4, panZ: 0.0, cutawayRatio: 0.98 },
-        aul: { yaw: -0.35, pitch: 0.36, zoom: 1.55, panX: -5.2, panZ: -0.4, cutawayRatio: 0.98 },
-        redoubt: { yaw: 0.58, pitch: 0.48, zoom: 1.95, panX: 8.2, panZ: 0.2, cutawayRatio: 0.98 },
-        bridge: { yaw: 0.06, pitch: 0.44, zoom: 2.85, panX: 0.95, panZ: 2.3, cutawayRatio: 0.98 },
-        eagle: { yaw: 0.62, pitch: 0.24, zoom: 1.42, panX: -2.0, panZ: -0.6, cutawayRatio: 0.98 },
-        cutaway: { yaw: 0.0, pitch: 0.18, zoom: 1.24, panX: -0.8, panZ: 0.8, cutawayRatio: 0.56 }
-      };
+    : isSaltyMode
+      ? SALTY_CAMERA_PRESETS
+      : {
+          panorama: { yaw: -0.54, pitch: 0.44, zoom: 1.18, panX: -0.4, panZ: 0.0, cutawayRatio: 0.98 },
+          aul: { yaw: -0.35, pitch: 0.36, zoom: 1.55, panX: -5.2, panZ: -0.4, cutawayRatio: 0.98 },
+          redoubt: { yaw: 0.58, pitch: 0.48, zoom: 1.95, panX: 8.2, panZ: 0.2, cutawayRatio: 0.98 },
+          bridge: { yaw: 0.06, pitch: 0.44, zoom: 2.85, panX: 0.95, panZ: 2.3, cutawayRatio: 0.98 },
+          eagle: { yaw: 0.62, pitch: 0.24, zoom: 1.42, panX: -2.0, panZ: -0.6, cutawayRatio: 0.98 },
+          cutaway: { yaw: 0.0, pitch: 0.18, zoom: 1.24, panX: -0.8, panZ: 0.8, cutawayRatio: 0.56 }
+        };
   const GORGE_PRESET_LIST = isAkhulgoMode
     ? getAkhulgoPresetList(t)
-    : [
-        ['panorama', t('⚔️ Панорама боя', '⚔️ Battle Panorama'), t('⚔️ Панорама', '⚔️ Panorama')],
-        ['aul', t('🏰 Аул и сакли', '🏰 Terraced Aul'), t('🏰 Аул', '🏰 Aul')],
-        ['redoubt', t('💣 Редуты РИ', '💣 Siege Redoubts'), t('💣 Редуты', '💣 Redoubts')],
-        ['bridge', t('🌉 Мост и река', '🌉 Bridge & Gorge'), t('🌉 Мост', '🌉 Bridge')],
-        ['eagle', t('🦅 Беркуты', '🦅 Eagles'), t('🦅 Беркуты', '🦅 Eagles')],
-        ['cutaway', t('⛏️ Срез сапы', '⛏️ Sap Cutaway'), t('⛏️ Срез сапы', '⛏️ Cutaway')]
-      ];
+    : isSaltyMode
+      ? getSaltyPresetList(t)
+      : [
+          ['panorama', t('⚔️ Панорама боя', '⚔️ Battle Panorama'), t('⚔️ Панорама', '⚔️ Panorama')],
+          ['aul', t('🏰 Аул и сакли', '🏰 Terraced Aul'), t('🏰 Аул', '🏰 Aul')],
+          ['redoubt', t('💣 Редуты РИ', '💣 Siege Redoubts'), t('💣 Редуты', '💣 Redoubts')],
+          ['bridge', t('🌉 Мост и река', '🌉 Bridge & Gorge'), t('🌉 Мост', '🌉 Bridge')],
+          ['eagle', t('🦅 Беркуты', '🦅 Eagles'), t('🦅 Беркуты', '🦅 Eagles')],
+          ['cutaway', t('⛏️ Срез сапы', '⛏️ Sap Cutaway'), t('⛏️ Срез сапы', '⛏️ Cutaway')]
+        ];
 
   const applyTacticalPreset = (presetId) => {
     const goal = GORGE_PRESET_TARGETS[presetId];
@@ -574,19 +598,29 @@ export default function GorgeCutaway3DViewport({
     // Плоскость геодезического разреза Д. А. Милютина
     const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 5.6);
 
-    // 1. ВЫСОКОДЕТАЛЬНЫЙ РЕЛЬЕФ УЩЕЛЬЯ NASA SRTM (176x176 вершин + 1:1 геодезическая модель Ахульго + Triplanar PBR)
+    // 1. ВЫСОКОДЕТАЛЬНЫЙ РЕЛЬЕФ УЩЕЛЬЯ NASA SRTM (176x176 вершин + 1:1 геодезические модели Ахульго и Салты + Triplanar PBR)
     const {
       gridSize,
       heights,
       heightScale,
       isForestDefile,
       isAkhulgoReal,
+      isSaltyReal,
       waterY,
       sampleHeightAt
     } = buildHighResBattleHeightfield(selected3DTerrainId, 176);
 
-    const akhulgoGeoTex = isAkhulgoReal ? createAkhulgoGeoTextures() : null;
-    const akhLayout = isAkhulgoReal ? buildAkhulgoBattlefieldLayout(sampleHeightAt) : null;
+    const isGeoCanyonReal = Boolean(isAkhulgoReal || isSaltyReal);
+    const akhulgoGeoTex = isAkhulgoReal
+      ? createAkhulgoGeoTextures()
+      : isSaltyReal
+        ? createSaltyGeoTextures()
+        : null;
+    const akhLayout = isAkhulgoReal
+      ? buildAkhulgoBattlefieldLayout(sampleHeightAt)
+      : isSaltyReal
+        ? buildSaltyBattlefieldLayout(sampleHeightAt)
+        : null;
 
     const geo = new THREE.PlaneGeometry(34, 34, gridSize - 1, gridSize - 1);
     geo.rotateX(-Math.PI / 2);
@@ -613,8 +647,10 @@ export default function GorgeCutaway3DViewport({
         heightScale,
         isForest: isForestDefile,
         isAkhulgo: isAkhulgoReal,
-        akhulgoSatTex: akhulgoGeoTex?.satTex || null,
-        akhulgoRiverDistTex: akhulgoGeoTex?.riverDistTex || null,
+        isSaltyReal,
+        geoWorldSpan: 34.0,
+        geoSatTex: akhulgoGeoTex?.satTex || null,
+        geoRiverDistTex: akhulgoGeoTex?.riverDistTex || null,
         waterY,
         pbrPack
       }
@@ -631,17 +667,21 @@ export default function GorgeCutaway3DViewport({
       sampleEdgeHeight: sampleHeightAt,
       isForest: isForestDefile,
       isAkhulgo: isAkhulgoReal,
+      isSaltyReal,
       pbrPack
     });
     scene.add(outerValleyMesh);
 
-    // 2. ОБЪЁМНАЯ ГОРНАЯ РЕКА В КАНЬОНЕ (подкова Андийского Койсу на Ахульго или Салтинка)
+    // 2. ОБЪЁМНАЯ ГОРНАЯ РЕКА В КАНЬОНЕ (подкова Андийского Койсу на Ахульго или реальное русло Салтинки на Салты)
     const riverMat = createCanyonRiverMaterial([clipPlane], {
       pbrPack,
       isStream: false,
       isAkhulgo: isAkhulgoReal,
-      akhulgoRiverDistTex: akhulgoGeoTex?.riverDistTex || null,
-      bridgePos: new THREE.Vector2(0.85, 1.8)
+      isGeoRiver: isGeoCanyonReal,
+      geoRiverDistTex: akhulgoGeoTex?.riverDistTex || null,
+      bridgePos: isSaltyReal && akhLayout
+        ? new THREE.Vector2(akhLayout.bridgePos.x, akhLayout.bridgePos.z)
+        : new THREE.Vector2(0.85, 1.8)
     });
     riverMatRef = riverMat;
     if (pbrPack.skyEquirectTex?.image?.complete && pbrPack.skyEquirectTex?.image?.naturalWidth > 0) {
@@ -650,25 +690,34 @@ export default function GorgeCutaway3DViewport({
     const riverGeo = new THREE.PlaneGeometry(33.8, 33.8, 72, 72);
     const riverMesh = new THREE.Mesh(riverGeo, riverMat);
     riverMesh.rotation.x = -Math.PI / 2;
-    riverMesh.position.y = isAkhulgoReal ? waterY : 1.18;
+    riverMesh.position.y = isGeoCanyonReal ? waterY : 1.18;
     scene.add(riverMesh);
 
-    // 3. ГУСТЫЕ КАВКАЗСКИЕ РОЩИ (на Ахульго — засушливые горные куртины и террасные сады Ашильты на юго-западе!)
+    // 3. ГУСТЫЕ КАВКАЗСКИЕ РОЩИ (на Ахульго — Ашильта, на Салты — сады вокруг аула и террасы Андалала!)
     const isNearAkhulgoLandmark = (x, z, pad = 2.0) => {
-      if (!isAkhulgoReal || !akhLayout) return false;
-      const pts = [
-        akhLayout.oldPos,
-        akhLayout.newPos,
-        akhLayout.surkhaevPos,
-        akhLayout.grabbeSouthPos,
-        akhLayout.grabbeEastPos,
-        { x: AKHULGO_REAL_GEODATA.landmarks.bridge_chasm.wx, z: AKHULGO_REAL_GEODATA.landmarks.bridge_chasm.wz }
-      ];
+      if (!isGeoCanyonReal || !akhLayout) return false;
+      const pts = isAkhulgoReal
+        ? [
+            akhLayout.oldPos,
+            akhLayout.newPos,
+            akhLayout.surkhaevPos,
+            akhLayout.grabbeSouthPos,
+            akhLayout.grabbeEastPos,
+            { x: AKHULGO_REAL_GEODATA.landmarks.bridge_chasm.wx, z: AKHULGO_REAL_GEODATA.landmarks.bridge_chasm.wz }
+          ]
+        : [
+            akhLayout.oldPos,
+            akhLayout.newPos,
+            akhLayout.bridgePos,
+            akhLayout.vorontsovPos,
+            akhLayout.vorontsovSouthPos
+          ];
       return pts.some((p) => Math.hypot(x - p.x, z - p.z) < pad);
     };
     const isPointInGorgeRiver = (x, z, margin = 2.2) => {
       if (isForestDefile) return false;
       if (isAkhulgoReal) return sampleAkhulgoRiverDist(x, z) < margin * 0.62;
+      if (isSaltyReal) return sampleSaltyRiverDist(x, z) < margin * 0.62;
       const riverAxis = 0.45 + Math.sin(z * 0.22) * 1.05;
       return Math.abs(x - riverAxis) < margin;
     };
@@ -676,40 +725,44 @@ export default function GorgeCutaway3DViewport({
     const beechPts = [];
     const pinePts = [];
     const boulderPts = [];
-    const targetTrees = isForestDefile ? 210 : isAkhulgoReal ? 56 : 88;
+    const targetTrees = isForestDefile ? 210 : isAkhulgoReal ? 56 : isSaltyReal ? 66 : 88;
     for (let tIdx = 0; tIdx < targetTrees * 5 && beechPts.length + pinePts.length < targetTrees; tIdx++) {
       const tx = -16.0 + ((tIdx * 6.73) % 32.0);
       const tz = -16.0 + ((tIdx * 10.91 + Math.floor(tIdx / 7) * 3.7) % 32.0);
       if (isAkhulgoReal) {
-        // Сохраняем открытыми голые палевые известняковые утёсы Ахульго, ущелье Ашильтинки и перешеек Сурхаева;
-        // озеленяем сады Ашильты на юго-западе и укрытые ложбины, как на реальном спутниковом снимке!
         if (tx > -4.2 && tx < 7.8 && tz > -4.8 && tz < 4.8) continue;
         if (isNearAkhulgoLandmark(tx, tz, 2.4)) continue;
         if (isPointInGorgeRiver(tx, tz, 2.3)) continue;
         const inAshiltaOrchard = tx < -3.0 && tz > 3.2;
         if (!inAshiltaOrchard && tIdx % 3 !== 0) continue;
+      } else if (isSaltyReal) {
+        // Оставляем открытыми северный обрыв Салтинской теснины, сакли Салты и сектор огня батарей Воронцова
+        if (tz < -5.8 && tx > -2.0) continue;
+        if (isNearAkhulgoLandmark(tx, tz, 2.7)) continue;
+        if (isPointInGorgeRiver(tx, tz, 2.2)) continue;
+        const inSaltyOrchard = Math.hypot(tx + 1.4, tz - 2.6) < 6.5 || tz > 4.5;
+        if (!inSaltyOrchard && tIdx % 3 !== 0) continue;
       } else {
-        // Оставляем чистым сектор прямой наводки между аулом (-5.5, 0) и редутом РИ (7.8, 0) и русло реки
         if (Math.abs(tz) < 3.5 && tx > -9.2 && tx < 11.2) continue;
         if (isPointInGorgeRiver(tx, tz, 2.2)) continue;
       }
       const ty = sampleHeightAt(tx, tz);
-      const minTreeY = isAkhulgoReal ? waterY + 0.85 : 1.45;
-      if (ty > minTreeY && ty < heightScale * 0.84) {
-        const sc = (isAkhulgoReal ? 0.36 : 0.46) + (tIdx % 5) * 0.09;
-        if (isForestDefile || (ty < heightScale * 0.58 && tIdx % 3 !== 0)) {
+      const minTreeY = isGeoCanyonReal ? waterY + 0.85 : 1.45;
+      if (ty > minTreeY && ty < heightScale * 0.86) {
+        const sc = (isGeoCanyonReal ? 0.36 : 0.46) + (tIdx % 5) * 0.09;
+        if (isForestDefile || isSaltyReal || (ty < heightScale * 0.58 && tIdx % 3 !== 0)) {
           beechPts.push({ tx, ty, tz, s: sc });
         } else {
           pinePts.push({ tx, ty, tz, s: sc * 1.04 });
         }
       }
     }
-    for (let bIdx = 0; bIdx < (isAkhulgoReal ? 110 : 85); bIdx++) {
+    for (let bIdx = 0; bIdx < (isGeoCanyonReal ? 110 : 85); bIdx++) {
       const bx = -16.2 + ((bIdx * 5.37) % 32.4);
       const bz = -16.2 + ((bIdx * 8.83) % 32.4);
-      if (isAkhulgoReal && (isPointInGorgeRiver(bx, bz, 1.35) || isNearAkhulgoLandmark(bx, bz, 1.85))) continue;
+      if (isGeoCanyonReal && (isPointInGorgeRiver(bx, bz, 1.35) || isNearAkhulgoLandmark(bx, bz, 1.9))) continue;
       const by = sampleHeightAt(bx, bz);
-      if (by > (isAkhulgoReal ? waterY + 0.35 : 1.05) && by < heightScale * 0.82) {
+      if (by > (isGeoCanyonReal ? waterY + 0.35 : 1.05) && by < heightScale * 0.84) {
         boulderPts.push({ bx, by, bz, s: 0.22 + (bIdx % 4) * 0.12, rot: bIdx * 1.3 });
       }
     }
@@ -750,19 +803,19 @@ export default function GorgeCutaway3DViewport({
       seasonPhase: gorgeInitSeason
     });
 
-    // 115 кустов эталонного подлеска ущелья (на Ахульго — сухой кавказский рододендрон в ложбинах и Ашильте)
+    // 115 кустов эталонного подлеска ущелья (на Ахульго/Салты — горный рододендрон в ложбинах)
     const gorgeFernItems = [];
     const gorgeRhodoItems = [];
-    const undergrowthTotal = isAkhulgoReal ? 68 : 115;
+    const undergrowthTotal = isGeoCanyonReal ? 68 : 115;
     for (let kIdx = 0; kIdx < undergrowthTotal; kIdx++) {
       const kx = -15.5 + ((kIdx * 4.87 + 1.3) % 31.0);
       const kz = -15.5 + ((kIdx * 9.31 + 2.7) % 31.0);
-      if (isAkhulgoReal && (isPointInGorgeRiver(kx, kz, 1.9) || isNearAkhulgoLandmark(kx, kz, 2.2))) continue;
+      if (isGeoCanyonReal && (isPointInGorgeRiver(kx, kz, 1.9) || isNearAkhulgoLandmark(kx, kz, 2.2))) continue;
       const ky = sampleHeightAt(kx, kz);
-      if (ky > (isAkhulgoReal ? waterY + 0.55 : 1.2) && ky < heightScale * 0.74) {
-        const sc = (isAkhulgoReal ? 0.42 : 0.56) + (kIdx % 4) * 0.14;
+      if (ky > (isGeoCanyonReal ? waterY + 0.55 : 1.2) && ky < heightScale * 0.78) {
+        const sc = (isGeoCanyonReal ? 0.42 : 0.56) + (kIdx % 4) * 0.14;
         const item = { x: kx, y: ky - 0.03, z: kz, scale: sc, rotY: kIdx * 1.37, tintSeed: kIdx };
-        if (isAkhulgoReal || ky > heightScale * 0.42 || kIdx % 3 === 0) gorgeRhodoItems.push(item);
+        if (isGeoCanyonReal || ky > heightScale * 0.42 || kIdx % 3 === 0) gorgeRhodoItems.push(item);
         else gorgeFernItems.push(item);
       }
     }
@@ -804,7 +857,7 @@ export default function GorgeCutaway3DViewport({
       lod: 'forest',
       variantCount: devProfile.isMobile ? 2 : 3,
       clippingPlanes: [clipPlane],
-      mossAmount: isAkhulgoReal ? 0.14 : 0.34,
+      mossAmount: isGeoCanyonReal ? 0.15 : 0.34,
       triplanarScale: 0.85,
       castShadow: true,
       receiveShadow: true,
@@ -814,25 +867,25 @@ export default function GorgeCutaway3DViewport({
     const dummy = new THREE.Object3D();
     scene.add(gorgeHeroForest.group, gorgeUndergrowthPack.group, gorgeRocksPack.group);
 
-    // 3.1. ЖИВОЙ АЛЬПИЙСКИЙ ЛУГ (на Ахульго — более сухой горно-степной ковёр, оставляющий голыми палевые скалы!)
+    // 3.1. ЖИВОЙ АЛЬПИЙСКИЙ ЛУГ
     const gorgeMeadow = scatterGrassMeadow({
       sampleHeightAt,
       halfW: 16.6,
       halfD: 16.6,
-      count: isAkhulgoReal ? 14000 : isForestDefile ? 20000 : 26000,
-      minY: isAkhulgoReal ? waterY + 0.55 : 1.32,
-      maxY: heightScale * (isForestDefile ? 0.92 : 0.84),
-      maxGradient: isAkhulgoReal ? 0.66 : 1.04,
-      scaleMin: isAkhulgoReal ? 0.17 : 0.21,
-      scaleMax: isAkhulgoReal ? 0.34 : 0.42,
-      dryness: isAkhulgoReal ? 0.58 : isForestDefile ? 0.20 : 0.34,
-      flowerRatio: isAkhulgoReal ? 0.035 : 0.065,
+      count: isGeoCanyonReal ? 14000 : isForestDefile ? 20000 : 26000,
+      minY: isGeoCanyonReal ? waterY + 0.55 : 1.32,
+      maxY: heightScale * (isForestDefile ? 0.92 : 0.86),
+      maxGradient: isGeoCanyonReal ? 0.66 : 1.04,
+      scaleMin: isGeoCanyonReal ? 0.17 : 0.21,
+      scaleMax: isGeoCanyonReal ? 0.34 : 0.42,
+      dryness: isAkhulgoReal ? 0.58 : isSaltyReal ? 0.46 : isForestDefile ? 0.20 : 0.34,
+      flowerRatio: isGeoCanyonReal ? 0.04 : 0.065,
       seed: 3,
       clippingPlanes: [clipPlane],
       isMobile: devProfile.isMobileGPU,
       exclude: (x, z) => {
         if (isPointInGorgeRiver(x, z, 1.85)) return true;
-        if (isAkhulgoReal) return isNearAkhulgoLandmark(x, z, 1.9);
+        if (isGeoCanyonReal) return isNearAkhulgoLandmark(x, z, 1.9);
         if (Math.hypot((x + 5.6) * 0.6, (z + 0.4) * 0.55) < 1.45) return true;
         if (Math.hypot((x - 7.8) * 0.65, z * 0.55) < 1.55) return true;
         if (Math.abs(z) < 0.85 && x > 1.6 && x < 7.2) return true;
@@ -847,7 +900,7 @@ export default function GorgeCutaway3DViewport({
       halfW: 16.4,
       halfD: 16.4,
       count: 240,
-      minY: isAkhulgoReal ? waterY + 0.32 : 1.28,
+      minY: isGeoCanyonReal ? waterY + 0.32 : 1.28,
       maxY: heightScale * 0.92,
       minGradient: 0.34,
       maxGradient: 0.88,
@@ -859,7 +912,7 @@ export default function GorgeCutaway3DViewport({
       isMobile: devProfile.isMobileGPU,
       exclude: (x, z) => {
         if (isPointInGorgeRiver(x, z, 1.95)) return true;
-        if (isAkhulgoReal) return isNearAkhulgoLandmark(x, z, 2.0);
+        if (isGeoCanyonReal) return isNearAkhulgoLandmark(x, z, 2.0);
         if (Math.hypot((x + 5.6) * 0.62, (z + 0.4) * 0.58) < 2.2) return true;
         if (Math.hypot((x - 7.8) * 0.65, z * 0.58) < 2.2) return true;
         if (Math.abs(z) < 0.95 && x > 1.4 && x < 7.3) return true;
@@ -868,12 +921,14 @@ export default function GorgeCutaway3DViewport({
     });
     scene.add(gorgeScree.mesh);
 
-    // 3.3. БУРНЫЕ ПОРОГИ РЕКИ: строго по реальной подкове Андийского Койсу (на Ахульго) или Салтинки
+    // 3.3. БУРНЫЕ ПОРОГИ РЕКИ: строго по реальной подкове Андийского Койсу (Ахульго) или реальной Салтинке (Салты)
     let gorgeRapids = null;
     if (!isForestDefile) {
       let rapidPts = [];
       if (isAkhulgoReal) {
         rapidPts = buildAkhulgoKoysuRapidPoints(waterY);
+      } else if (isSaltyReal) {
+        rapidPts = buildSaltyRiverRapidPoints(waterY);
       } else {
         for (let r = 0; r < 24; r++) {
           const rz = -15.2 + (r / 23) * 30.4;
@@ -897,11 +952,11 @@ export default function GorgeCutaway3DViewport({
         points: rapidPts,
         pbrPack,
         clippingPlanes: [clipPlane],
-        boulderScaleMult: isAkhulgoReal ? 0.62 : 1.12,
-        wakeScaleMult: isAkhulgoReal ? 0.68 : 1.42,
-        dropletSize: isAkhulgoReal ? 0.095 : 0.12,
-        maxLift: isAkhulgoReal ? 0.45 : 0.64,
-        sprayPerPoint: isAkhulgoReal ? 6 : 14,
+        boulderScaleMult: isGeoCanyonReal ? 0.62 : 1.12,
+        wakeScaleMult: isGeoCanyonReal ? 0.68 : 1.42,
+        dropletSize: isGeoCanyonReal ? 0.095 : 0.12,
+        maxLift: isGeoCanyonReal ? 0.45 : 0.64,
+        sprayPerPoint: isGeoCanyonReal ? 6 : 14,
         isMobile: devProfile.isMobileGPU
       });
       scene.add(gorgeRapids.group);
@@ -1031,15 +1086,23 @@ export default function GorgeCutaway3DViewport({
     };
 
     // =========================================================================
-    // 5. ТЕРРАСНЫЙ КАМЕННЫЙ АУЛ КАВКАЗА (или 1:1 СТАРОЕ/НОВОЕ АХУЛЬГО И БАШНЯ СУРХАЕВА) + ОСАДНЫЕ РЕДУТЫ РИ
+    // 5. ТЕРРАСНЫЙ КАМЕННЫЙ АУЛ КАВКАЗА (1:1 АХУЛЬГО 1839 ИЛИ 1:1 САЛТЫ 1847) + ОСАДНЫЕ РЕДУТЫ РИ
     // =========================================================================
     const battlefieldStructures = new THREE.Group();
     scene.add(battlefieldStructures);
 
-    const primaryCitadelX = isAkhulgoReal && akhLayout ? akhLayout.newPos.x : -5.5;
-    const primaryCitadelZ = isAkhulgoReal && akhLayout ? akhLayout.newPos.z : -0.3;
-    const primaryBatteryX = isAkhulgoReal && akhLayout ? akhLayout.grabbeSouthPos.x : 7.8;
-    const primaryBatteryZ = isAkhulgoReal && akhLayout ? akhLayout.grabbeSouthPos.z : 0.0;
+    const primaryCitadelX = isGeoCanyonReal && akhLayout ? akhLayout.newPos.x : -5.5;
+    const primaryCitadelZ = isGeoCanyonReal && akhLayout ? akhLayout.newPos.z : -0.3;
+    const primaryBatteryX = isAkhulgoReal && akhLayout
+      ? akhLayout.grabbeSouthPos.x
+      : isSaltyReal && akhLayout
+        ? akhLayout.vorontsovPos.x
+        : 7.8;
+    const primaryBatteryZ = isAkhulgoReal && akhLayout
+      ? akhLayout.grabbeSouthPos.z
+      : isSaltyReal && akhLayout
+        ? akhLayout.vorontsovPos.z
+        : 0.0;
     const citadelY = sampleHeightAt(primaryCitadelX, primaryCitadelZ);
     const batteryY = sampleHeightAt(primaryBatteryX, primaryBatteryZ);
     aulWarmGlow.position.set(primaryCitadelX, citadelY + 1.4, primaryCitadelZ);
@@ -1074,7 +1137,7 @@ export default function GorgeCutaway3DViewport({
     );
     const parapetStoneMat = trackMat(
       new THREE.MeshStandardMaterial({
-        color: isAkhulgoReal ? '#c7bca9' : '#a39788',
+        color: isGeoCanyonReal ? '#cfc4b0' : '#a39788',
         map: pbrPack.masonryDiff,
         normalMap: pbrPack.masonryNor,
         normalScale: new THREE.Vector2(0.85, 0.85),
@@ -1085,9 +1148,9 @@ export default function GorgeCutaway3DViewport({
       })
     );
 
-    // 5.1. СКУЛЬПТУРНЫЕ ТЕРРАСНЫЕ САКЛИ (на Ахульго — оба утёса Старого и Нового Ахульго!) + БРУСТВЕРЫ + СПУСК К КОЙСУ
+    // 5.1. СКУЛЬПТУРНЫЕ ТЕРРАСНЫЕ САКЛИ (1:1 Старое/Новое Ахульго или 1:1 аул Салты!) + БРУСТВЕРЫ + СПУСК К РЕКЕ
     const saklyaLayout =
-      isAkhulgoReal && akhLayout
+      isGeoCanyonReal && akhLayout
         ? akhLayout.saklyaLayout
         : [
             [-4.1, -1.1, 1.25, 0.82, 1.05, 0.12],
@@ -1112,7 +1175,7 @@ export default function GorgeCutaway3DViewport({
     const rifleFiringPoints = [];
     const detailedSaklya = getDetailedSaklyaAssets();
     const sculptedSaklyaStoneMat = trackMat(detailedSaklya.stoneMat.clone());
-    if (isAkhulgoReal) sculptedSaklyaStoneMat.color.set('#cfc5b3');
+    if (isGeoCanyonReal) sculptedSaklyaStoneMat.color.set('#d5cab6');
     sculptedSaklyaStoneMat.clippingPlanes = [clipPlane];
     const sculptedSaklyaTimberMat = trackMat(detailedSaklya.roofTimberMat.clone());
     sculptedSaklyaTimberMat.clippingPlanes = [clipPlane];
@@ -1163,14 +1226,31 @@ export default function GorgeCutaway3DViewport({
         trackMat
       });
       battlefieldStructures.add(akhulgoLandmarksBuilt.group);
+    } else if (isSaltyReal) {
+      const saltyUnique = buildSaltyUniqueLandmarks({
+        sampleHeightAt,
+        clippingPlanes: [clipPlane],
+        pbrPack,
+        trackGeo,
+        trackMat
+      });
+      battlefieldStructures.add(saltyUnique.group);
     }
 
     // Наземный дубовый накат блиндажа у подножия главной цитадели (число слоёв = blindageLayers)
     const surfaceBlindageGroup = new THREE.Group();
-    const surfaceLogGeo = trackGeo(new THREE.CylinderGeometry(0.075, 0.075, isAkhulgoReal ? 1.35 : 2.5, 7));
+    const surfaceLogGeo = trackGeo(new THREE.CylinderGeometry(0.075, 0.075, isGeoCanyonReal ? 1.45 : 2.5, 7));
     surfaceLogGeo.rotateZ(Math.PI / 2);
-    const blindageSurfX = isAkhulgoReal && akhLayout ? akhLayout.newPos.x + 0.05 : -4.65;
-    const blindageSurfZ = isAkhulgoReal && akhLayout ? akhLayout.newPos.z + 0.35 : -0.35;
+    const blindageSurfX = isAkhulgoReal && akhLayout
+      ? akhLayout.newPos.x + 0.05
+      : isSaltyReal && akhLayout
+        ? akhLayout.newPos.x
+        : -4.65;
+    const blindageSurfZ = isAkhulgoReal && akhLayout
+      ? akhLayout.newPos.z + 0.35
+      : isSaltyReal && akhLayout
+        ? akhLayout.newPos.z
+        : -0.35;
     const blindageSurfY = sampleHeightAt(blindageSurfX, blindageSurfZ);
     for (let layer = 0; layer < 4; layer++) {
       const layerGrp = new THREE.Group();
@@ -1186,9 +1266,9 @@ export default function GorgeCutaway3DViewport({
     }
     battlefieldStructures.add(surfaceBlindageGroup);
 
-    // Зубчатая каменная стена-бруствер по гребню скалы и крытый каменный спуск к воде р. Койсу
+    // Зубчатая каменная стена-бруствер по гребню скалы и крытый каменный спуск к воде
     const breastworkPts =
-      isAkhulgoReal && akhLayout
+      isGeoCanyonReal && akhLayout
         ? akhLayout.breastworkPts
         : [
             [-2.6, -2.4],
@@ -1200,15 +1280,15 @@ export default function GorgeCutaway3DViewport({
     breastworkPts.forEach(([bx, bz]) => {
       const by = sampleHeightAt(bx, bz);
       const wallSeg = new THREE.Mesh(saklyaBodyGeo, parapetStoneMat);
-      wallSeg.scale.set(isAkhulgoReal ? 0.72 : 0.32, isAkhulgoReal ? 0.62 : 0.85, isAkhulgoReal ? 0.32 : 1.22);
+      wallSeg.scale.set(isAkhulgoReal ? 0.72 : 0.32, isGeoCanyonReal ? 0.66 : 0.85, isAkhulgoReal ? 0.32 : 1.15);
       wallSeg.position.set(bx, by + 0.14, bz);
       wallSeg.castShadow = true;
       wallSeg.receiveShadow = true;
       battlefieldStructures.add(wallSeg);
     });
 
-    // Крытый каменный коридор к воде (на Ахульго — крутой спуск от Нового Ахульго к Андийскому Койсу!)
-    if (isAkhulgoReal && akhLayout) {
+    // Крытый каменный коридор к воде
+    if (isGeoCanyonReal && akhLayout) {
       akhLayout.waterGallerySteps.forEach(([wx, wz, rotY]) => {
         const wy = sampleHeightAt(wx, wz);
         const corr = new THREE.Mesh(saklyaBodyGeo, parapetStoneMat);
@@ -1240,13 +1320,13 @@ export default function GorgeCutaway3DViewport({
         x: sx + (idx % 2 === 0 ? -0.14 : 0.14),
         y: sampleHeightAt(sx, sz) + h * 1.12 + 0.14,
         z: sz + (idx % 3 === 0 ? 0.12 : -0.1),
-        scale: (isAkhulgoReal ? 0.68 : 0.86) + (idx % 3) * 0.15
+        scale: (isGeoCanyonReal ? 0.68 : 0.86) + (idx % 3) * 0.15
       }));
     const gorgeHearthSmoke = createHearthSmokeSystem({
       chimneys: aulChimneys,
       maxChimneys: 14,
       puffsPerChimney: 10,
-      baseScale: isAkhulgoReal ? 0.38 : 0.46,
+      baseScale: isGeoCanyonReal ? 0.38 : 0.46,
       riseHeight: 3.15,
       windX: 0.92,
       windZ: 0.34,
@@ -1259,7 +1339,7 @@ export default function GorgeCutaway3DViewport({
     // Исторические шёлковые знамёна Имамата и полковые знамёна РИ
     const ornateBanners = [];
     const bannerConfigs =
-      isAkhulgoReal && akhLayout
+      isGeoCanyonReal && akhLayout
         ? akhLayout.banners
         : [
             { x: -5.1, z: -0.35, hOff: 1.15, faction: 'imamat', w: 0.92, h: 0.54, poleH: 1.72, flyDir: -1 },
@@ -1338,7 +1418,7 @@ export default function GorgeCutaway3DViewport({
     );
 
     const activeGunConfigs =
-      isAkhulgoReal && akhLayout
+      isGeoCanyonReal && akhLayout
         ? akhLayout.gunConfigs
         : [
             { slot: 'mortar', x: 7.45, z: -1.2, scale: 0.72, aimX: -4.7, aimZ: -0.25 },
@@ -1347,7 +1427,7 @@ export default function GorgeCutaway3DViewport({
           ];
 
     // Земляные валы и дубовые орудийные платформы батарей РИ
-    if (isAkhulgoReal && akhLayout) {
+    if (isGeoCanyonReal && akhLayout) {
       activeGunConfigs.forEach((gc) => {
         const dirAng = Math.atan2(gc.aimX - gc.x, gc.aimZ - gc.z);
         const bermX = gc.x + Math.sin(dirAng) * 0.68;
@@ -1388,15 +1468,15 @@ export default function GorgeCutaway3DViewport({
     }
 
     // Плетёные сапёрные туры (габионы) вдоль батарей и зигзагообразных траншей-апрошей
-    const gabionPositions = isAkhulgoReal && akhLayout ? [...akhLayout.gabionPositions] : [];
-    if (!isAkhulgoReal) {
+    const gabionPositions = isGeoCanyonReal && akhLayout ? [...akhLayout.gabionPositions] : [];
+    if (!isGeoCanyonReal) {
       for (let gz = -2.6; gz <= 2.8; gz += 0.38) {
         if (Math.abs(gz + 1.2) < 0.28 || Math.abs(gz - 1.4) < 0.28) continue;
         gabionPositions.push([6.65, gz]);
       }
     }
     const sapZigZag =
-      isAkhulgoReal && akhLayout
+      isGeoCanyonReal && akhLayout
         ? akhLayout.sapZigZag
         : [
             [6.2, -0.6],
@@ -1442,7 +1522,7 @@ export default function GorgeCutaway3DViewport({
     // Двускатные походные шатры осадного лагеря Кавказского корпуса в тылу батарей
     const tentGeo = trackGeo(createRidgeTentGeometry());
     const tentCoords =
-      isAkhulgoReal && akhLayout
+      isGeoCanyonReal && akhLayout
         ? akhLayout.tentCoords
         : [
             [11.8, -2.8],
@@ -1515,7 +1595,7 @@ export default function GorgeCutaway3DViewport({
     const imperialTroopCoords = [];
     // Три полковые коробки Кавказского корпуса + расчёты у батарей и в сапе
     const platoonCenters =
-      isAkhulgoReal && akhLayout
+      isGeoCanyonReal && akhLayout
         ? akhLayout.platoonCenters
         : [
             [9.4, -1.8, -Math.PI / 2],
@@ -1842,6 +1922,96 @@ export default function GorgeCutaway3DViewport({
         scene.add(gorgeAbatis);
         fortressArchRefs.push(gorgeAbatis);
       });
+    } else if (isSaltyReal && akhLayout) {
+      // 1) Боевая дозорная башня восточного бастиона Салты (Хаджи-Юсуф Сафаров)
+      const saltyCitadelTower = createPhotorealVainakhTowerInstance({
+        scale: 1.28,
+        castShadow: true,
+        clippingPlanes: [clipPlane]
+      });
+      const stX = akhLayout.newPos.x - 0.28;
+      const stZ = akhLayout.newPos.z - 0.15;
+      saltyCitadelTower.position.set(stX, sampleHeightAt(stX, stZ) - 0.08, stZ);
+      saltyCitadelTower.rotation.y = 0.26;
+      scene.add(saltyCitadelTower);
+      fortressArchRefs.push(saltyCitadelTower);
+
+      // 2) Каменный мост через реальный каньон реки Салтинки (1:1 по координатам спутника!)
+      const saltyBridge = createPhotorealStoneBridgeInstance({
+        dismantled: false,
+        scale: 1.95,
+        castShadow: true,
+        clippingPlanes: [clipPlane]
+      });
+      saltyBridge.position.set(akhLayout.bridgePos.x, waterY + 0.16, akhLayout.bridgePos.z);
+      saltyBridge.rotation.y = Math.PI / 2 - 0.16;
+      scene.add(saltyBridge);
+      fortressArchRefs.push(saltyBridge);
+
+      // 3) Сигнальный маяк на западном хребте Андалала над Салтами
+      const saltyBeacon = createPhotorealSignalBeaconInstance({
+        isLit: true,
+        scale: 1.12,
+        castShadow: true,
+        clippingPlanes: [clipPlane],
+        phase: 0.8
+      });
+      const sbX = akhLayout.oldPos.x - 3.35;
+      const sbZ = akhLayout.oldPos.z - 1.95;
+      saltyBeacon.position.set(sbX, sampleHeightAt(sbX, sbZ), sbZ);
+      saltyBeacon.rotation.y = 0.35;
+      gorgeBeaconGroup.add(saltyBeacon);
+
+      // 4) Всадники-наибы и отряды мюридов на террасах аула Салты
+      [
+        { key: 'hero_baysungur', x: akhLayout.oldPos.x - 0.95, z: akhLayout.oldPos.z + 1.45, scale: 0.62, rotY: 0.58 },
+        { key: 'hero_hadji_murat', x: akhLayout.newPos.x - 0.35, z: akhLayout.newPos.z + 1.35, scale: 0.62, rotY: 0.42 }
+      ].forEach((hCfg) => {
+        const hy = sampleHeightAt(hCfg.x, hCfg.z);
+        const heroMount = createPhotorealCavalryInstance(hCfg.key, {
+          scale: hCfg.scale,
+          castShadow: true,
+          clippingPlanes: [clipPlane]
+        });
+        heroMount.position.set(hCfg.x, hy, hCfg.z);
+        heroMount.rotation.y = hCfg.rotY;
+        heroMount.userData.baseY = hy;
+        actorsGroup.add(heroMount);
+        heroRefs.push(heroMount);
+      });
+
+      [
+        { mx: akhLayout.newPos.x - 1.25, mz: akhLayout.newPos.z + 0.95, sc: 0.58, rotY: Math.PI / 2 - 0.14 },
+        { mx: akhLayout.oldPos.x + 0.45, mz: akhLayout.oldPos.z - 1.25, sc: 0.56, rotY: Math.PI / 2 + 0.22 }
+      ].forEach(({ mx, mz, sc, rotY }) => {
+        const my = sampleHeightAt(mx, mz);
+        const muridDetachment = createPhotorealMuridInfantryInstance({
+          scale: sc,
+          castShadow: true,
+          clippingPlanes: [clipPlane]
+        });
+        muridDetachment.position.set(mx, my, mz);
+        muridDetachment.rotation.y = rotY;
+        actorsGroup.add(muridDetachment);
+        marchSupportRefs.push(muridDetachment);
+      });
+
+      // 5) Засеки перед юго-восточным бруствером Салты
+      [
+        { ax: akhLayout.newPos.x + 0.42, az: akhLayout.newPos.z + 1.45, rotY: -0.32 },
+        { ax: akhLayout.newPos.x + 0.18, az: akhLayout.newPos.z - 1.55, rotY: 0.36 }
+      ].forEach(({ ax, az, rotY }) => {
+        const ay = sampleHeightAt(ax, az);
+        const gorgeAbatis = createPhotorealBeechAbatisInstance({
+          scale: 0.78,
+          castShadow: true,
+          clippingPlanes: [clipPlane]
+        });
+        gorgeAbatis.position.set(ax, ay - 0.02, az);
+        gorgeAbatis.rotation.y = rotY;
+        scene.add(gorgeAbatis);
+        fortressArchRefs.push(gorgeAbatis);
+      });
     } else {
       const citadelTower = createPhotorealVainakhTowerInstance({
         scale: 1.48,
@@ -1937,19 +2107,29 @@ export default function GorgeCutaway3DViewport({
         clippingPlanes: [clipPlane]
       });
       gun.position.set(gCfg.x, gy, gCfg.z);
-      gun.rotation.y = isAkhulgoReal ? yawToTarget : -Math.PI / 2;
+      gun.rotation.y = isGeoCanyonReal ? yawToTarget : -Math.PI / 2;
       gun.userData.baseX = gCfg.x;
       gun.userData.baseY = gy;
       gun.userData.baseZ = gCfg.z;
-      gun.userData.recoilDirX = isAkhulgoReal ? -Math.sin(yawToTarget) : 1.0;
-      gun.userData.recoilDirZ = isAkhulgoReal ? -Math.cos(yawToTarget) : 0.0;
+      gun.userData.recoilDirX = isGeoCanyonReal ? -Math.sin(yawToTarget) : 1.0;
+      gun.userData.recoilDirZ = isGeoCanyonReal ? -Math.cos(yawToTarget) : 0.0;
       actorsGroup.add(gun);
       cannonRefs[gCfg.slot] = gun;
     });
 
     {
-      const colX = isAkhulgoReal && akhLayout ? akhLayout.grabbeSouthPos.x - 1.2 : 10.2;
-      const colZ = isAkhulgoReal && akhLayout ? akhLayout.grabbeSouthPos.z + 2.05 : 0.15;
+      const colX =
+        isAkhulgoReal && akhLayout
+          ? akhLayout.grabbeSouthPos.x - 1.2
+          : isSaltyReal && akhLayout
+            ? akhLayout.vorontsovPos.x + 2.35
+            : 10.2;
+      const colZ =
+        isAkhulgoReal && akhLayout
+          ? akhLayout.grabbeSouthPos.z + 2.05
+          : isSaltyReal && akhLayout
+            ? akhLayout.vorontsovPos.z + 0.25
+            : 0.15;
       const colY = sampleHeightAt(colX, colZ);
       const colInst = createPhotorealImperialColumnInstance({
         scale: 0.56,
@@ -1968,10 +2148,15 @@ export default function GorgeCutaway3DViewport({
             { x: akhLayout.grabbeSouthPos.x - 2.6, z: akhLayout.grabbeSouthPos.z + 2.4, scale: 0.62, rotY: 0.48 },
             { x: akhLayout.grabbeEastPos.x + 1.85, z: akhLayout.grabbeEastPos.z + 1.15, scale: 0.6, rotY: -1.1 }
           ]
-        : [
-            { x: 11.6, z: -1.6, scale: 0.68, rotY: -Math.PI / 2 },
-            { x: 11.9, z: 1.8, scale: 0.66, rotY: -Math.PI / 2 + 0.25 }
-          ];
+        : isSaltyReal && akhLayout
+          ? [
+              { x: akhLayout.vorontsovPos.x + 3.4, z: akhLayout.vorontsovPos.z - 1.4, scale: 0.64, rotY: -Math.PI / 2 + 0.14 },
+              { x: akhLayout.vorontsovSouthPos.x + 2.1, z: akhLayout.vorontsovSouthPos.z + 1.2, scale: 0.62, rotY: -Math.PI / 2 - 0.18 }
+            ]
+          : [
+              { x: 11.6, z: -1.6, scale: 0.68, rotY: -Math.PI / 2 },
+              { x: 11.9, z: 1.8, scale: 0.66, rotY: -Math.PI / 2 + 0.25 }
+            ];
     wagonSpecs.forEach((wCfg) => {
       const wy = sampleHeightAt(wCfg.x, wCfg.z);
       const wag = createPhotorealSupplyWagonInstance({
@@ -1987,10 +2172,10 @@ export default function GorgeCutaway3DViewport({
     });
 
     // 4 фотореалистичных кавказских беркута (Aquila chrysaetos) в восходящих потоках над тесниной
-    const eagleAnchorX = isAkhulgoReal ? 1.1 : -2.1;
-    const eagleAnchorZ = isAkhulgoReal ? -0.4 : -0.7;
-    const egScaleMult = isAkhulgoReal ? 0.68 : 1.0;
-    const egRadMult = isAkhulgoReal ? 1.55 : 1.0;
+    const eagleAnchorX = isAkhulgoReal ? 1.1 : isSaltyReal ? 1.6 : -2.1;
+    const eagleAnchorZ = isAkhulgoReal ? -0.4 : isSaltyReal ? -0.3 : -0.7;
+    const egScaleMult = isAkhulgoReal ? 0.68 : isSaltyReal ? 0.72 : 1.0;
+    const egRadMult = isAkhulgoReal ? 1.55 : isSaltyReal ? 1.42 : 1.0;
     [
       { cx: eagleAnchorX, cz: eagleAnchorZ, rx: 4.8 * egRadMult, rz: 3.5 * egRadMult, baseAlt: citadelY + 3.55, altAmp: 0.52, omega: 0.36, dir: 1, driftRadius: 0.65, phase: 0.45, flapPeriod: 8.8, scale: 1.08 * egScaleMult },
       { cx: eagleAnchorX + 0.7, cz: eagleAnchorZ + 0.5, rx: 5.3 * egRadMult, rz: 3.9 * egRadMult, baseAlt: citadelY + 4.15, altAmp: 0.48, omega: 0.36, dir: 1, driftRadius: 0.6, phase: 1.05, flapPeriod: 9.6, scale: 0.96 * egScaleMult },
@@ -2768,7 +2953,7 @@ export default function GorgeCutaway3DViewport({
         }
       }
 
-      eaglesGroup.visible = !(isAkhulgoReal && st.activePreset === 'eagle');
+      eaglesGroup.visible = !(isGeoCanyonReal && st.activePreset === 'eagle');
       eaglesGroup.children.forEach((eg, idx) => {
         updatePhotorealGoldenEagle(eg, tSec, idx === 0 ? riverMat.uniforms.uSunDir.value : null);
       });
@@ -2831,9 +3016,9 @@ export default function GorgeCutaway3DViewport({
       const cutRatio = c.cutawayRatio ?? 0.98;
       const isCutawayActive = cutRatio < 0.92;
       const isEagleFocus =
-        !isAkhulgoReal && !isCutawayActive && st.activePreset === 'eagle' && eaglesGroup.children.length > 0;
+        !isGeoCanyonReal && !isCutawayActive && st.activePreset === 'eagle' && eaglesGroup.children.length > 0;
       const isBridgeFocus =
-        !isAkhulgoReal &&
+        !isGeoCanyonReal &&
         !isCutawayActive &&
         !isEagleFocus &&
         (st.activePreset === 'bridge' || (Math.abs(panOffsetRef.current.x) < 1.8 && c.zoom > 1.38));
@@ -2848,9 +3033,17 @@ export default function GorgeCutaway3DViewport({
               : st.activePreset === 'eagle'
                 ? 3.2
                 : citadelY * 0.62
-          : isBridgeFocus
-            ? 1.65
-            : citadelY * 0.56) +
+          : isSaltyReal
+            ? st.activePreset === 'bridge'
+              ? waterY + 1.35
+              : st.activePreset === 'aul'
+                ? citadelY * 0.88
+                : st.activePreset === 'eagle'
+                  ? 2.8
+                  : citadelY * 0.62
+            : isBridgeFocus
+              ? 1.65
+              : citadelY * 0.56) +
         shakeY * 0.4;
       if (isEagleFocus) {
         const leadPos = eaglesGroup.children[0].position;
@@ -2867,7 +3060,7 @@ export default function GorgeCutaway3DViewport({
       } else {
         camera.position.set(
           lookX + Math.sin(liveYaw) * horiz + shakeX,
-          (isAkhulgoReal ? lookY : isBridgeFocus ? 1.55 : 3.8) + Math.sin(c.pitch) * dist + shakeY,
+          (isGeoCanyonReal ? lookY : isBridgeFocus ? 1.55 : 3.8) + Math.sin(c.pitch) * dist + shakeY,
           lookZ + Math.cos(liveYaw) * horiz
         );
       }
@@ -2958,13 +3151,21 @@ export default function GorgeCutaway3DViewport({
               : secId === 'counter_mine'
                 ? [akhLayout.surkhaevPos.x, akhLayout.surkhaevPos.z]
                 : [akhLayout.oldPos.x, akhLayout.oldPos.z]
-          : secId === 'citadel'
-            ? [-5.5, -0.35]
-            : secId === 'water_descent'
-              ? [-1.4, -2.0]
-              : secId === 'counter_mine'
-                ? [-2.8, 0.2]
-                : [-4.65, -0.35];
+          : isSaltyReal && akhLayout
+            ? secId === 'citadel'
+              ? [akhLayout.oldPos.x, akhLayout.oldPos.z]
+              : secId === 'water_descent'
+                ? [akhLayout.bridgePos.x, akhLayout.bridgePos.z]
+                : secId === 'counter_mine'
+                  ? [akhLayout.newPos.x + 0.9, akhLayout.newPos.z + 0.3]
+                  : [akhLayout.newPos.x, akhLayout.newPos.z]
+            : secId === 'citadel'
+              ? [-5.5, -0.35]
+              : secId === 'water_descent'
+                ? [-1.4, -2.0]
+                : secId === 'counter_mine'
+                  ? [-2.8, 0.2]
+                  : [-4.65, -0.35];
       sectorHighlightRing.position.set(secPos[0], sampleHeightAt(secPos[0], secPos[1]) + 0.16, secPos[1]);
       sectorHighlightRing.scale.setScalar(0.92 + Math.sin(tSec * 3.5) * 0.08);
       sectorRingMat.color.set(
@@ -3082,10 +3283,20 @@ export default function GorgeCutaway3DViewport({
       muridPatrolIndices.forEach((instIdx, mSlot) => {
         const rawT = (tSec * 0.22 + mSlot * 0.27) % 2;
         const u = rawT < 1 ? rawT : 2 - rawT;
-        const pAx = isAkhulgoReal && akhLayout ? akhLayout.newPos.x + 1.05 : -2.55;
-        const pAz = isAkhulgoReal && akhLayout ? akhLayout.newPos.z - 0.35 : -1.55;
-        const pDx = isAkhulgoReal ? 1.38 : 2.15;
-        const pDz = isAkhulgoReal ? -0.58 : -0.92;
+        const pAx =
+          isAkhulgoReal && akhLayout
+            ? akhLayout.newPos.x + 1.05
+            : isSaltyReal && akhLayout
+              ? akhLayout.newPos.x + 0.18
+              : -2.55;
+        const pAz =
+          isAkhulgoReal && akhLayout
+            ? akhLayout.newPos.z - 0.35
+            : isSaltyReal && akhLayout
+              ? akhLayout.newPos.z - 0.95
+              : -1.55;
+        const pDx = isAkhulgoReal ? 1.38 : isSaltyReal ? 0.35 : 2.15;
+        const pDz = isAkhulgoReal ? -0.58 : isSaltyReal ? 1.65 : -0.92;
         const mx = pAx + u * pDx;
         const mz = pAz + u * pDz;
         const my = sampleHeightAt(mx, mz);
@@ -3284,9 +3495,9 @@ export default function GorgeCutaway3DViewport({
         setProjectedCallouts(nextProjected);
       }
 
-      // Проекция историко-геодезических ориентиров горы Ахульго (с анти-наложением и защитой от лишних рендеров)
+      // Проекция историко-геодезических ориентиров 1:1 (Ахульго 1839 и Салты 1847, с анти-наложением)
       topoSyncTimer += rawDt;
-      if (isAkhulgoReal && topoSyncTimer >= 0.09) {
+      if (isGeoCanyonReal && topoSyncTimer >= 0.09) {
         topoSyncTimer = 0;
         if (!st.showTopoLabels || isCutawayActive) {
           if (lastTopoSig !== 'off') {
@@ -3298,8 +3509,9 @@ export default function GorgeCutaway3DViewport({
           const ch = dom.clientHeight || height;
           const placed = [];
           const sigParts = [];
-          for (let li = 0; li < AKHULGO_TOPO_LABELS.length; li++) {
-            const lb = AKHULGO_TOPO_LABELS[li];
+          const activeTopoList = isAkhulgoReal ? AKHULGO_TOPO_LABELS : SALTY_TOPO_LABELS;
+          for (let li = 0; li < activeTopoList.length; li++) {
+            const lb = activeTopoList[li];
             const wy = lb.useWaterY
               ? waterY + lb.yOff
               : lb.useRimY && akhulgoLandmarksBuilt
@@ -3465,20 +3677,27 @@ export default function GorgeCutaway3DViewport({
     >
       <div ref={mountRef} className="w-full h-full block cursor-grab active:cursor-grabbing" />
 
-      {/* 1:1 геодезические ориентиры горы Ахульго (Старое/Новое Ахульго, башня Сурхаева, мост, р. Андийское Койсу) */}
-      {isAkhulgoMode && (
+      {/* 1:1 геодезические ориентиры реальных твердынь (Ахульго 1839 и Салты 1847 по SRTM DEM + ESRI 1:1) */}
+      {isRealGeoMode && activeGeoCoords && (
         <>
           <div className="absolute top-2 right-2 z-20 flex items-center gap-1.5 pointer-events-auto">
             <div
               className="px-2 py-0.5 rounded-md bg-[#120e0a]/84 backdrop-blur-md border border-amber-500/40 text-[9.5px] font-serif text-amber-200/95 shadow-md hidden sm:flex items-center gap-1"
-              title={t(
-                'Реальный рельеф NASA SRTM + спутник ESRI 1:1 (Унцукульский р-н, Дагестан)',
-                'Real NASA SRTM DEM + ESRI Satellite 1:1 (Untsukulsky District, Dagestan)'
-              )}
+              title={
+                isAkhulgoMode
+                  ? t(
+                      'Реальный рельеф NASA SRTM + спутник ESRI 1:1 (Унцукульский р-н, Дагестан)',
+                      'Real NASA SRTM DEM + ESRI Satellite 1:1 (Untsukulsky District, Dagestan)'
+                    )
+                  : t(
+                      'Реальный рельеф NASA SRTM + спутник ESRI 1:1 (Гунибский р-н, Андалал, Дагестан)',
+                      'Real NASA SRTM DEM + ESRI Satellite 1:1 (Gunibsky District, Andalal, Dagestan)'
+                    )
+              }
             >
               <span>🛰️</span>
               <span className="hud-num">
-                {t(AKHULGO_REAL_GEODATA.coords.labelRu, AKHULGO_REAL_GEODATA.coords.labelEn)}
+                {t(activeGeoCoords.labelRu, activeGeoCoords.labelEn)}
               </span>
               <span className="text-emerald-300 font-bold">• 1:1</span>
             </div>
@@ -3490,7 +3709,11 @@ export default function GorgeCutaway3DViewport({
                   ? 'bg-amber-500/25 text-amber-100 border-amber-400/60'
                   : 'bg-[#120e0a]/84 text-stone-300 border-stone-600/60'
               }`}
-              title={t('Показать или скрыть географические подписи Ахульго', 'Toggle Mount Akhulgo landmark labels')}
+              title={
+                isAkhulgoMode
+                  ? t('Показать или скрыть географические подписи Ахульго', 'Toggle Mount Akhulgo landmark labels')
+                  : t('Показать или скрыть географические подписи Салты', 'Toggle Salty Gorge landmark labels')
+              }
             >
               🏷️ {t('Ориентиры', 'Landmarks')}
             </button>
