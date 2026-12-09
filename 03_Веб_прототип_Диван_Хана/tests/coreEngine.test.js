@@ -10,6 +10,18 @@ import {
   createHeroWalnutGeometrySet
 } from '../src/views/shared/caucasusHeroTrees3D.js';
 import {
+  AKHULGO_REAL_GEODATA,
+  decodeAkhulgoRealDem,
+  sampleAkhulgoRiverDist
+} from '../src/data/akhulgoRealGeoData.js';
+import { buildHighResBattleHeightfield } from '../src/views/tabs/tacticalBattle3DShaders.js';
+import {
+  AKHULGO_CAMERA_PRESETS,
+  AKHULGO_TOPO_LABELS,
+  buildAkhulgoBattlefieldLayout,
+  buildAkhulgoKoysuRapidPoints
+} from '../src/views/tabs/akhulgoFortress3D.js';
+import {
   TARGET_RESOLUTION_MATRIX,
   auditBilingualDataCatalog,
   detectCyrillicLeaksInEnglishText,
@@ -3839,4 +3851,68 @@ test('162. Low-end GPU classifier, mobile composer bypass, adaptive foliage text
     assert.ok(code.includes('createViewportVisibilityGuard'), `${rel} must pause GPU when hidden/offscreen`);
     assert.ok(code.includes('shouldBypassComposer'), `${rel} must bypass EffectComposer on mobile/low tier`);
   }
+});
+
+test('163. 1:1 real geospatial Mount Akhulgo DEM (129x129), Koysu horseshoe distance field & twin-crag heightfield match real coordinates', () => {
+  assert.equal(AKHULGO_REAL_GEODATA.id, 'akhulgo_1839');
+  assert.equal(AKHULGO_REAL_GEODATA.gridSize, 129);
+  assert.ok(Math.abs(AKHULGO_REAL_GEODATA.coords.lat - 42.77778) < 0.002);
+  assert.ok(Math.abs(AKHULGO_REAL_GEODATA.coords.lon - 46.74278) < 0.002);
+  assert.ok(AKHULGO_REAL_GEODATA.koysuPolylineWorld.length >= 20, 'Koysu horseshoe must have >= 20 geodetic polyline vertices');
+  for (const k of ['old_akhulgo', 'new_akhulgo', 'bridge_chasm', 'surkhaev_peak', 'water_gallery', 'grabbe_south', 'grabbe_east']) {
+    assert.ok(AKHULGO_REAL_GEODATA.landmarks[k], `Missing landmark ${k}`);
+  }
+
+  const dec = decodeAkhulgoRealDem();
+  assert.equal(dec.heights.length, 129 * 129);
+  assert.equal(dec.riverDist.length, 129 * 129);
+  assert.equal(dec.satRgb.length, 65 * 65 * 3);
+  for (let i = 0; i < dec.heights.length; i += 97) {
+    assert.ok(Number.isFinite(dec.heights[i]) && dec.heights[i] >= 0 && dec.heights[i] <= 1);
+  }
+
+  // Distance field right on northern bend of Andiyskoye Koysu must be near 0, and far from river on southern plateau
+  const [koysuX, koysuZ] = AKHULGO_REAL_GEODATA.koysuPolylineWorld[12];
+  assert.ok(sampleAkhulgoRiverDist(koysuX, koysuZ) < 0.25, 'River centerline point must have riverDist < 0.25');
+  assert.ok(sampleAkhulgoRiverDist(-10.0, 7.6) > 2.5, 'Ashilta southern ridge must be far from Koysu river');
+
+  // High-res heightfield for akhulgo_1839 must form twin cliff citadels + Surkhaev spire cleanly separated by deep Ashiltinka chasm
+  const hf = buildHighResBattleHeightfield('akhulgo_1839', 129);
+  assert.equal(hf.isAkhulgoReal, true);
+  assert.ok(hf.waterY > 0.8 && hf.waterY < 2.0, `Unexpected waterY=${hf.waterY}`);
+  const lm = AKHULGO_REAL_GEODATA.landmarks;
+  const oldH = hf.sampleHeightAt(lm.old_akhulgo.wx, lm.old_akhulgo.wz);
+  const newH = hf.sampleHeightAt(lm.new_akhulgo.wx, lm.new_akhulgo.wz);
+  const surH = hf.sampleHeightAt(lm.surkhaev_peak.wx, lm.surkhaev_peak.wz);
+  const chasmH = hf.sampleHeightAt(lm.bridge_chasm.wx, lm.bridge_chasm.wz);
+  const riverH = hf.sampleHeightAt(koysuX, koysuZ);
+  assert.ok(riverH < hf.waterY, `Koysu riverbed (${riverH.toFixed(2)}) must lie below waterY (${hf.waterY.toFixed(2)})`);
+  assert.ok(oldH > hf.waterY + 4.5, `Old Akhulgo cliff (${oldH.toFixed(2)}) must tower above river`);
+  assert.ok(newH > hf.waterY + 4.8, `New Akhulgo cliff (${newH.toFixed(2)}) must tower above river`);
+  assert.ok(surH > hf.waterY + 5.0, `Surkhaev spire (${surH.toFixed(2)}) must crown the southern neck`);
+  assert.ok(chasmH < oldH - 3.5 && chasmH < newH - 3.5, `Ashiltinka chasm (${chasmH.toFixed(2)}) must cut deeply between Old (${oldH.toFixed(2)}) and New (${newH.toFixed(2)}) Akhulgo`);
+});
+
+test('164. Akhulgo 1839 historic fortress layout, camera presets, Koysu rapids & GorgeCutaway3DViewport wiring are complete and bilingual', () => {
+  const hf = buildHighResBattleHeightfield('akhulgo_1839', 129);
+  const layout = buildAkhulgoBattlefieldLayout(hf.sampleHeightAt);
+  assert.ok(layout.saklyaLayout.length >= 16, 'Both Old & New Akhulgo must have >= 16 stepped saklyas');
+  assert.equal(layout.gunConfigs.length, 3);
+  assert.ok(layout.waterGallerySteps.length >= 6);
+  assert.ok(layout.banners.length >= 5);
+
+  const rapids = buildAkhulgoKoysuRapidPoints(hf.waterY);
+  assert.ok(rapids.length >= 6 && rapids.length <= 14, `Expected natural irregular rapids count, got ${rapids.length}`);
+  assert.ok(AKHULGO_CAMERA_PRESETS.panorama && AKHULGO_CAMERA_PRESETS.eagle && AKHULGO_CAMERA_PRESETS.aul);
+  for (const lb of AKHULGO_TOPO_LABELS) {
+    assert.equal(detectCyrillicLeaksInEnglishText(lb.en).ok, true, `English Akhulgo label leak: ${lb.en}`);
+  }
+
+  const gorgeCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/GorgeCutaway3DViewport.jsx'),
+    'utf8'
+  );
+  assert.ok(gorgeCode.includes('createAkhulgoGeoTextures'), 'Gorge viewport must build Akhulgo GPU satellite & river textures');
+  assert.ok(gorgeCode.includes('buildAkhulgoUniqueLandmarks'), 'Gorge viewport must build Ashiltinka bridge, Mosque & Surkhaev plinth');
+  assert.ok(gorgeCode.includes('AKHULGO_TOPO_LABELS'), 'Gorge viewport must project Akhulgo landmark pills');
 });

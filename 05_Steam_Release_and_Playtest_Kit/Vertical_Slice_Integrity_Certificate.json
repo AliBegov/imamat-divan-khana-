@@ -1,7 +1,7 @@
 {
   "projectTitle": "ИМАМАТ: ДИВАН-ХАНА / IMAMAT: DIVAN-KHANA (Steam Next Fest Vertical Slice v2.6 — Milestones M1–M26 Complete)",
   "milestone": "M26 — 4-Branch Crimean Window (1853–1859) + 4-Season 3D VFX + Studio Audio 5.1 (33 CC0) + Live 3D Replays/Debrief + Mod Builder 2.0 (.imamat-mod.json) (PASS 7/7)",
-  "generatedAtUtc": "2026-12-09T12:23:58.978905+00:00",
+  "generatedAtUtc": "2026-12-09T12:58:25.820545+00:00",
   "overallIntegrityStatus": "PASS",
   "totalChecksRun": 7,
   "totalChecksPassed": 7,
@@ -22,7 +22,7 @@
       "category": "03_Web_Vertical_Slice",
       "name": "React 18 + Vite 6 Bilingual (11/11 RU/EN Tabs + Pitch Auto-Tour + WebAudio 2.0 + Mod Builder + Replay Chronograph + 4 AI Doctrines + Field Manual + Ironman & Seal + 60s Trailer Previz + SRT/EDL + Steam Announcement + Archive Museum + Diplomatic Chancellery + Release Hub v2.0) + Web QA Gate",
       "status": "PASS",
-      "details": "91 source modules (94,773 lines total; App.jsx 13,121 lines), 122/122 core architecture tokens present; QA gate PASS (ESLint errors=0, JS errors=0, tabs player/studio=8/11, report matches current sources)"
+      "details": "93 source modules (96,053 lines total; App.jsx 13,121 lines), 122/122 core architecture tokens present; QA gate PASS (ESLint errors=0, JS errors=0, tabs player/studio=8/11, report matches current sources)"
     },
     {
       "category": "04_UE5_Engineering_Package",
@@ -46,13 +46,13 @@
       "category": "05_Steam_and_Publisher_Kit",
       "name": "Store Page, 13-Slide Interactive Pitch Deck ($240k ROI + Steam Next Fest Funnel), Press Kit, Tactician's Field Manual, Creator/Curator Kit, Master Release Manifest, Trailer SRT/EDL Post-Prod Kit, Telemetry KPIs, Steamworks VDFs, 3 Workshop Mods, 10 Key Art/Portrait/3D Relief Assets & Native macOS (.app) / Windows Desktop Bundles",
       "status": "PASS",
-      "details": "7 Pitch/Store/Manual/Creator docs + Master Manifest (15,185 bytes), 10 KeyArt/Portrait/3D SRTM Relief Assets, Native macOS App (107,184B arm64 Mach-O + 100,740B .icns, ZIP 36,825,263B), Windows Launcher, Standalone HTML (10,616,847B), Playtest v1.0 ZIP (36,818,078B)"
+      "details": "7 Pitch/Store/Manual/Creator docs + Master Manifest (15,185 bytes), 10 KeyArt/Portrait/3D SRTM Relief Assets, Native macOS App (107,184B arm64 Mach-O + 100,740B .icns, ZIP 36,885,324B), Windows Launcher, Standalone HTML (10,728,435B), Playtest v1.0 ZIP (36,878,136B)"
     }
   ],
   "summaryMetrics": {
     "historicalArchiveChapters": 32,
     "gddDocuments": 15,
-    "webPrototypeLinesOfCode": 94773,
+    "webPrototypeLinesOfCode": 96053,
     "bilingualTabsCovered": "11/11 (RU/EN)",
     "publisherAutoTourStops": 5,
     "steamTrailerPrevizShots": 6,
