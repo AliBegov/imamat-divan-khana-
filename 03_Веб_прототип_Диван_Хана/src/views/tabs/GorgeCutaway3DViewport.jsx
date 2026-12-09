@@ -36,6 +36,7 @@ import {
 import {
   attachUnified3DTouchControls,
   createFpsGovernor,
+  createViewportVisibilityGuard,
   detectMobileDeviceProfile
 } from '../shared/caucasusMobileTouchAndPerf.js';
 import {
@@ -2371,9 +2372,14 @@ export default function GorgeCutaway3DViewport({
       riverMat.uniforms.uSunColor.value.copy(sun.color);
     };
 
+    const visGuard = createViewportVisibilityGuard(dom);
     const animate = () => {
       if (disposed) return;
       raf = requestAnimationFrame(animate);
+      if (!visGuard.isActive()) {
+        clock.getDelta();
+        return;
+      }
       const rawDt = Math.min(0.05, clock.getDelta());
       const st = latestRef.current;
       const isPaused = Boolean(st.tacticalPaused);
@@ -2948,7 +2954,7 @@ export default function GorgeCutaway3DViewport({
       dom.dataset.camPanX = String((panOffsetRef.current.x || 0).toFixed(2));
       dom.dataset.camCutaway = String(cutRatio.toFixed(2));
 
-      if (composer) {
+      if (composer && !fpsGov.shouldBypassComposer()) {
         try {
           composer.render();
         } catch {
@@ -2965,6 +2971,7 @@ export default function GorgeCutaway3DViewport({
       disposed = true;
       suspendSpatialBattleAudio();
       cancelAnimationFrame(raf);
+      visGuard.dispose();
       resizeObs.disconnect();
       touchControls.dispose();
       dom.removeEventListener('mousedown', onDown);

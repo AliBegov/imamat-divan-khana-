@@ -36,6 +36,7 @@ import {
 import {
   attachUnified3DTouchControls,
   createFpsGovernor,
+  createViewportVisibilityGuard,
   detectMobileDeviceProfile
 } from '../shared/caucasusMobileTouchAndPerf.js';
 import {
@@ -1822,8 +1823,13 @@ export default function ForestAmbush3DViewport({
     const projVec = new THREE.Vector3();
     const sunDirTmp = new THREE.Vector3();
 
+    const visGuard = createViewportVisibilityGuard(renderer.domElement);
     const animate = (now) => {
       rafId = requestAnimationFrame(animate);
+      if (!visGuard.isActive()) {
+        prevTime = now;
+        return;
+      }
       const rawDt = Math.min(0.05, (now - prevTime) / 1000);
       prevTime = now;
 
@@ -2148,7 +2154,7 @@ export default function ForestAmbush3DViewport({
       renderer.domElement.dataset.camPanX = String(cameraCtrlRef.current.panX.toFixed(2));
       renderer.domElement.dataset.camPitch = String(cameraCtrlRef.current.pitch.toFixed(3));
 
-      if (composer) {
+      if (composer && !fpsGov.shouldBypassComposer()) {
         try {
           composer.render();
         } catch {
@@ -2166,6 +2172,7 @@ export default function ForestAmbush3DViewport({
       disposed = true;
       suspendSpatialBattleAudio();
       cancelAnimationFrame(rafId);
+      visGuard.dispose();
       resizeObserver.disconnect();
       touchControls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);

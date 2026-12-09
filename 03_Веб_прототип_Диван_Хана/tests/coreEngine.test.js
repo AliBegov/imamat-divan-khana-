@@ -64,6 +64,7 @@ import {
 import {
   GRAPHICS_QUALITY_ORDER,
   GRAPHICS_QUALITY_PROFILES,
+  classifyGpuRendererTier,
   detectRecommendedGraphicsTier,
   getLive3DFpsSnapshot,
   loadGraphicsQualityProfile,
@@ -230,6 +231,13 @@ import {
   createHeroMountainRockGeometry,
   createHeroRhododendronGeometry
 } from '../src/views/shared/caucasusHeroFloraAndRocks3D.js';
+import {
+  LABEL_DENSITY_MODES,
+  compactMapLabelText,
+  cycleLabelDensityMode,
+  getLabelDensityMeta,
+  resolveProjectedLabelLayout
+} from '../src/game/mapLabelDeclutter.js';
 
 function createMemoryStorage() {
   const map = new Map();
@@ -3756,4 +3764,79 @@ test('160. Mountain water caustics/ACES shader, stratified limestone cliffs, and
   assert.ok(gunibCode.includes('createCloudDeckMaterial') && gunibCode.includes('mesaR'), 'Gunib must use volumetric 360 cloud sea shader');
   assert.ok(gunibCode.includes('buildCrenellatedWall') && gunibCode.includes('buildMountainSaklya'), 'Gunib must build crenellated gate walls and mountain saklyas');
   assert.ok(gunibCode.includes('minaretShaft') && gunibCode.includes('createHearthSmokeSystem'), 'Gunib must include Mosque minaret and rising hearth smoke');
+});
+
+test('161. mapLabelDeclutter solves 2D label collisions with leader stems, mobile compaction, safe top HUD zone & concise siege hotspot', () => {
+  assert.deepEqual(LABEL_DENSITY_MODES, ['smart', 'all', 'minimal']);
+  assert.equal(cycleLabelDensityMode('smart'), 'all');
+  assert.equal(cycleLabelDensityMode('all'), 'minimal');
+  assert.equal(cycleLabelDensityMode('minimal'), 'smart');
+  assert.equal(getLabelDensityMeta('minimal').shortEn, 'Clean');
+
+  const compact = compactMapLabelText('Кн. М. С. Воронцов → Карата • 2х (4200)', 22);
+  assert.ok(compact.length <= 22 && compact.includes('Воронцов'), `Unexpected compact label: ${compact}`);
+
+  // 4 densely packed labels projected on the exact same pixel -> solver must separate them with 0 overlaps & nudged stems
+  const stacked = [
+    { key: 'a', priority: 1, depth: 0.4, rawSx: 195, rawSy: 150, textRu: '★ ЧАПАР (180)', textEn: '★ CHAPAR (180)' },
+    { key: 'b', priority: 1, depth: 0.5, rawSx: 196, rawSy: 151, textRu: '★★ БАЙСУНГУР (840)', textEn: '★★ BAYSUNGUR (840)' },
+    { key: 'c', priority: 2, depth: 0.6, rawSx: 194, rawSy: 149, textRu: 'Ичкерия', textEn: 'Ichkeria' },
+    { key: 'd', priority: 2, depth: 0.7, rawSx: 195, rawSy: 45, textRu: 'Верхний HUD-тест', textEn: 'Top HUD test' }
+  ];
+  const res = resolveProjectedLabelLayout(stacked, {
+    viewportW: 390,
+    viewportH: 430,
+    cameraRadius: 36,
+    labelMode: 'smart',
+    lang: 'ru'
+  });
+  assert.ok(res.labels.length >= 3, `Expected at least 3 placed labels, got ${res.labels.length}`);
+  assert.ok(res.labels.some((l) => l.nudged), 'Nudged labels should carry leader-stem metadata');
+  // Every placed label must respect mobile 96px top safe zone and have 0 AABB overlaps
+  for (let i = 0; i < res.labels.length; i++) {
+    const a = res.labels[i];
+    assert.ok(a.sy - a.boxH >= 96, `Label ${a.key} entered top HUD safe zone (top=${a.sy - a.boxH})`);
+    for (let j = i + 1; j < res.labels.length; j++) {
+      const b = res.labels[j];
+      const ox = Math.abs(a.sx - b.sx) < a.halfW + b.halfW;
+      const oy = a.sy - a.boxH < b.sy && a.sy > b.sy - b.boxH;
+      assert.equal(ox && oy, false, `Labels ${a.key} and ${b.key} overlapped!`);
+    }
+  }
+  const minimalRes = resolveProjectedLabelLayout(stacked, { viewportW: 390, viewportH: 430, labelMode: 'minimal' });
+  assert.ok(minimalRes.labels.every((l) => l.prio <= 1), 'Minimal mode must only display priority-1 labels');
+
+  // Hotspot concise name should extract town name from parentheses instead of "Большая"
+  const hs = selectPrimary3DHotspot({
+    naibates: [{ id: 'shali', name: 'Большая Чечня (Шали)', nameEn: 'Greater Chechnya (Shali)', underSiege: true, imperialPressure: 80, coords: { x: 200, y: 150 } }],
+    liveImperialColumns: []
+  });
+  assert.equal(hs.shortRu, 'Шали');
+  assert.equal(hs.shortEn, 'Shali');
+});
+
+test('162. Low-end GPU classifier, mobile composer bypass, adaptive foliage texture tiers & visibility guard are wired across all 4 WebGL2 scenes', () => {
+  assert.equal(classifyGpuRendererTier('Google SwiftShader'), 'mobile');
+  assert.equal(classifyGpuRendererTier('ARM Mali-G52'), 'mobile');
+  assert.equal(classifyGpuRendererTier('Intel(R) UHD Graphics 620'), 'balanced');
+  assert.equal(classifyGpuRendererTier('Apple M3 Max'), null);
+
+  const mobEff = resolveEffectiveGraphicsSettings('mobile');
+  const ultEff = resolveEffectiveGraphicsSettings('ultra');
+  assert.equal(mobEff.bypassComposer, true);
+  assert.equal(mobEff.foliageTexSize, 512);
+  assert.equal(ultEff.bypassComposer, false);
+  assert.equal(ultEff.foliageTexSize, 1024);
+
+  const scenes = [
+    'src/views/map/CaucasusTable3DViewport.jsx',
+    'src/views/tabs/GorgeCutaway3DViewport.jsx',
+    'src/views/tabs/ForestAmbush3DViewport.jsx',
+    'src/views/tabs/GunibPlateau3DViewport.jsx'
+  ];
+  for (const rel of scenes) {
+    const code = fs.readFileSync(path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана', rel), 'utf8');
+    assert.ok(code.includes('createViewportVisibilityGuard'), `${rel} must pause GPU when hidden/offscreen`);
+    assert.ok(code.includes('shouldBypassComposer'), `${rel} must bypass EffectComposer on mobile/low tier`);
+  }
 });

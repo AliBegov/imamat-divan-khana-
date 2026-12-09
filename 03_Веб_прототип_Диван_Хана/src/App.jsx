@@ -11808,7 +11808,7 @@ struct FImamatCampaignSnapshot
             <div ref={headerArchiveMenuRef} className="relative shrink-0">
               <button
                 onClick={() => setShowHeaderArchiveMenu((v) => !v)}
-                className={`px-2 xl:px-2.5 py-1 rounded-lg text-[10.5px] font-serif font-bold transition cursor-pointer border flex items-center gap-1 whitespace-nowrap ${
+                className={`px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-[30px] rounded-lg text-[11px] sm:text-[10.5px] font-serif font-bold transition cursor-pointer border flex items-center gap-1 whitespace-nowrap ${
                   showHeaderArchiveMenu
                     ? 'bg-amber-500/25 text-amber-200 border-amber-400'
                     : 'bg-[#1a1612] text-stone-200 hover:bg-stone-800 border-stone-700'
@@ -12118,14 +12118,14 @@ struct FImamatCampaignSnapshot
 
         {/* РЯД 2: 4 главные палаты Диван-ханы + раскрываемый раздел «Ещё разделы» и единый индикатор этапа сезона */}
         <div className="max-w-[1640px] 2xl:max-w-[1880px] mx-auto mt-1 pt-1 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-1.5">
-          <div className="hud-mobile-scroll max-w-full overflow-x-auto flex flex-nowrap md:flex-wrap items-center gap-1">
+          <div className="hud-mobile-scroll max-w-full overflow-x-auto flex flex-nowrap md:flex-wrap items-center gap-1.5 sm:gap-1 pr-3 md:pr-0">
             <button
               onClick={() => setActiveTab('map')}
-              className={`shrink-0 px-2.5 py-0.5 rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
+              className={`shrink-0 px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-[28px] rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
                 activeTab === 'map' ? 'hud-tab-pill-active font-extrabold' : 'hud-tab-pill'
               }`}
             >
-              <Compass className="w-3 h-3" />
+              <Compass className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
               <span>{t('1. Карта и Наибы', '1. Map & Naibs')}</span>
               {activeEnvoys.length > 0 && (
                 <span className="px-1 rounded-full bg-stone-950/80 text-amber-300 hud-num text-[9.5px] font-bold">
@@ -12136,37 +12136,37 @@ struct FImamatCampaignSnapshot
 
             <button
               onClick={() => setActiveTab('nizams')}
-              className={`shrink-0 px-2.5 py-0.5 rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
+              className={`shrink-0 px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-[28px] rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
                 activeTab === 'nizams' ? 'hud-tab-pill-active font-extrabold' : 'hud-tab-pill'
               }`}
             >
-              <Scale className="w-3 h-3" />
+              <Scale className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
               <span>{t('2. Кодекс Низамов', '2. Nizam Code')}</span>
             </button>
 
             <button
               onClick={() => setActiveTab('diplomacy')}
-              className={`shrink-0 px-2.5 py-0.5 rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
+              className={`shrink-0 px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-[28px] rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
                 activeTab === 'diplomacy' ? 'hud-tab-pill-active font-extrabold' : 'hud-tab-pill'
               }`}
             >
-              <Scroll className="w-3 h-3" />
+              <Scroll className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
               <span>{t('3. Стамбул и Ордена', '3. Istanbul & Medals')}</span>
             </button>
 
             <button
               onClick={() => setActiveTab('siege')}
-              className={`shrink-0 px-2.5 py-0.5 rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
+              className={`shrink-0 px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-[28px] rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
                 activeTab === 'siege' ? 'hud-tab-pill-active font-extrabold' : 'hud-tab-pill'
               }`}
             >
-              <Swords className="w-3 h-3" />
+              <Swords className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
               <span>{t('4. Поле Боя', '4. Battlefield')}</span>
             </button>
 
             <button
               onClick={() => setShowMoreHeaderTabs((prev) => !prev)}
-              className={`shrink-0 px-2.5 py-0.5 rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
+              className={`shrink-0 px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-[28px] rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
                 showMoreHeaderTabs || !['map', 'nizams', 'diplomacy', 'siege'].includes(activeTab)
                   ? 'bg-amber-500/20 text-amber-200 border border-amber-400/60'
                   : 'hud-tab-pill'
@@ -12183,7 +12183,7 @@ struct FImamatCampaignSnapshot
               <>
                 <button
                   onClick={() => setActiveTab('arsenal')}
-                  className={`px-2 py-0.5 rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
+                  className={`shrink-0 px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-[28px] rounded-md text-[11px] font-serif font-semibold flex items-center gap-1 cursor-pointer ${
                     activeTab === 'arsenal' ? 'hud-tab-pill-active font-extrabold' : 'hud-tab-pill'
                   }`}
                 >

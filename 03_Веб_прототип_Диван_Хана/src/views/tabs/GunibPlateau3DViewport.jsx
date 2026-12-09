@@ -29,6 +29,7 @@ import {
 import {
   attachUnified3DTouchControls,
   createFpsGovernor,
+  createViewportVisibilityGuard,
   detectMobileDeviceProfile
 } from '../shared/caucasusMobileTouchAndPerf.js';
 import {
@@ -1480,6 +1481,7 @@ export default function GunibPlateau3DViewport({
       profile: mobileProfile,
       arenaName: 'gunib_plateau'
     });
+    const visGuard = createViewportVisibilityGuard(renderer.domElement);
     const sunDirTmp = new THREE.Vector3();
     let rafId = 0;
     let lastTs = performance.now();
@@ -1487,6 +1489,10 @@ export default function GunibPlateau3DViewport({
 
     const animate = (now) => {
       rafId = requestAnimationFrame(animate);
+      if (!visGuard.isActive()) {
+        lastTs = now;
+        return;
+      }
       const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       fpsGov.tick(rawDt);
@@ -1644,7 +1650,7 @@ export default function GunibPlateau3DViewport({
       }
 
       setFloatingCallouts((prev) => (prev.length ? stepFloatingCallouts(prev, rawDt, 4) : prev));
-      if (composer) composer.render();
+      if (composer && !fpsGov.shouldBypassComposer()) composer.render();
       else renderer.render(scene, camera);
     };
 
@@ -1652,6 +1658,7 @@ export default function GunibPlateau3DViewport({
 
     return () => {
       cancelAnimationFrame(rafId);
+      visGuard.dispose();
       resizeObs.disconnect();
       touchControls?.dispose?.();
       suspendSpatialBattleAudio();

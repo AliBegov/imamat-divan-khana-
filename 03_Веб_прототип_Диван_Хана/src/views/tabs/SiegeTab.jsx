@@ -212,10 +212,10 @@ export default function SiegeTab({
   return (
     <div className="space-y-2.5">
             {/* КОМПАКТНАЯ СТАВКА ПОЛЯ БОЯ: режим боя, всплывающая панель «Тактика и расстановка», единый патронташ газырей */}
-            <div className="hud-walnut-bezel bg-gradient-to-r from-[#15120e] via-[#1a1612] to-[#121620] border border-amber-500/45 rounded-xl p-2.5 shadow-2xl space-y-2">
-              <div ref={battleOptionsRef} className="relative z-30 flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/50 text-[11px] font-serif text-amber-200 font-bold">
+            <div className="hud-walnut-bezel bg-gradient-to-r from-[#15120e] via-[#1a1612] to-[#121620] border border-amber-500/45 rounded-xl p-2 sm:p-2.5 shadow-2xl space-y-1.5 sm:space-y-2">
+              <div ref={battleOptionsRef} className="relative z-30 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-1.5 sm:gap-2 border-b border-amber-500/20 pb-1.5 sm:pb-2">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/50 text-[11px] font-serif text-amber-200 font-bold">
                     <ShashkaSabersIcon className="w-3.5 h-3.5 text-amber-300" />
                     <span>{t('Бой:', 'Battle:')}</span>
                   </span>
@@ -226,7 +226,7 @@ export default function SiegeTab({
                       const found = naibates.find((n) => n.id === e.target.value);
                       if (found) handleEnterTacticalDiorama(found);
                     }}
-                    className="bg-[#0e0c0a] border border-amber-500/40 rounded-lg px-2 py-1 text-xs font-serif font-bold text-amber-200 cursor-pointer max-w-[260px]"
+                    className="w-full sm:w-auto min-w-0 bg-[#0e0c0a] border border-amber-500/40 rounded-lg px-2 py-1.5 sm:py-1 text-[11px] sm:text-xs font-serif font-bold text-amber-200 cursor-pointer sm:max-w-[260px]"
                   >
                     {naibates.map((n) => (
                       <option key={n.id} value={n.id}>
@@ -252,7 +252,7 @@ export default function SiegeTab({
                         if (setSiegeInline3D) setSiegeInline3D(false);
                       }
                     }}
-                    className="bg-[#171411] border border-amber-500/45 rounded-lg px-2 py-1 text-xs font-serif font-bold text-amber-100 cursor-pointer"
+                    className="w-full sm:w-auto min-w-0 bg-[#171411] border border-amber-500/45 rounded-lg px-2 py-1.5 sm:py-1 text-[11px] sm:text-xs font-serif font-bold text-amber-100 cursor-pointer"
                   >
                     <option value="milyutin_3d">💣 {t('3D-Разрез ущелья (WebGL)', '3D Gorge Cutaway (WebGL)')}</option>
                     <option value="milyutin_2d">🏰 {t('Оборона скального аула (План)', 'Rock Aul Siege (Plan)')}</option>
@@ -262,7 +262,7 @@ export default function SiegeTab({
 
                   <button
                     onClick={() => setActiveTab('3d_tactical')}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40"
+                    className="hidden sm:inline-flex px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40"
                   >
                     {t('🔭 3D-Ущелье и Наводка Орудий', '🔭 3D Gorge & Artillery Aiming')}
                   </button>
@@ -271,33 +271,54 @@ export default function SiegeTab({
                     <button
                       type="button"
                       onClick={onOpenChallengesModal}
-                      className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50"
+                      className="hidden sm:inline-flex px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50"
                     >
                       🏆 {t('5 Испытаний', '5 Trials')}
                     </button>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setBattleOptionsOpen((v) => !v)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-serif font-extrabold border cursor-pointer transition inline-flex items-center gap-1.5 ${
-                      battleOptionsOpen
-                        ? 'bg-amber-400 text-stone-950 border-amber-200'
-                        : 'bg-[#1a1612] hover:bg-stone-800 text-amber-200 border-amber-500/50'
-                    }`}
-                  >
-                    <span>☰ {t('Тактика и расстановка', 'Tactics & Stance')}</span>
-                    <span className="text-[9.5px] opacity-80">{battleOptionsOpen ? '▴' : '▾'}</span>
-                  </button>
+                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5">
+                  <div className="flex items-center gap-1.5 sm:hidden">
+                    <button
+                      onClick={() => setActiveTab('3d_tactical')}
+                      className="px-2 py-1.5 min-h-[34px] rounded-lg text-[10.5px] font-bold cursor-pointer transition bg-sky-500/20 text-sky-200 border border-sky-500/40"
+                    >
+                      🔭 {t('Ущелье', 'Gorge')}
+                    </button>
+                    {onOpenChallengesModal && (
+                      <button
+                        type="button"
+                        onClick={onOpenChallengesModal}
+                        className="px-2 py-1.5 min-h-[34px] rounded-lg text-[10.5px] font-bold cursor-pointer transition bg-amber-500/20 text-amber-200 border border-amber-400/50"
+                      >
+                        🏆 {t('5 Испытаний', '5 Trials')}
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setBattleOptionsOpen((v) => !v)}
+                      className={`px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 rounded-lg text-[10.5px] sm:text-[11px] font-serif font-extrabold border cursor-pointer transition inline-flex items-center gap-1 ${
+                        battleOptionsOpen
+                          ? 'bg-amber-400 text-stone-950 border-amber-200'
+                          : 'bg-[#1a1612] hover:bg-stone-800 text-amber-200 border-amber-500/50'
+                      }`}
+                    >
+                      <span className="hidden sm:inline">☰ {t('Тактика и расстановка', 'Tactics & Stance')}</span>
+                      <span className="sm:hidden">☰ {t('Тактика', 'Tactics')}</span>
+                      <span className="text-[9.5px] opacity-80">{battleOptionsOpen ? '▴' : '▾'}</span>
+                    </button>
 
-                  <button
-                    onClick={() => openBattleDebrief(null)}
-                    className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-[11px] uppercase tracking-wide shadow-md cursor-pointer transition"
-                  >
-                    {t('★ Завершить бой', '★ Finish Battle')}
-                  </button>
+                    <button
+                      onClick={() => openBattleDebrief(null)}
+                      className="px-2.5 sm:px-3 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold text-[10.5px] sm:text-[11px] uppercase tracking-wide shadow-md cursor-pointer transition"
+                    >
+                      <span className="hidden sm:inline">{t('★ Завершить бой', '★ Finish Battle')}</span>
+                      <span className="sm:hidden">{t('★ Итог', '★ Finish')}</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* ВСПЛЫВАЮЩАЯ ПАНЕЛЬ ТАКТИКИ: расстановка войск, автобой, пополнение газырей, условия ТВД и ракурсы */}
@@ -512,7 +533,7 @@ export default function SiegeTab({
                   </span>
                 </div>
 
-                <div className="lg:col-span-4 flex flex-wrap items-center lg:justify-end gap-1.5 hud-num">
+                <div className="hidden sm:flex lg:col-span-4 flex-wrap items-center lg:justify-end gap-1.5 hud-num">
                   <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/45 text-amber-200 font-serif font-bold">
                     {t(doctrineLabelRu, doctrineLabelEn)}
                   </span>
@@ -558,12 +579,12 @@ export default function SiegeTab({
                       : 'bg-rose-950/70 border-amber-400/70 text-amber-100'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                    <span className="px-2 py-0.5 rounded bg-rose-900/90 border border-rose-400/60 text-rose-100 font-serif font-extrabold uppercase text-[10px] max-w-full break-words leading-snug">
-                      🎯 {t(`Удар РИ (День ${siegeState.day}):`, `Imperial Strike (Day ${siegeState.day}):`)}{' '}
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 max-w-full">
+                    <span className="px-2 py-0.5 rounded bg-rose-900/90 border border-rose-400/60 text-rose-100 font-serif font-extrabold uppercase text-[9.5px] sm:text-[10px] max-w-full truncate leading-snug">
+                      🎯 {t(`Удар РИ (Д.${siegeState.day}):`, `Strike (D.${siegeState.day}):`)}{' '}
                       {t(enemyAssaultVector.titleRu, enemyAssaultVector.titleEn)}
                     </span>
-                    <span className="text-stone-200 min-w-0 break-words sm:truncate">
+                    <span className="hidden sm:inline text-stone-200 min-w-0 truncate">
                       {t(enemyAssaultVector.descRu, enemyAssaultVector.descEn)}
                     </span>
                   </div>
@@ -591,10 +612,10 @@ export default function SiegeTab({
             {/* РЕЖИМ А: ДВУХЭКРАННЫЙ ЧЕРТЁЖ ОСАДЫ ПО МЕТОДУ Д. А. МИЛЮТИНА ИЛИ ВСТРОЕННЫЙ 3D-РАЗРЕЗ */}
             {tacticalMode === 'milyutin_siege' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-8 hud-walnut-bezel bg-[#14110e] border border-amber-500/35 rounded-xl p-3 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="lg:col-span-8 hud-walnut-bezel bg-[#14110e] border border-amber-500/35 rounded-xl p-2 sm:p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-amber-400">
+                      <span className="hidden sm:inline text-[10px] font-mono uppercase text-amber-400">
                         {siegeInline3D
                           ? t(
                               `Интерактивный 3D-разрез ущелья и баллистики (День ${siegeState.day}-й)`,
@@ -605,38 +626,38 @@ export default function SiegeTab({
                               `Topographic Engineering Plan in Contours (Siege Day ${siegeState.day})`
                             )}
                       </span>
-                      <h3 className="text-sm sm:text-base font-bold font-serif text-stone-100">
+                      <h3 className="text-xs sm:text-base font-bold font-serif text-stone-100">
                         {t(siegeState.aulName, siegeState.aulNameEn || siegeState.aulName)}
                       </h3>
                     </div>
-                    <div className="text-xs font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded">
+                    <div className="hidden sm:block text-xs font-mono text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded">
                       {t(siegeState.basinVibration, siegeState.basinVibrationEn || siegeState.basinVibration)}
                     </div>
                   </div>
 
                   {siegeInline3D && canvas3DRef && cam3D && setCam3D ? (
-                    <div className="space-y-2">
+                    <div className="space-y-1.5 sm:space-y-2">
                       {handleLaunch3DProjectile && (
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
-                          <span className="text-[10.5px] font-serif text-stone-400">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] sm:text-xs">
+                          <span className="hidden sm:inline text-[10.5px] font-serif text-stone-400">
                             {t('Прямой огонь в 3D-разрезе:', 'Direct 3D Cutaway Fire:')}
                           </span>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <button
                               onClick={() => handleLaunch3DProjectile('mortar_3d')}
-                              className="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold cursor-pointer"
+                              className="px-2 sm:px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold cursor-pointer"
                             >
                               💣 {t(`Мортира ${mortarAngle3D}°`, `Mortar ${mortarAngle3D}°`)}
                             </button>
                             <button
                               onClick={() => handleLaunch3DProjectile('unicorn_3d')}
-                              className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer"
+                              className="px-2 sm:px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 rounded bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer"
                             >
                               💥 {t(`Единорог ${unicornAngle3D}°`, `Unicorn ${unicornAngle3D}°`)}
                             </button>
                             <button
                               onClick={() => handleLaunch3DProjectile('camouflet_3d')}
-                              className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                              className="px-2 sm:px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
                             >
                               🧨 {t('Камуфлет 3D', '3D Camouflet')}
                             </button>

@@ -420,13 +420,23 @@ export function selectPrimary3DHotspot({ naibates = [], liveImperialColumns = []
     .sort((a, b) => (b.imperialPressure || 0) - (a.imperialPressure || 0));
   if (besieged.length > 0) {
     const top = besieged[0];
+    const extractConciseName = (str) => {
+      const s = String(str || '').trim();
+      const paren = s.match(/\(([^)]+)\)/);
+      if (paren && paren[1]) return paren[1].trim();
+      const parts = s.split(/\s+/);
+      if (parts.length > 1 && /^(Большая|Малая|Верхний|Нижний|Greater|Lesser|Upper|Lower)$/i.test(parts[0])) {
+        return parts[1];
+      }
+      return parts[0] || s;
+    };
     return {
       kind: 'siege',
       id: top.id,
       mx: top.coords.x,
       my: top.coords.y,
-      shortRu: top.name.split(' ')[0],
-      shortEn: (top.nameEn || top.name).split(' ')[0],
+      shortRu: extractConciseName(top.name),
+      shortEn: extractConciseName(top.nameEn || top.name),
       labelRu: `Осада: ${top.name}`,
       labelEn: `Siege: ${top.nameEn || top.name}`
     };

@@ -29,7 +29,10 @@ export const GRAPHICS_QUALITY_PROFILES = {
     bloomEnabled: true,
     grassMult: 1.0,
     particleMult: 1.0,
-    terrainGridScale: 1.0
+    terrainGridScale: 1.0,
+    foliageTexSize: 1024,
+    anisotropy: 8,
+    bypassComposer: false
   },
   balanced: {
     id: 'balanced',
@@ -37,8 +40,8 @@ export const GRAPHICS_QUALITY_PROFILES = {
     labelEn: 'Balanced',
     shortRu: 'Средняя',
     shortEn: 'Balanced',
-    descRu: 'Оптимально для ноутбуков: DPR 1.5, тени 1024px, Bloom вкл., GTAO выкл.',
-    descEn: 'Laptop sweet spot: DPR 1.5, 1024px shadows, Bloom on, GTAO off',
+    descRu: 'Оптимально для ноутбуков: DPR 1.5, тени 1024px, текстуры 512², Bloom вкл., GTAO выкл.',
+    descEn: 'Laptop sweet spot: DPR 1.5, 1024px shadows, 512² foliage, Bloom on, GTAO off',
     maxDpr: 1.5,
     shadowMapSize: 1024,
     shadowsEnabled: true,
@@ -46,7 +49,10 @@ export const GRAPHICS_QUALITY_PROFILES = {
     bloomEnabled: true,
     grassMult: 0.65,
     particleMult: 0.72,
-    terrainGridScale: 0.85
+    terrainGridScale: 0.85,
+    foliageTexSize: 512,
+    anisotropy: 4,
+    bypassComposer: false
   },
   mobile: {
     id: 'mobile',
@@ -54,8 +60,8 @@ export const GRAPHICS_QUALITY_PROFILES = {
     labelEn: 'Mobile / Low (60 FPS)',
     shortRu: 'Мобильная',
     shortEn: 'Mobile',
-    descRu: 'Экономный режим для телефонов и слабых GPU: DPR 1.2, тени 512px, без GTAO/Bloom',
-    descEn: 'Lightweight mode for phones & integrated GPUs: DPR 1.2, 512px shadows, no GTAO/Bloom',
+    descRu: 'Экономный режим для телефонов и слабых GPU: DPR 1.2, тени 512px, прямой рендер без GTAO/Bloom',
+    descEn: 'Lightweight mode for phones & integrated GPUs: DPR 1.2, 512px shadows, direct render without GTAO/Bloom',
     maxDpr: 1.2,
     shadowMapSize: 512,
     shadowsEnabled: true,
@@ -63,11 +69,30 @@ export const GRAPHICS_QUALITY_PROFILES = {
     bloomEnabled: false,
     grassMult: 0.35,
     particleMult: 0.45,
-    terrainGridScale: 0.72
+    terrainGridScale: 0.72,
+    foliageTexSize: 512,
+    anisotropy: 2,
+    bypassComposer: true
   }
 };
 
 export const GRAPHICS_QUALITY_ORDER = ['auto', 'ultra', 'balanced', 'mobile'];
+
+/**
+ * Классифицирует слабые / программные / встроенные GPU по строке WEBGL_debug_renderer_info.
+ * Возвращает 'mobile' для программных/слабых, 'balanced' для встроенных ноутбучных, либо null для мощных GPU.
+ */
+export function classifyGpuRendererTier(rendererStr = '') {
+  const s = String(rendererStr || '').trim();
+  if (!s) return null;
+  if (/SwiftShader|llvmpipe|Software|Microsoft Basic|Mali-4|Mali-T|Mali-G5|Adreno\s*\(TM\)\s*[345]|PowerVR|Intel.*HD Graphics [2345]/i.test(s)) {
+    return 'mobile';
+  }
+  if (/Intel.*(UHD|Iris|HD Graphics 6)|Adreno\s*\(TM\)\s*6|Mali-G[67]/i.test(s)) {
+    return 'balanced';
+  }
+  return null;
+}
 
 /**
  * Автоматически выбирает базовый аппаратный тир (ultra / balanced / mobile) по характеристикам устройства.
@@ -117,7 +142,10 @@ export function resolveEffectiveGraphicsSettings(requestedProfile = 'auto', env 
     bloomEnabled: spec.bloomEnabled,
     grassMult: spec.grassMult,
     particleMult: spec.particleMult,
-    terrainGridScale: spec.terrainGridScale
+    terrainGridScale: spec.terrainGridScale,
+    foliageTexSize: spec.foliageTexSize,
+    anisotropy: spec.anisotropy,
+    bypassComposer: Boolean(spec.bypassComposer)
   };
 }
 

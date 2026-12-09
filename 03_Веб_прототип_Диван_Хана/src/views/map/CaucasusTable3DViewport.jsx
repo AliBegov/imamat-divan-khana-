@@ -34,8 +34,14 @@ import { updateGlbArticulation } from '../shared/caucasusTroopAnimation3D.js';
 import {
   attachUnified3DTouchControls,
   createFpsGovernor,
+  createViewportVisibilityGuard,
   detectMobileDeviceProfile
 } from '../shared/caucasusMobileTouchAndPerf.js';
+import {
+  cycleLabelDensityMode,
+  getLabelDensityMeta,
+  resolveProjectedLabelLayout
+} from '../../game/mapLabelDeclutter.js';
 import {
   createPhotorealGoldenEagleInstance,
   disposePhotorealEagleInstance,
@@ -186,7 +192,7 @@ export default function CaucasusTable3DViewport({
   const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
   const [showIntelOverlay3D, setShowIntelOverlay3D] = useState(true);
   const [intelPanelOpen, setIntelPanelOpen] = useState(false);
-  const [showAllLabels3D, setShowAllLabels3D] = useState(false);
+  const [labelDensityMode, setLabelDensityMode] = useState('smart');
   const [weatherMode3D, setWeatherMode3D] = useState('auto');
   const [hudLabels, setHudLabels] = useState([]);
   const [hoverPreview, setHoverPreview] = useState(null);
@@ -288,7 +294,7 @@ export default function CaucasusTable3DViewport({
     capitalLabelEn,
     imperialHeldIds,
     seasonPhase,
-    showAllLabels3D,
+    labelDensityMode,
     showIntelOverlay3D,
     intelPanelOpen,
     weatherMode3D,
@@ -329,7 +335,7 @@ export default function CaucasusTable3DViewport({
       capitalLabelEn,
       imperialHeldIds,
       seasonPhase,
-      showAllLabels3D,
+      labelDensityMode,
       showIntelOverlay3D,
       intelPanelOpen,
       weatherMode3D,
@@ -2864,9 +2870,11 @@ export default function CaucasusTable3DViewport({
       resizeObs.observe(container);
     }
 
-    // Главный цикл 3D-рендера (60–120 FPS)
+    // Главный цикл 3D-рендера (60–120 FPS) + пауза при скрытой вкладке / уходе холста за экран
+    const visGuard = createViewportVisibilityGuard(domEl);
     let rafId = 0;
     let frameNum = 0;
+    let lastLabelSig = '';
     let ambientSiegeTimer = 1.6;
     let smokePlumeTimer = 0;
     const clock = new THREE.Clock();
@@ -2876,6 +2884,10 @@ export default function CaucasusTable3DViewport({
     const animate = () => {
       if (disposed) return;
       rafId = requestAnimationFrame(animate);
+      if (!visGuard.isActive()) {
+        clock.getDelta();
+        return;
+      }
       const dt = Math.min(0.05, clock.getDelta());
       const elapsed = clock.elapsedTime;
       frameNum++;
@@ -4175,7 +4187,7 @@ export default function CaucasusTable3DViewport({
         domEl.dataset.camYaw = o.yaw.toFixed(3);
       }
 
-      if (composer) {
+      if (composer && !fpsGov.shouldBypassComposer()) {
         try {
           composer.render();
         } catch {
@@ -4186,87 +4198,37 @@ export default function CaucasusTable3DViewport({
         renderer.render(scene, camera);
       }
 
-      // 9. Умная LOD-проекция тактических шильдиков с 2D AABB анти-наложением и защитой краёв экрана (каждые 3 кадра)
+      // 9. Умная 2D-компоновка тактических подписей с анти-наложением, выносными линиями и dirty-кэшем (без лишних ре-рендеров)
       if (frameNum % 3 === 0) {
         const allAnchors = [...staticLabels, ...dynamicLabels, ...intentLabels];
         if (allAnchors.length > 0) {
           const w = renderer.domElement.clientWidth || width;
           const h = renderer.domElement.clientHeight || height;
-          const showAll = Boolean(p.showAllLabels3D);
-          const maxPriority = showAll ? 3 : o.radius <= 31 ? 3 : o.radius <= 47 ? 2 : 1;
-
-          const candidates = [];
+          const rawCandidates = [];
           for (let i = 0; i < allAnchors.length; i++) {
             const lb = allAnchors[i];
-            const prio = lb.priority || 2;
-            if (prio > maxPriority) continue;
             projVec.set(lb.wx, lb.wy, lb.wz).project(camera);
             if (projVec.z < 1 && projVec.x > -0.96 && projVec.x < 0.96 && projVec.y > -0.92 && projVec.y < 0.92) {
-              const rawText = p.lang === 'en' ? (lb.textEn || lb.textRu || '') : (lb.textRu || lb.textEn || '');
-              const estW = Math.min(w - 16, Math.max(58, Math.round(rawText.length * 6.5 + 24)));
-              const estH = 22;
-              const halfW = estW * 0.5;
-              const rawSx = (projVec.x * 0.5 + 0.5) * w;
-              const rawSy = (-projVec.y * 0.5 + 0.5) * h;
-              const clampedSx = Math.round(Math.max(halfW + 6, Math.min(w - halfW - 6, rawSx)));
-              const clampedSy = Math.round(Math.max(60, Math.min(h - 10, rawSy)));
-              candidates.push({
+              rawCandidates.push({
                 ...lb,
-                prio,
+                prio: lb.priority || 2,
                 depth: projVec.z,
-                sx: clampedSx,
-                sy: clampedSy,
-                halfW,
-                boxH: estH
+                rawSx: (projVec.x * 0.5 + 0.5) * w,
+                rawSy: (-projVec.y * 0.5 + 0.5) * h
               });
             }
           }
-
-          candidates.sort((a, b) => a.prio - b.prio || a.depth - b.depth);
-          const nextLabels = [];
-          const overlapsAny = (cx, cy, halfW, boxH) =>
-            nextLabels.some((pl) => {
-              const dx = Math.abs(pl.sx - cx);
-              const overlapX = dx < pl.halfW + halfW + 6;
-              if (!overlapX) return false;
-              const topA = cy - boxH;
-              const botA = cy;
-              const topB = pl.sy - pl.boxH;
-              const botB = pl.sy;
-              return topA < botB + 4 && botA + 4 > topB;
-            });
-
-          const yOffsets = [0, -26, 26, -52, 52, -78, 78];
-          for (let i = 0; i < candidates.length; i++) {
-            const cand = candidates[i];
-            let placedY = null;
-            for (let oi = 0; oi < yOffsets.length; oi++) {
-              const tryY = cand.sy + yOffsets[oi];
-              if (tryY < 60 || tryY > h - 10) continue;
-              if (!overlapsAny(cand.sx, tryY, cand.halfW, cand.boxH)) {
-                placedY = tryY;
-                break;
-              }
-            }
-            if (placedY !== null) {
-              cand.sy = placedY;
-              nextLabels.push(cand);
-            } else if (showAll) {
-              // В режиме «Все ярлыки» пробуем сдвиг по X, чтобы не пропадал ни один ярлык
-              const tryLeft = Math.round(Math.max(cand.halfW + 6, cand.sx - cand.halfW - 40));
-              const tryRight = Math.round(Math.min(w - cand.halfW - 6, cand.sx + cand.halfW + 40));
-              if (!overlapsAny(tryLeft, cand.sy, cand.halfW, cand.boxH)) {
-                cand.sx = tryLeft;
-                nextLabels.push(cand);
-              } else if (!overlapsAny(tryRight, cand.sy, cand.halfW, cand.boxH)) {
-                cand.sx = tryRight;
-                nextLabels.push(cand);
-              } else {
-                nextLabels.push(cand);
-              }
-            }
+          const layout = resolveProjectedLabelLayout(rawCandidates, {
+            viewportW: w,
+            viewportH: h,
+            cameraRadius: o.radius,
+            labelMode: p.labelDensityMode || 'smart',
+            lang: p.lang === 'en' ? 'en' : 'ru'
+          });
+          if (layout.signature !== lastLabelSig) {
+            lastLabelSig = layout.signature;
+            setHudLabels(layout.labels);
           }
-          setHudLabels(nextLabels);
         }
       }
     };
@@ -4276,6 +4238,7 @@ export default function CaucasusTable3DViewport({
       disposed = true;
       suspendSpatialBattleAudio();
       cancelAnimationFrame(rafId);
+      visGuard.dispose();
       fpsGovRef.current = null;
       touchControls.dispose();
       domEl.removeEventListener('mousedown', onPointerDown);
@@ -4452,23 +4415,49 @@ export default function CaucasusTable3DViewport({
         }`}
       />
 
-      {/* Проекционные тактические шильдики поверх 3D-фигурок .glb с автоматическим анти-наложением (LOD) */}
+      {/* Проекционные тактические шильдики поверх 3D-фигурок .glb с 2D анти-наложением и выносными линиями */}
       <div className="absolute inset-0 z-[5] pointer-events-none overflow-hidden">
+        <svg className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+          {hudLabels
+            .filter((lb) => lb.nudged)
+            .map((lb) => {
+              const stroke =
+                lb.tone === 'siege' || lb.tone === 'enemy' || lb.tone === 'ai_intent'
+                  ? 'rgba(248, 113, 113, 0.72)'
+                  : lb.tone === 'unit' || lb.tone === 'unit_sel'
+                  ? 'rgba(52, 211, 153, 0.72)'
+                  : 'rgba(251, 191, 36, 0.68)';
+              return (
+                <g key={`stem-${lb.key}`}>
+                  <line
+                    x1={lb.anchorX}
+                    y1={lb.anchorY}
+                    x2={lb.sx}
+                    y2={lb.sy - 2}
+                    stroke={stroke}
+                    strokeWidth="1.2"
+                    strokeDasharray="2.5 2"
+                  />
+                  <circle cx={lb.anchorX} cy={lb.anchorY} r="2.6" fill={stroke} stroke="#0a0d12" strokeWidth="1" />
+                </g>
+              );
+            })}
+        </svg>
         {hudLabels.map((lb) => (
           <button
             key={lb.key}
             type="button"
             onClick={lb.onClick}
             style={{ transform: `translate(${lb.sx}px, ${lb.sy}px) translate(-50%, -100%)` }}
-            className={`pointer-events-auto absolute left-0 top-0 px-1.5 py-0.5 rounded text-[9.5px] font-serif font-bold tracking-tight whitespace-nowrap border shadow-md backdrop-blur-[2px] cursor-pointer transition ${
+            className={`pointer-events-auto absolute left-0 top-0 px-2 py-0.5 rounded-md text-[9.5px] sm:text-[10px] leading-tight font-serif font-bold tracking-tight whitespace-nowrap border shadow-[0_2px_10px_rgba(0,0,0,0.65)] backdrop-blur-md cursor-pointer transition-colors ${
               lb.tone === 'siege'
-                ? 'bg-red-950/90 border-red-400 text-red-100'
+                ? 'bg-red-950/92 border-red-400 text-red-100'
                 : lb.tone === 'ai_intent'
                 ? 'bg-gradient-to-r from-red-950/95 via-rose-900/95 to-amber-950/95 border-amber-400 text-amber-100 ring-1 ring-red-500/70 font-extrabold shadow-xl'
                 : lb.tone === 'ai_col_intent'
-                ? 'bg-rose-950/88 border-rose-400/75 text-rose-200'
+                ? 'bg-rose-950/90 border-rose-400/80 text-rose-200'
                 : lb.tone === 'fog_warn'
-                ? 'bg-slate-900/92 border-sky-400/65 text-sky-200'
+                ? 'bg-slate-900/92 border-sky-400/70 text-sky-200'
                 : lb.tone === 'kunak'
                 ? 'bg-teal-950/95 border-teal-400 text-teal-100 font-extrabold shadow-lg'
                 : lb.tone === 'legend_hero'
@@ -4476,17 +4465,17 @@ export default function CaucasusTable3DViewport({
                 : lb.tone === 'selected'
                 ? 'bg-amber-500 text-stone-950 border-amber-200'
                 : lb.tone === 'enemy'
-                ? 'bg-rose-950/90 border-rose-400/80 text-rose-100'
+                ? 'bg-rose-950/92 border-rose-400/85 text-rose-100'
                 : lb.tone === 'convoy'
-                ? 'bg-amber-950/90 border-amber-400/80 text-amber-200'
+                ? 'bg-amber-950/92 border-amber-400/85 text-amber-200'
                 : lb.tone === 'unit_sel'
                 ? 'bg-emerald-500 text-stone-950 border-emerald-200'
                 : lb.tone === 'unit'
-                ? 'bg-emerald-950/90 border-emerald-400/75 text-emerald-100'
-                : 'bg-stone-950/85 border-amber-500/45 text-amber-100'
+                ? 'bg-emerald-950/92 border-emerald-400/80 text-emerald-100'
+                : 'bg-[#0a0d12]/90 border-amber-500/50 text-amber-100'
             }`}
           >
-            {t(lb.textRu, lb.textEn)}
+            {lb.displayText || t(lb.textRu, lb.textEn)}
           </button>
         ))}
       </div>
@@ -4499,7 +4488,7 @@ export default function CaucasusTable3DViewport({
             <button
               type="button"
               onClick={() => setCameraMenuOpen((v) => !v)}
-              className={`px-2.5 py-1 rounded-lg font-serif font-bold text-[11px] whitespace-nowrap cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 rounded-lg font-serif font-bold text-[11px] whitespace-nowrap cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1.5 ${
                 cameraMenuOpen
                   ? 'bg-amber-500 text-stone-950 border-amber-200'
                   : 'bg-[#120e0a]/85 hover:bg-[#1b1510]/95 text-amber-200 border-amber-500/45'
@@ -4517,7 +4506,7 @@ export default function CaucasusTable3DViewport({
                 playHistoricalSound('paper', soundEnabled);
                 if (handleCycleSeason3D) handleCycleSeason3D();
               }}
-              className={`px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap cursor-pointer transition border backdrop-blur-md shadow-lg ${
+              className={`px-2.5 sm:px-2 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap cursor-pointer transition border backdrop-blur-md shadow-lg ${
                 hudWeatherMeta.tone === 'winter'
                   ? 'bg-slate-900/90 hover:bg-slate-800 text-sky-100 border-sky-300/60'
                   : hudWeatherMeta.tone === 'rain'
@@ -4539,7 +4528,7 @@ export default function CaucasusTable3DViewport({
               <button
                 type="button"
                 onClick={focusHotspotSmoothly}
-                className={`px-2 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap cursor-pointer transition border backdrop-blur-md shadow-lg ${
+                className={`px-2.5 sm:px-2 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap cursor-pointer transition border backdrop-blur-md shadow-lg ${
                   primaryHotspot.kind === 'siege'
                     ? 'bg-rose-950/90 hover:bg-rose-900 text-rose-100 border-rose-400/65'
                     : 'bg-amber-950/90 hover:bg-amber-900 text-amber-100 border-amber-400/60'
@@ -4591,14 +4580,20 @@ export default function CaucasusTable3DViewport({
               <div className="pt-1.5 border-t border-stone-800 flex flex-wrap items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setShowAllLabels3D((prev) => !prev)}
+                  onClick={() => setLabelDensityMode((prev) => cycleLabelDensityMode(prev))}
                   className={`px-2 py-0.5 rounded font-serif font-bold cursor-pointer transition border ${
-                    showAllLabels3D
+                    labelDensityMode === 'all'
                       ? 'bg-sky-500 text-stone-950 border-sky-300'
+                      : labelDensityMode === 'minimal'
+                      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/55'
                       : 'bg-stone-900/90 hover:bg-stone-800 text-sky-200 border-sky-500/35'
                   }`}
+                  title={t(
+                    'Режим подписей на 3D-карте: Умный LOD / Все ярлыки / Чистая карта',
+                    '3D Map Labels Mode: Smart LOD / All Labels / Clean Map'
+                  )}
                 >
-                  {showAllLabels3D ? t('🏷️ Все ярлыки', '🏷️ All Labels') : t('🏷️ Умный LOD', '🏷️ Smart LOD')}
+                  {t(getLabelDensityMeta(labelDensityMode).labelRu, getLabelDensityMeta(labelDensityMode).labelEn)}
                 </button>
                 {handleCycleSeason3D && (
                   <button
@@ -4787,7 +4782,7 @@ export default function CaucasusTable3DViewport({
             <button
               type="button"
               onClick={() => setIntelPanelOpen((v) => !v)}
-              className={`relative px-2.5 py-1 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1 ${
+              className={`relative px-2.5 py-1.5 sm:py-1 min-h-[34px] sm:min-h-0 rounded-lg font-serif font-bold text-[10.5px] whitespace-nowrap shrink-0 cursor-pointer transition border backdrop-blur-md shadow-lg flex items-center gap-1 ${
                 intelPanelOpen
                   ? 'bg-teal-500 text-stone-950 border-teal-200'
                   : reconIntel.hiddenColumnsCount > 0

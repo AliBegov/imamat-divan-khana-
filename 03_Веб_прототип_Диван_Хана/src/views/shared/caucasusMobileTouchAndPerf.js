@@ -4,11 +4,51 @@
 // 2 пальца — одновременный pinch-to-zoom и панорама) + адаптивный профиль GPU.
 // ============================================================================
 import {
+  classifyGpuRendererTier,
   getGraphicsQualityProfile,
   reportLive3DFps,
   resolveEffectiveGraphicsSettings,
   subscribeGraphicsQuality
 } from '../../game/graphicsQualityEngine.js';
+
+/**
+ * Сторож видимости WebGL2-сцены: приостанавливает рендер при скрытой вкладке браузера
+ * или полном уходе холста за пределы экрана (0% нагрузки на GPU и батарею в фоне!).
+ */
+export function createViewportVisibilityGuard(domElement) {
+  let docVisible = typeof document !== 'undefined' ? !document.hidden : true;
+  let inViewport = true;
+
+  const onVisibilityChange = () => {
+    docVisible = typeof document !== 'undefined' ? !document.hidden : true;
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
+
+  let io = null;
+  if (typeof IntersectionObserver !== 'undefined' && domElement) {
+    io = new IntersectionObserver(
+      (entries) => {
+        if (entries && entries.length > 0) {
+          inViewport = entries[0].isIntersecting || entries[0].intersectionRatio > 0;
+        }
+      },
+      { threshold: 0.01 }
+    );
+    io.observe(domElement);
+  }
+
+  return {
+    isActive: () => docVisible && inViewport,
+    dispose: () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+      if (io) io.disconnect();
+    }
+  };
+}
 
 export function detectMobileDeviceProfile() {
   const effective = resolveEffectiveGraphicsSettings(getGraphicsQualityProfile());
@@ -25,6 +65,9 @@ export function detectMobileDeviceProfile() {
       precipScale: effective.particleMult,
       grassMult: effective.grassMult,
       terrainGridScale: effective.terrainGridScale,
+      foliageTexSize: effective.foliageTexSize,
+      anisotropy: effective.anisotropy,
+      bypassComposer: effective.bypassComposer,
       effectiveTier: effective.effectiveTier
     };
   }
@@ -52,6 +95,9 @@ export function detectMobileDeviceProfile() {
     precipScale: effective.particleMult,
     grassMult: effective.grassMult,
     terrainGridScale: effective.terrainGridScale,
+    foliageTexSize: effective.foliageTexSize,
+    anisotropy: effective.anisotropy,
+    bypassComposer: effective.bypassComposer,
     effectiveTier: effective.effectiveTier
   };
 }
@@ -68,10 +114,23 @@ export function createFpsGovernor({
   const dev = profile || detectMobileDeviceProfile();
   let mode = getGraphicsQualityProfile(); // 'auto' | 'ultra' | 'balanced' | 'mobile'
   let curMaxDpr = dev.maxDpr;
+  let curBypassComposer = Boolean(dev.bypassComposer);
   let warmupFrames = 36;
   let sampleCount = 0;
   let sampleTimeSum = 0;
   let currentFps = 60;
+
+  const detectGlWeakTier = () => {
+    try {
+      const gl = renderer?.getContext?.();
+      if (!gl) return null;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const rawRenderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      return classifyGpuRendererTier(rawRenderer);
+    } catch {
+      return null;
+    }
+  };
 
   const applyDpr = (targetMaxDpr) => {
     if (!renderer || typeof window === 'undefined') return;
@@ -91,12 +150,23 @@ export function createFpsGovernor({
     mode = settings.requestedProfile;
     sampleCount = 0;
     sampleTimeSum = 0;
-    if (gtaoPass) gtaoPass.enabled = Boolean(settings.gtaoEnabled);
-    if (bloomPass) bloomPass.enabled = Boolean(settings.bloomEnabled);
-    applyDpr(settings.maxDpr);
+    let resolved = settings;
+    // В режиме «Авто» проверяем реальный WebGL GPU-рендерер (SwiftShader/Intel HD/Mali -> мягкое снижение тира)
+    if (mode === 'auto') {
+      const weakTier = detectGlWeakTier();
+      const rank = { mobile: 0, balanced: 1, ultra: 2 };
+      if (weakTier && (rank[weakTier] ?? 2) < (rank[settings.effectiveTier] ?? 2)) {
+        resolved = resolveEffectiveGraphicsSettings(weakTier);
+      }
+    }
+    if (gtaoPass) gtaoPass.enabled = Boolean(resolved.gtaoEnabled);
+    if (bloomPass) bloomPass.enabled = Boolean(resolved.bloomEnabled);
+    curBypassComposer = Boolean(resolved.bypassComposer) || (!resolved.gtaoEnabled && !resolved.bloomEnabled);
+    applyDpr(resolved.maxDpr);
     if (renderer?.domElement) {
-      renderer.domElement.dataset.graphicsTier = settings.effectiveTier;
-      renderer.domElement.dataset.graphicsProfile = settings.requestedProfile;
+      renderer.domElement.dataset.graphicsTier = resolved.effectiveTier;
+      renderer.domElement.dataset.graphicsProfile = mode;
+      renderer.domElement.dataset.bypassComposer = curBypassComposer ? '1' : '0';
     }
     return mode;
   };
@@ -132,7 +202,10 @@ export function createFpsGovernor({
           gtaoPass.enabled = false;
         } else if (bloomPass && bloomPass.enabled && currentFps < 30) {
           bloomPass.enabled = false;
+          curBypassComposer = true;
+          if (renderer?.domElement) renderer.domElement.dataset.bypassComposer = '1';
         } else if (curMaxDpr > 1.05) {
+          curBypassComposer = (!gtaoPass || !gtaoPass.enabled) && (!bloomPass || !bloomPass.enabled);
           applyDpr(Math.max(1.0, curMaxDpr - 0.25));
         }
       }
@@ -145,6 +218,8 @@ export function createFpsGovernor({
     setQualityMode,
     getQualityMode: () => mode,
     getFps: () => currentFps,
+    shouldBypassComposer: () =>
+      !composer || curBypassComposer || ((!gtaoPass || !gtaoPass.enabled) && (!bloomPass || !bloomPass.enabled)),
     dispose: () => {
       unsubscribe?.();
     }
