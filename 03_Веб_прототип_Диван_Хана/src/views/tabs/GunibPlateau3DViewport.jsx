@@ -41,6 +41,7 @@ import {
   createPhotorealImperialColumnInstance,
   createPhotorealMuridInfantryInstance,
   createPhotorealUnicornCannonInstance,
+  updatePhotorealCorpsAsset,
   disposePhotorealCorpsInstance
 } from '../shared/caucasusPhotorealColumnsArtillery3D.js';
 import {
@@ -1661,6 +1662,9 @@ export default function GunibPlateau3DViewport({
       updateOrnateBanners(banners, elapsed, 1.15);
       gunibHeroes.forEach((h) =>
         updatePhotorealCavalry(h.mesh, { elapsed, dt, phase: h.phase, moving: false })
+      );
+      gunibCannons.forEach((g, idx) =>
+        updatePhotorealCorpsAsset(g, { elapsed, dt, phase: idx * 1.4, moving: false })
       );
       gunibHeroForest.update(elapsed, { windStrength: 0.032, sunDir: sunLight.position });
       gunibOuterForest.update(elapsed, { windStrength: 0.022, sunDir: sunLight.position });

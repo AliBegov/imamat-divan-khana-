@@ -18,6 +18,11 @@
 // ============================================================================
 import * as THREE from 'three';
 import { ARMY_PACK_MESHES, ARMY_PACK_B64 } from '../../data/armySculptedAssetsData.js';
+import {
+  attachStudioArtilleryToGroup,
+  updateStudioArtilleryState,
+  disposeStudioArtilleryState
+} from './caucasusStudioArtillery3D.js';
 
 let cachedArmyResources = null;
 
@@ -709,7 +714,7 @@ export function createPhotorealUnicornCannonInstance({
   const { geos, materials } = getSharedSculptedArmyAssets();
   const { disposableClones, matWithClip } = makeClipHelper(clippingPlanes);
 
-  const isImamat = variant === 'imamat';
+  const isImamat = variant === 'imamat' || variant === 'murid';
   const carriageMat = matWithClip(isImamat ? materials.oakWood : materials.carriageImpGreen);
   const wheelWoodMat = matWithClip(isImamat ? materials.oakWood : materials.carriageImpGreen);
   const bronzeMat = matWithClip(materials.artilleryBronze);
@@ -728,9 +733,29 @@ export function createPhotorealUnicornCannonInstance({
 
   attachContactShadow(root, geos, shadowMat, 1.65, 1.85, -0.22);
 
+  const fallbackGroup = new THREE.Group();
+  root.add(fallbackGroup);
+
+  const studioHost = new THREE.Group();
+  root.add(studioHost);
+
+  const hitProxyGeo = new THREE.CylinderGeometry(0.72, 0.72, 1.55, 8);
+  const hitProxyMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    colorWrite: false
+  });
+  disposableClones.push(hitProxyGeo, hitProxyMat);
+  const hitProxy = new THREE.Mesh(hitProxyGeo, hitProxyMat);
+  hitProxy.position.y = 0.75;
+  hitProxy.castShadow = false;
+  hitProxy.receiveShadow = false;
+  root.add(hitProxy);
+
   // Откатная часть лафета с орудием и двумя 12-спицевыми колёсами (R = 0.36 на y = 0.36)
   const gunCarriageGroup = new THREE.Group();
-  root.add(gunCarriageGroup);
+  fallbackGroup.add(gunCarriageGroup);
 
   gunCarriageGroup.add(setup(new THREE.Mesh(geos.CannonCarriageWood, carriageMat)));
   gunCarriageGroup.add(setup(new THREE.Mesh(geos.CannonCarriageIron, ironMat)));
@@ -755,8 +780,8 @@ export function createPhotorealUnicornCannonInstance({
   gunCarriageGroup.add(barrelPivot);
 
   if (includeAmmoChest) {
-    root.add(setup(new THREE.Mesh(geos.AmmoChestWood, carriageMat)));
-    root.add(setup(new THREE.Mesh(geos.AmmoChestIron, ironMat)));
+    fallbackGroup.add(setup(new THREE.Mesh(geos.AmmoChestWood, carriageMat)));
+    fallbackGroup.add(setup(new THREE.Mesh(geos.AmmoChestIron, ironMat)));
   }
 
   // 2 скульптурных артиллериста расчёта (мюриды Талхига или имперские канониры!)
@@ -785,7 +810,7 @@ export function createPhotorealUnicornCannonInstance({
     g1.fig.position.set(0.64, 0, -0.34);
     g1.fig.rotation.y = -0.32;
     g1.fig.scale.setScalar(0.86);
-    root.add(g1.fig);
+    fallbackGroup.add(g1.fig);
     crewArms.push(g1.rArm);
 
     const g2 = isImamat
@@ -794,12 +819,30 @@ export function createPhotorealUnicornCannonInstance({
     g2.fig.position.set(-0.56, 0, -0.44);
     g2.fig.rotation.y = 0.28;
     g2.fig.scale.setScalar(0.86);
-    root.add(g2.fig);
+    fallbackGroup.add(g2.fig);
     crewArms.push(g2.rArm);
   }
 
+  const studioArtilleryState = attachStudioArtilleryToGroup(
+    studioHost,
+    isImamat ? 'imamat' : 'imperial',
+    {
+      castShadow,
+      clippingPlanes,
+      includeAmmoChest,
+      includeCrew,
+      getPickUserData: () => (root.children[0]?.userData?.kind ? root.children[0].userData : null),
+      onReady: () => {
+        fallbackGroup.visible = false;
+      }
+    }
+  );
+
   root.userData.photorealCorpsRig = {
     kind: 'cannon',
+    fallbackGroup,
+    studioHost,
+    studioArtilleryState,
     gunCarriageGroup,
     wheelL,
     wheelR,
@@ -825,7 +868,7 @@ export function createPhotorealSupplyWagonInstance({
   const { geos, materials } = getSharedSculptedArmyAssets();
   const { disposableClones, matWithClip } = makeClipHelper(clippingPlanes);
 
-  const isImamat = variant === 'imamat';
+  const isImamat = variant === 'imamat' || variant === 'murid';
   const woodMat = matWithClip(materials.oakWood);
   const ironMat = matWithClip(materials.forgedIron);
   const canvasMat = matWithClip(isImamat ? materials.wagonCanvasImamat : materials.wagonCanvasImperial);
@@ -1075,6 +1118,10 @@ export function updatePhotorealCorpsAsset(
     }
     fp.needsUpdate = true;
   } else if (rig.kind === 'cannon') {
+    if (rig.studioArtilleryState?.ready) {
+      updateStudioArtilleryState(rig.studioArtilleryState, { dt, elapsed, phase, moving, recoil });
+      return;
+    }
     if (moving) {
       rig.wheelSpin += dt * 4.4;
     }
@@ -1125,6 +1172,9 @@ export function updatePhotorealCorpsAsset(
 
 export function disposePhotorealCorpsInstance(rootObj) {
   const rig = rootObj?.userData?.photorealCorpsRig;
+  if (rig?.studioArtilleryState) {
+    disposeStudioArtilleryState(rig.studioArtilleryState);
+  }
   if (rig?.disposableClones) {
     rig.disposableClones.forEach((item) => item.dispose());
   }
