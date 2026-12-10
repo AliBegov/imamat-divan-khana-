@@ -437,16 +437,15 @@ export default function GunibPlateau3DViewport({
     }
     horizonGeo.setAttribute('color', new THREE.BufferAttribute(hCols, 3));
     horizonGeo.computeVertexNormals();
-    const horizonMesh = new THREE.Mesh(
-      horizonGeo,
-      trackMat(
-        createPhotorealDistantRidgeMaterial({
-          color: '#eef2f6',
-          variant: 'gunib',
-          side: THREE.DoubleSide
-        })
-      )
+    const horizonMat = trackMat(
+      createPhotorealDistantRidgeMaterial({
+        color: '#f2e6dc',
+        variant: 'gunib',
+        side: THREE.DoubleSide,
+        fog: false
+      })
     );
+    const horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);
     horizonMesh.position.y = 5.5;
     scene.add(horizonMesh);
 
@@ -658,13 +657,32 @@ export default function GunibPlateau3DViewport({
     );
 
     // 3a. Укреплённые Гунибские ворота (Восток): зубчатые каменные стены, бастионные пилоны и арка проезда
+    const sampleMinGunibFootprintY = (cx, cz, rx, rz) => {
+      const ys = [
+        sampleGunibY(cx, cz),
+        sampleGunibY(cx - rx, cz - rz),
+        sampleGunibY(cx + rx, cz - rz),
+        sampleGunibY(cx - rx, cz + rz),
+        sampleGunibY(cx + rx, cz + rz)
+      ];
+      return {
+        centerY: ys[0],
+        minY: Math.min(...ys),
+        maxY: Math.max(...ys)
+      };
+    };
+
     const buildCrenellatedWall = (wx, wz, length, height, thickness, rotY) => {
       const grp = new THREE.Group();
-      const wy = sampleGunibY(wx, wz);
+      const wFp = sampleMinGunibFootprintY(wx, wz, length * 0.45, length * 0.45);
+      const wy = wFp.centerY;
       grp.position.set(wx, wy, wz);
       grp.rotation.y = rotY;
-      const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(thickness, height + 0.45, length)), stoneWallMat);
-      body.position.y = height * 0.5 - 0.22;
+      const bodyBottomRel = wFp.minY - 0.60 - wy;
+      const bodyTopRel = height;
+      const bodyH = Math.max(height + 0.45, bodyTopRel - bodyBottomRel);
+      const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(thickness, bodyH, length)), stoneWallMat);
+      body.position.y = bodyBottomRel + bodyH * 0.5;
       body.castShadow = true;
       body.receiveShadow = true;
       grp.add(body);
@@ -688,16 +706,24 @@ export default function GunibPlateau3DViewport({
 
     // Каменный портал и перемычка самих Гунибских ворот (Ворота Шамиля на восточном мысу плато!)
     const gateGroup = new THREE.Group();
-    const gateY = sampleGunibY(gX, gZ);
+    const gFp = sampleMinGunibFootprintY(gX, gZ, 0.9, 1.1);
+    const gateY = gFp.centerY;
     gateGroup.position.set(gX, gateY, gZ);
     gateGroup.rotation.y = 0.42;
+    const pylonBottomRel = gFp.minY - 0.65 - gateY;
+    const pylonTopRel = 1.95;
+    const pylonH = Math.max(2.15, pylonTopRel - pylonBottomRel);
     [-0.78, 0.78].forEach((pz) => {
-      const pylon = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.08, 2.15, 0.56)), stoneWallMat);
-      pylon.position.set(0, 0.88, pz);
+      const pylon = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.08, pylonH, 0.56)), stoneWallMat);
+      pylon.position.set(0, pylonBottomRel + pylonH * 0.5, pz);
       pylon.castShadow = true;
       pylon.receiveShadow = true;
       gateGroup.add(pylon);
     });
+    const gateSill = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.16, 0.22, 1.62)), stoneWallMat);
+    gateSill.position.set(0, -0.06, 0);
+    gateSill.receiveShadow = true;
+    gateGroup.add(gateSill);
     const gateArchLintel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.12, 0.58, 2.16)), stoneWallMat);
     gateArchLintel.position.set(0, 1.98, 0);
     gateArchLintel.castShadow = true;
@@ -716,10 +742,21 @@ export default function GunibPlateau3DViewport({
     // 3b. Террасный каменный Аул Старый Верхний Гуниб + Соборная Мечеть + Беседка Шамиля + Тур Горы Маяк (2352 м)
     const aulChimneys = [];
     const buildMountainSaklya = (hx, hz, w, h, d, rotY = 0) => {
-      const hy = sampleGunibY(hx, hz);
+      const sFp = sampleMinGunibFootprintY(hx, hz, w * 0.52, d * 0.52);
+      const hy = sFp.centerY;
       const grp = new THREE.Group();
       grp.position.set(hx, hy, hz);
       grp.rotation.y = rotY;
+      const plinthBottomRel = sFp.minY - 0.65 - hy;
+      const plinthH = Math.max(0.55, 0.14 - plinthBottomRel);
+      const saklyaPlinth = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(w + 0.16, plinthH, d + 0.16)),
+        stoneWallMat
+      );
+      saklyaPlinth.position.y = plinthBottomRel + plinthH * 0.5;
+      saklyaPlinth.castShadow = true;
+      saklyaPlinth.receiveShadow = true;
+      grp.add(saklyaPlinth);
       const body = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h + 0.48, d)), stoneWallMat);
       body.position.y = h * 0.5 - 0.22;
       body.castShadow = true;
@@ -771,9 +808,17 @@ export default function GunibPlateau3DViewport({
 
     // Соборная каменная Мечеть Старого Верхнего Гуниба с арочным портиком и восьмигранным минаретом
     const mosqueGroup = new THREE.Group();
-    const mosqueY = sampleGunibY(aulX, aulZ);
+    const mFp = sampleMinGunibFootprintY(aulX, aulZ, 1.18, 0.90);
+    const mosqueY = mFp.centerY;
     mosqueGroup.position.set(aulX, mosqueY, aulZ);
     mosqueGroup.rotation.y = 0.28;
+    const mPlinthBottomRel = mFp.minY - 0.65 - mosqueY;
+    const mPlinthH = Math.max(0.70, 0.16 - mPlinthBottomRel);
+    const mosquePlinth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.44, mPlinthH, 1.88)), stoneWallMat);
+    mosquePlinth.position.y = mPlinthBottomRel + mPlinthH * 0.5;
+    mosquePlinth.castShadow = true;
+    mosquePlinth.receiveShadow = true;
+    mosqueGroup.add(mosquePlinth);
     const mosqueHall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.25, 1.52, 1.68)), stoneWallMat);
     mosqueHall.position.y = 0.62;
     mosqueHall.castShadow = true;
@@ -821,9 +866,13 @@ export default function GunibPlateau3DViewport({
     const besX = GUNIB_LM.besedka_shamil.wx;
     const besZ = GUNIB_LM.besedka_shamil.wz;
     const besGrp = new THREE.Group();
-    besGrp.position.set(besX, sampleGunibY(besX, besZ), besZ);
-    const besPlinth = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.95, 1.12, 0.42, 8)), stoneWallMat);
-    besPlinth.position.y = 0.05;
+    const besFp = sampleMinGunibFootprintY(besX, besZ, 0.95, 0.95);
+    const besY = besFp.centerY;
+    besGrp.position.set(besX, besY, besZ);
+    const besBottomRel = besFp.minY - 0.65 - besY;
+    const besH = Math.max(0.55, 0.22 - besBottomRel);
+    const besPlinth = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.95, 1.18, besH, 8)), stoneWallMat);
+    besPlinth.position.y = besBottomRel + besH * 0.5;
     besPlinth.castShadow = true;
     besPlinth.receiveShadow = true;
     besGrp.add(besPlinth);
@@ -864,6 +913,101 @@ export default function GunibPlateau3DViewport({
     const gunibTower = createPhotorealVainakhTowerInstance({ scale: 0.96, castShadow: true });
     gunibTower.position.set(aulX + 0.55, sampleGunibY(aulX + 0.55, aulZ - 1.85) - 0.14, aulZ - 1.85);
     landmarkGroup.add(gunibTower);
+
+    // 3b-bis. Мощёный военный серпантин от подъёма к Гунибским воротам до аула и Беседки Шамиля + каменные тумбы откоса
+    const roadCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(gX + 3.8, 0, gZ + 1.4),
+      new THREE.Vector3(gX + 1.8, 0, gZ + 0.6),
+      new THREE.Vector3(gX, 0, gZ),
+      new THREE.Vector3(aulX + 5.2, 0, aulZ + 2.8),
+      new THREE.Vector3(aulX + 2.2, 0, aulZ + 1.8),
+      new THREE.Vector3(aulX + 0.6, 0, aulZ + 1.0),
+      new THREE.Vector3(besX + 0.8, 0, besZ + 0.9),
+      new THREE.Vector3(GUNIB_LM.birch_grove.wx + 1.2, 0, GUNIB_LM.birch_grove.wz + 1.2)
+    ]);
+    const roadSegs = 68;
+    const roadHalfW = 0.54;
+    const roadPos = new Float32Array((roadSegs + 1) * 2 * 3);
+    const roadUvs = new Float32Array((roadSegs + 1) * 2 * 2);
+    const roadIndices = [];
+    const parapetAnchors = [];
+    for (let s = 0; s <= roadSegs; s++) {
+      const u = s / roadSegs;
+      const pt = roadCurve.getPointAt(u);
+      const tan = roadCurve.getTangentAt(u);
+      const nx = -tan.z;
+      const nz = tan.x;
+      const nLen = Math.hypot(nx, nz) || 1;
+      const px = nx / nLen;
+      const pz = nz / nLen;
+      const lx = pt.x - px * roadHalfW;
+      const lz = pt.z - pz * roadHalfW;
+      const rx = pt.x + px * roadHalfW;
+      const rz = pt.z + pz * roadHalfW;
+      const ly = sampleGunibY(lx, lz) + 0.045;
+      const ry = sampleGunibY(rx, rz) + 0.045;
+
+      const vBase = s * 2;
+      roadPos[vBase * 3] = lx;
+      roadPos[vBase * 3 + 1] = ly;
+      roadPos[vBase * 3 + 2] = lz;
+      roadPos[(vBase + 1) * 3] = rx;
+      roadPos[(vBase + 1) * 3 + 1] = ry;
+      roadPos[(vBase + 1) * 3 + 2] = rz;
+
+      roadUvs[vBase * 2] = 0;
+      roadUvs[vBase * 2 + 1] = u * 14.0;
+      roadUvs[(vBase + 1) * 2] = 1;
+      roadUvs[(vBase + 1) * 2 + 1] = u * 14.0;
+
+      if (s < roadSegs) {
+        roadIndices.push(vBase, vBase + 2, vBase + 1, vBase + 1, vBase + 2, vBase + 3);
+      }
+      if (u >= 0.04 && u <= 0.58 && s % 3 === 0) {
+        const useLeft = ly <= ry;
+        const cx = useLeft ? lx - px * 0.14 : rx + px * 0.14;
+        const cz = useLeft ? lz - pz * 0.14 : rz + pz * 0.14;
+        const cy = sampleGunibY(cx, cz);
+        parapetAnchors.push({ x: cx, y: cy, z: cz, yaw: Math.atan2(tan.x, tan.z) });
+      }
+    }
+    const roadGeo = trackGeo(new THREE.BufferGeometry());
+    roadGeo.setAttribute('position', new THREE.BufferAttribute(roadPos, 3));
+    roadGeo.setAttribute('uv', new THREE.BufferAttribute(roadUvs, 2));
+    roadGeo.setIndex(roadIndices);
+    roadGeo.computeVertexNormals();
+    const gunibRoadMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: '#b8ab96',
+        map: pbrPack?.masonryDiff || pbrPack?.rockDiff || null,
+        normalMap: pbrPack?.masonryNor || pbrPack?.rockNor || null,
+        normalScale: new THREE.Vector2(0.7, 0.7),
+        roughness: 0.90,
+        metalness: 0.02,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
+      })
+    );
+    const gunibRoadMesh = new THREE.Mesh(roadGeo, gunibRoadMat);
+    gunibRoadMesh.receiveShadow = true;
+    landmarkGroup.add(gunibRoadMesh);
+
+    if (parapetAnchors.length > 0) {
+      const curbGeo = trackGeo(new THREE.BoxGeometry(0.24, 0.44, 0.34));
+      const gunibRoadParapets = new THREE.InstancedMesh(curbGeo, stoneWallMat, parapetAnchors.length);
+      gunibRoadParapets.castShadow = true;
+      gunibRoadParapets.receiveShadow = true;
+      const pDummy = new THREE.Object3D();
+      parapetAnchors.forEach((anc, idx) => {
+        pDummy.position.set(anc.x, anc.y + 0.02, anc.z);
+        pDummy.rotation.set(0, anc.yaw, 0);
+        pDummy.updateMatrix();
+        gunibRoadParapets.setMatrixAt(idx, pDummy.matrix);
+      });
+      gunibRoadParapets.instanceMatrix.needsUpdate = true;
+      landmarkGroup.add(gunibRoadParapets);
+    }
 
     // 3c. 3 трофейных горных единорога на гребне реального плато (Ворота, Кегерский обрыв, Берёзовая роща)
     const gunibCannons = [];
@@ -1199,6 +1343,50 @@ export default function GunibPlateau3DViewport({
         });
       }
     }
+
+    // Венец выступающих 3D-скальных контрфорсов вдоль крутых известняковых обрывов плато Верхний Гуниб
+    const maxRimButtresses = mobileProfile.isMobile ? 42 : 78;
+    let gunibRimButtresses = 0;
+    for (let gz = -17.0; gz <= 17.0 && gunibRimButtresses < maxRimButtresses; gz += 1.75) {
+      for (let gx = -22.0; gx <= 22.0 && gunibRimButtresses < maxRimButtresses; gx += 1.75) {
+        const seed = Math.abs(Math.sin(gx * 12.9898 + gz * 78.233) * 43758.5453);
+        const frac = seed - Math.floor(seed);
+        const jx = gx + (frac - 0.5) * 0.85;
+        const jz = gz + (((seed * 1.73) % 1) - 0.5) * 0.85;
+        const mVal = sampleGunibMesaMask(jx, jz);
+        if (mVal < 0.22 || mVal > 0.64) continue;
+        if (
+          Math.hypot(jx - aulX, jz - aulZ) < 2.8 ||
+          Math.hypot(jx - gX, jz - gZ) < 2.6 ||
+          Math.hypot(jx - besX, jz - besZ) < 2.6 ||
+          Math.hypot(jx - mayakX, jz - mayakZ) < 2.6
+        ) {
+          continue;
+        }
+        const wy = sampleGunibY(jx, jz);
+        if (wy < 2.2 || wy > 10.6) continue;
+        const hx = (sampleGunibY(jx + 0.55, jz) - sampleGunibY(jx - 0.55, jz)) / 1.1;
+        const hz = (sampleGunibY(jx, jz + 0.55) - sampleGunibY(jx, jz - 0.55)) / 1.1;
+        const grad = Math.hypot(hx, hz);
+        if (grad < 0.52 || grad > 3.6) continue;
+
+        gunibRimButtresses += 1;
+        const entry = {
+          x: jx,
+          y: wy - 0.34,
+          z: jz,
+          scaleX: 1.15 + frac * 0.70,
+          scaleY: 0.85 + ((seed * 2.17) % 1) * 0.60,
+          scaleZ: 0.90 + ((seed * 3.11) % 1) * 0.50,
+          rotX: 0.08,
+          rotY: Math.atan2(hx, hz) + (frac - 0.5) * 0.52,
+          rotZ: 0.05,
+          tintSeed: gunibRimButtresses + 120
+        };
+        if (gunibRimButtresses % 2 === 0) gunibOutcropItems.push(entry);
+        else gunibCragItems.push(entry);
+      }
+    }
     const gunibRocksPack = createCaucasusHeroRocksPack({
       outcropItems: gunibOutcropItems,
       boulderItems: gunibBoulderItems,
@@ -1226,14 +1414,27 @@ export default function GunibPlateau3DViewport({
     const brazierEmberMat = trackMat(
       new THREE.MeshBasicMaterial({ color: 0xffa040 })
     );
+    const brazierBowlMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: '#1f2328', roughness: 0.72, metalness: 0.65 })
+    );
     [
       [gX + 0.3, gZ - 0.85],
       [gX - 0.3, gZ + 0.85]
     ].forEach(([fx, fz]) => {
       const fy = sampleGunibY(fx, fz);
-      const ember = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.18, 8, 8)), brazierEmberMat);
-      ember.position.set(fx, fy + 0.75, fz);
-      landmarkGroup.add(ember);
+      const brazierGrp = new THREE.Group();
+      brazierGrp.position.set(fx, fy, fz);
+      const brazierPedestal = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.24, 0.72, 8)), stoneWallMat);
+      brazierPedestal.position.y = 0.11;
+      brazierPedestal.castShadow = true;
+      brazierPedestal.receiveShadow = true;
+      const bowl = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.14, 0.18, 8)), brazierBowlMat);
+      bowl.position.y = 0.54;
+      bowl.castShadow = true;
+      const ember = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.15, 8, 8)), brazierEmberMat);
+      ember.position.y = 0.64;
+      brazierGrp.add(brazierPedestal, bowl, ember);
+      landmarkGroup.add(brazierGrp);
     });
 
     // 3e. Обороняющиеся отряды мюридов и знамёна Имамата на реальных позициях плато
@@ -1590,6 +1791,8 @@ export default function GunibPlateau3DViewport({
         cloudUniforms.uLitColor.value.set('#63799c');
         cloudUniforms.uShadowColor.value.set('#222e48');
         cloudUniforms.uDensity.value = 0.62;
+        horizonMat.color.set('#283a58');
+        horizonMat.userData.shaderUniforms.uHazeColor.value.set('#223250');
       } else if (lm === 'mist') {
         sunLight.color.setHex(0xdfe6ee);
         sunLight.intensity = 1.5;
@@ -1602,6 +1805,8 @@ export default function GunibPlateau3DViewport({
         cloudUniforms.uLitColor.value.set('#eef4f8');
         cloudUniforms.uShadowColor.value.set('#9caab8');
         cloudUniforms.uDensity.value = 0.94;
+        horizonMat.color.set('#cbd6e0');
+        horizonMat.userData.shaderUniforms.uHazeColor.value.set('#c4d0da');
       } else if (lm === 'day') {
         sunLight.color.setHex(0xfff1d6);
         sunLight.intensity = 2.65;
@@ -1614,6 +1819,8 @@ export default function GunibPlateau3DViewport({
         cloudUniforms.uLitColor.value.set('#f8fbfe');
         cloudUniforms.uShadowColor.value.set('#96acc2');
         cloudUniforms.uDensity.value = isSatTopDown ? 0.32 : 0.62;
+        horizonMat.color.set('#e8f1fa');
+        horizonMat.userData.shaderUniforms.uHazeColor.value.set('#9ec2dc');
       } else {
         // Фирменный золотисто-розовый рассвет над облаками (25 августа 1859)
         sunLight.color.setHex(0xffc288);
@@ -1627,6 +1834,8 @@ export default function GunibPlateau3DViewport({
         cloudUniforms.uLitColor.value.set('#ffe2c6');
         cloudUniforms.uShadowColor.value.set('#96889d');
         cloudUniforms.uDensity.value = isSatTopDown ? 0.34 : 0.74;
+        horizonMat.color.set('#f6d5be');
+        horizonMat.userData.shaderUniforms.uHazeColor.value.set('#e8b28c');
       }
 
       // Бесшовное течение объёмного моря облаков (в спутниковом виде 1:1 сверху облака скрыты для чистой геодезии) и дымка саклей

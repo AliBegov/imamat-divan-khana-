@@ -4088,3 +4088,30 @@ test('168. Akhulgo (1839) and Salty (1847) 3D canyon buttresses, shoreline bould
     assert.ok(code.includes('mosquePlinth'), `${rel} must anchor mosque on limestone plinth`);
   }
 });
+
+test('169. Upper Gunib (1859) limestone rim buttresses, serpentine cobblestone road, pedestal braziers, zero-gap plinths & crisp above-cloud horizon', () => {
+  const matGunibNoFog = createPhotorealDistantRidgeMaterial({
+    color: '#f2e6dc',
+    variant: 'gunib',
+    fog: false
+  });
+  assert.equal(matGunibNoFog.fog, false);
+  assert.ok(matGunibNoFog.userData?.shaderUniforms?.uPeakContrast?.value > 1.0);
+  assert.ok(matGunibNoFog.customProgramCacheKey().includes('nofog'));
+
+  const gunibCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/GunibPlateau3DViewport.jsx'),
+    'utf8'
+  );
+  for (const sym of [
+    'maxRimButtresses',
+    'gunibRoadMesh',
+    'gunibRoadParapets',
+    'sampleMinGunibFootprintY',
+    'mosquePlinth',
+    'brazierPedestal',
+    'horizonMat.userData.shaderUniforms.uHazeColor'
+  ]) {
+    assert.ok(gunibCode.includes(sym), `GunibPlateau3DViewport must implement ${sym}`);
+  }
+});

@@ -1452,10 +1452,12 @@ export function createPhotorealDistantRidgeMaterial({
   isForest = false,
   side = THREE.DoubleSide,
   transparent = false,
-  opacity = 1.0
+  opacity = 1.0,
+  fog = true
 } = {}) {
   const uniforms = {
     uIsForest: { value: isForest ? 1.0 : 0.0 },
+    uPeakContrast: { value: variant === 'gunib' ? 1.22 : 1.0 },
     uHazeColor: { value: new THREE.Color(isForest ? '#9dbdb4' : variant === 'gunib' ? '#c8d6e4' : '#b2cce0') }
   };
 
@@ -1466,12 +1468,13 @@ export function createPhotorealDistantRidgeMaterial({
     side,
     transparent,
     opacity,
-    fog: true
+    fog
   });
   mat.userData.shaderUniforms = uniforms;
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uIsForest = uniforms.uIsForest;
+    shader.uniforms.uPeakContrast = uniforms.uPeakContrast;
     shader.uniforms.uHazeColor = uniforms.uHazeColor;
 
     shader.vertexShader = shader.vertexShader
@@ -1495,6 +1498,7 @@ export function createPhotorealDistantRidgeMaterial({
         '#include <common>',
         `#include <common>
         uniform float uIsForest;
+        uniform float uPeakContrast;
         uniform vec3 uHazeColor;
         varying vec3 vRidgeWorldPos;
         varying vec3 vRidgeLocalPos;
@@ -1549,7 +1553,7 @@ export function createPhotorealDistantRidgeMaterial({
 
         float snowLine = (uIsForest > 0.5 ? 0.64 : 0.52) + (ridgeSignal - 0.5) * 0.22 - couloir * 0.16;
         float snowMask = smoothstep(snowLine, snowLine + 0.10, h);
-        vec3 snowCol = mix(vec3(0.64, 0.74, 0.86), vec3(0.95, 0.97, 1.0), 0.35 + 0.65 * facet);
+        vec3 snowCol = mix(vec3(0.64, 0.74, 0.86), vec3(0.95, 0.97, 1.0), 0.35 + 0.65 * facet) * uPeakContrast;
 
         vec3 mountainCol = mix(baseCol, rockCol, smoothstep(0.14, 0.46, h));
         mountainCol = mix(mountainCol, snowCol, snowMask);
@@ -1560,7 +1564,7 @@ export function createPhotorealDistantRidgeMaterial({
       );
   };
 
-  mat.customProgramCacheKey = () => `imamat_distant_ridge_v1_${variant}`;
+  mat.customProgramCacheKey = () => `imamat_distant_ridge_v2_${variant}_${fog ? 'fog' : 'nofog'}`;
   return mat;
 }
 
