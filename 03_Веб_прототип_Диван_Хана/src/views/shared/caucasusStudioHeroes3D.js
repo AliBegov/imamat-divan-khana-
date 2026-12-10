@@ -139,8 +139,9 @@ export function attachStudioHeroToGroup(
       if (state.disposed || !gltf?.scene) return;
 
       const model = SkeletonUtils.clone(gltf.scene);
-      // Blender -Y forward exports to glTF -Z; legacy game cavalry faces +Z.
-      model.rotation.y = Math.PI;
+      // Голова коня в студийном GLB уже смотрит в +Z (как и процедурная конница и все сцены игры),
+      // поэтому дополнительный разворот на 180° не нужен — иначе всадники едут задом наперёд.
+      model.rotation.y = 0;
       model.scale.setScalar(0.92);
       model.position.y = -0.025;
 

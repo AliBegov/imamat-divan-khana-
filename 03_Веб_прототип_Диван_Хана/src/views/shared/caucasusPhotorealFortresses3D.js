@@ -203,24 +203,30 @@ function createFortressPbrMaps() {
     }
   });
 
-  // 8. Флаги (Имперский триколор РИ и Изумрудное знамя Имамата)
+  // 8. Флаги: Андреевский флаг над укреплениями РИ (1840–1850-е гг.) и Изумрудное знамя Имамата.
+  // Бело-сине-красный триколор в ту эпоху был лишь торговым флагом, поэтому на крепостях его нет.
   const buildImpFlag = () => {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 160;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, 256, 54);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(0, 54, 256, 53);
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(0, 107, 256, 53);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(8, 8, 74, 66);
-    ctx.fillStyle = '#18181b';
+    // Белое полотнище
+    ctx.fillStyle = '#f4f1e8';
+    ctx.fillRect(0, 0, 256, 160);
+    // Косой синий Андреевский крест из угла в угол
+    ctx.strokeStyle = '#1f3f8f';
+    ctx.lineWidth = 26;
+    ctx.lineCap = 'butt';
     ctx.beginPath();
-    ctx.arc(45, 41, 20, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(-6, -4);
+    ctx.lineTo(262, 164);
+    ctx.moveTo(262, -4);
+    ctx.lineTo(-6, 164);
+    ctx.stroke();
+    // Лёгкая выгоревшая ткань по краю
+    ctx.strokeStyle = 'rgba(120, 110, 90, 0.18)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 252, 156);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
