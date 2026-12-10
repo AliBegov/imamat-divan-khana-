@@ -96,7 +96,7 @@ export const AKHULGO_TOPO_LABELS = Object.freeze([
  */
 export function buildAkhulgoKoysuRapidPoints(waterY) {
   const poly = AKHULGO_REAL_GEODATA.koysuPolylineWorld;
-  const bendIndices = [4, 7, 10, 12, 15, 18, 21];
+  const bendIndices = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21];
   const pts = [];
   bendIndices.forEach((idx, k) => {
     if (idx >= poly.length - 1) return;
@@ -113,9 +113,9 @@ export function buildAkhulgoKoysuRapidPoints(waterY) {
       x: px + perpX * side,
       y: waterY + 0.01,
       z: pz + perpZ * side,
-      scale: 0.56 + (k % 3) * 0.14,
+      scale: 0.68 + (k % 3) * 0.15,
       flowYaw,
-      rapids: 0.52 + (k % 2) * 0.16
+      rapids: 0.62 + (k % 2) * 0.18
     });
   });
   return pts;
@@ -440,9 +440,28 @@ export function buildAkhulgoUniqueLandmarks({
   const mosqueX = newX + 0.06;
   const mosqueZ = newZ - 0.04;
   const mosqueY = sampleHeightAt(mosqueX, mosqueZ);
+  const mMinY = Math.min(
+    mosqueY,
+    sampleHeightAt(mosqueX - 0.66, mosqueZ - 0.58),
+    sampleHeightAt(mosqueX + 0.66, mosqueZ - 0.58),
+    sampleHeightAt(mosqueX - 0.66, mosqueZ + 0.58),
+    sampleHeightAt(mosqueX + 0.66, mosqueZ + 0.58)
+  );
+  const plinthBottomRel = mMinY - 0.65 - (mosqueY - 0.08);
+  const plinthH = Math.max(0.65, 0.12 - plinthBottomRel);
+
   const mosqueGrp = new THREE.Group();
   mosqueGrp.position.set(mosqueX, mosqueY - 0.08, mosqueZ);
   mosqueGrp.rotation.y = 0.22;
+
+  const mosquePlinth = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.38, plinthH, 1.22)),
+    limestoneWallMat
+  );
+  mosquePlinth.position.y = plinthBottomRel + plinthH * 0.5;
+  mosquePlinth.castShadow = true;
+  mosquePlinth.receiveShadow = true;
+  mosqueGrp.add(mosquePlinth);
 
   const hallMesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.18, 0.88, 1.02)), limestoneWallMat);
   hallMesh.position.y = 0.44;
@@ -499,18 +518,24 @@ export function buildAkhulgoUniqueLandmarks({
     { x: newX + 1.12, z: newZ + 0.45, yDrop: 1.08, rotY: Math.PI * 0.42 },
     { x: newX - 0.15, z: newZ + 1.48, yDrop: 0.92, rotY: 0.08 }
   ];
-  const caveHoleGeo = trackGeo(new THREE.BoxGeometry(0.56, 0.44, 0.36));
-  const caveLintelGeo = trackGeo(new THREE.BoxGeometry(0.72, 0.11, 0.44));
+  const caveHoleGeo = trackGeo(new THREE.BoxGeometry(0.58, 0.46, 0.44));
+  const caveLintelGeo = trackGeo(new THREE.BoxGeometry(0.76, 0.13, 0.52));
+  const caveJambGeo = trackGeo(new THREE.BoxGeometry(0.10, 0.48, 0.50));
   caveSpecs.forEach((cv) => {
     const cy = Math.max(2.4, sampleHeightAt(cv.x, cv.z) - cv.yDrop * 0.35);
+    const cvGrp = new THREE.Group();
+    cvGrp.position.set(cv.x, cy, cv.z);
+    cvGrp.rotation.y = cv.rotY;
     const hole = new THREE.Mesh(caveHoleGeo, caveDarkMat);
-    hole.position.set(cv.x, cy, cv.z);
-    hole.rotation.y = cv.rotY;
     const lintel = new THREE.Mesh(caveLintelGeo, darkTimberMat);
-    lintel.position.set(cv.x, cy + 0.24, cv.z);
-    lintel.rotation.y = cv.rotY;
+    lintel.position.set(0, 0.25, 0.02);
     lintel.castShadow = true;
-    group.add(hole, lintel);
+    const jambL = new THREE.Mesh(caveJambGeo, darkTimberMat);
+    jambL.position.set(-0.29, 0, 0.02);
+    const jambR = new THREE.Mesh(caveJambGeo, darkTimberMat);
+    jambR.position.set(0.29, 0, 0.02);
+    cvGrp.add(hole, lintel, jambL, jambR);
+    group.add(cvGrp);
   });
 
   return {

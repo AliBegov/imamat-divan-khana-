@@ -68,6 +68,7 @@ import {
   createPhotorealSkyDome,
   createSeamlessOuterValley
 } from './tacticalBattle3DShaders.js';
+import { createPhotorealDistantRidgeMaterial } from '../map/caucasusPhotorealShaders.js';
 import {
   GUNIB_REAL_GEODATA,
   sampleGunibMesaMask,
@@ -438,7 +439,13 @@ export default function GunibPlateau3DViewport({
     horizonGeo.computeVertexNormals();
     const horizonMesh = new THREE.Mesh(
       horizonGeo,
-      trackMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, side: THREE.DoubleSide }))
+      trackMat(
+        createPhotorealDistantRidgeMaterial({
+          color: '#eef2f6',
+          variant: 'gunib',
+          side: THREE.DoubleSide
+        })
+      )
     );
     horizonMesh.position.y = 5.5;
     scene.add(horizonMesh);

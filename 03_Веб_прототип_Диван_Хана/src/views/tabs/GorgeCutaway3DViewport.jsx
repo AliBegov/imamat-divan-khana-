@@ -851,6 +851,71 @@ export default function GorgeCutaway3DViewport({
       if (idx % 2 === 0 || bp.by > heightScale * 0.44) gorgeOutcropItems.push(item);
       else gorgeBoulderItems.push(item);
     });
+    if (isGeoCanyonReal) {
+      const maxCliffButtresses = devProfile.isMobile ? 42 : 76;
+      const maxShoreBoulders = devProfile.isMobile ? 24 : 44;
+      let cliffCount = 0;
+      let shoreCount = 0;
+      const sampleMinStep = 1.35;
+      for (let gz = -15.2; gz <= 15.2; gz += sampleMinStep) {
+        for (let gx = -15.2; gx <= 15.2; gx += sampleMinStep) {
+          const cellSeed = Math.abs(Math.sin(gx * 12.9898 + gz * 78.233) * 43758.5453);
+          const cellFrac = cellSeed - Math.floor(cellSeed);
+          const jx = gx + (cellFrac - 0.5) * 0.72;
+          const jz = gz + (((cellSeed * 1.73) % 1) - 0.5) * 0.72;
+          const y = sampleHeightAt(jx, jz);
+          const hx = (sampleHeightAt(jx + 0.45, jz) - sampleHeightAt(jx - 0.45, jz)) / 0.90;
+          const hz = (sampleHeightAt(jx, jz + 0.45) - sampleHeightAt(jx, jz - 0.45)) / 0.90;
+          const grad = Math.hypot(hx, hz);
+
+          if (
+            cliffCount < maxCliffButtresses &&
+            grad >= 0.72 &&
+            grad <= 3.8 &&
+            y > waterY + 0.55 &&
+            y < heightScale * 0.90 &&
+            !isNearAkhulgoLandmark(jx, jz, 1.35) &&
+            !isPointInGorgeRiver(jx, jz, 0.95)
+          ) {
+            cliffCount += 1;
+            const bScale = 0.85 + cellFrac * 0.52;
+            gorgeOutcropItems.push({
+              x: jx,
+              y: y - 0.28,
+              z: jz,
+              scaleX: 1.25 * bScale,
+              scaleY: 0.85 * bScale,
+              scaleZ: 0.90 * bScale,
+              rotX: 0.08,
+              rotY: Math.atan2(hx, hz) + (cellFrac - 0.5) * 0.48,
+              rotZ: 0.06,
+              tintSeed: cliffCount + 11
+            });
+          } else if (
+            shoreCount < maxShoreBoulders &&
+            isPointInGorgeRiver(jx, jz, 2.35) &&
+            !isPointInGorgeRiver(jx, jz, 0.78) &&
+            y >= waterY - 0.14 &&
+            y <= waterY + 0.95
+          ) {
+            shoreCount += 1;
+            const rScale = 0.38 + cellFrac * 0.38;
+            gorgeBoulderItems.push({
+              x: jx,
+              y: y - 0.14,
+              z: jz,
+              scaleX: rScale * 1.18,
+              scaleY: rScale * 0.72,
+              scaleZ: rScale * 0.96,
+              rotX: 0.05,
+              rotY: cellFrac * Math.PI * 2,
+              rotZ: 0.04,
+              tintSeed: shoreCount + 41
+            });
+          }
+        }
+      }
+    }
     const gorgeRocksPack = createCaucasusHeroRocksPack({
       outcropItems: gorgeOutcropItems,
       boulderItems: gorgeBoulderItems,
@@ -952,11 +1017,11 @@ export default function GorgeCutaway3DViewport({
         points: rapidPts,
         pbrPack,
         clippingPlanes: [clipPlane],
-        boulderScaleMult: isGeoCanyonReal ? 0.62 : 1.12,
-        wakeScaleMult: isGeoCanyonReal ? 0.68 : 1.42,
-        dropletSize: isGeoCanyonReal ? 0.095 : 0.12,
-        maxLift: isGeoCanyonReal ? 0.45 : 0.64,
-        sprayPerPoint: isGeoCanyonReal ? 6 : 14,
+        boulderScaleMult: isGeoCanyonReal ? 0.88 : 1.12,
+        wakeScaleMult: isGeoCanyonReal ? 1.05 : 1.42,
+        dropletSize: isGeoCanyonReal ? 0.11 : 0.12,
+        maxLift: isGeoCanyonReal ? 0.56 : 0.64,
+        sprayPerPoint: isGeoCanyonReal ? 10 : 14,
         isMobile: devProfile.isMobileGPU
       });
       scene.add(gorgeRapids.group);
@@ -1195,26 +1260,60 @@ export default function GorgeCutaway3DViewport({
       saklyaWindowMat,
       saklyaLayout.length
     );
+    const saklyaPlinthGeo = trackGeo(new THREE.BoxGeometry(1.04, 1.0, 1.04));
+    const saklyaPlinthInst = new THREE.InstancedMesh(
+      saklyaPlinthGeo,
+      parapetStoneMat,
+      saklyaLayout.length
+    );
     saklyaStoneInst.castShadow = true;
     saklyaStoneInst.receiveShadow = true;
     saklyaRoofInst.castShadow = true;
     saklyaRoofInst.receiveShadow = true;
+    saklyaPlinthInst.castShadow = true;
+    saklyaPlinthInst.receiveShadow = true;
+
+    const sampleMinFootprintY = (cx, cz, rx, rz) => {
+      const ys = [
+        sampleHeightAt(cx, cz),
+        sampleHeightAt(cx - rx, cz - rz),
+        sampleHeightAt(cx + rx, cz - rz),
+        sampleHeightAt(cx - rx, cz + rz),
+        sampleHeightAt(cx + rx, cz + rz)
+      ];
+      return {
+        centerY: ys[0],
+        minY: Math.min(...ys),
+        maxY: Math.max(...ys)
+      };
+    };
 
     saklyaLayout.forEach(([sx, sz, w, h, d, rotY], sIdx) => {
-      const sy = sampleHeightAt(sx, sz);
-      dummy.position.set(sx, sy - 0.08, sz);
+      const fp = sampleMinFootprintY(sx, sz, w * 0.56, d * 0.56);
+      const baseY = fp.centerY - 0.06;
+      dummy.position.set(sx, baseY, sz);
       dummy.rotation.set(0, rotY + Math.PI * 0.5, 0);
       dummy.scale.set(d * 1.18, h * 1.32, w * 1.18);
       dummy.updateMatrix();
       saklyaStoneInst.setMatrixAt(sIdx, dummy.matrix);
       saklyaRoofInst.setMatrixAt(sIdx, dummy.matrix);
       saklyaWinInst.setMatrixAt(sIdx, dummy.matrix);
-      rifleFiringPoints.push(new THREE.Vector3(sx + w * 0.35, sy + h + 0.34, sz));
+
+      const plinthBottom = fp.minY - 0.65;
+      const plinthTop = baseY + 0.12;
+      const plinthH = Math.max(0.55, plinthTop - plinthBottom);
+      dummy.position.set(sx, plinthBottom + plinthH * 0.5, sz);
+      dummy.scale.set(d * 1.24, plinthH, w * 1.24);
+      dummy.updateMatrix();
+      saklyaPlinthInst.setMatrixAt(sIdx, dummy.matrix);
+
+      rifleFiringPoints.push(new THREE.Vector3(sx + w * 0.35, baseY + h + 0.34, sz));
     });
     saklyaStoneInst.instanceMatrix.needsUpdate = true;
     saklyaRoofInst.instanceMatrix.needsUpdate = true;
     saklyaWinInst.instanceMatrix.needsUpdate = true;
-    battlefieldStructures.add(saklyaStoneInst, saklyaRoofInst, saklyaWinInst);
+    saklyaPlinthInst.instanceMatrix.needsUpdate = true;
+    battlefieldStructures.add(saklyaPlinthInst, saklyaStoneInst, saklyaRoofInst, saklyaWinInst);
 
     let akhulgoLandmarksBuilt = null;
     if (isAkhulgoReal) {
@@ -1251,7 +1350,40 @@ export default function GorgeCutaway3DViewport({
       : isSaltyReal && akhLayout
         ? akhLayout.newPos.z
         : -0.35;
-    const blindageSurfY = sampleHeightAt(blindageSurfX, blindageSurfZ);
+    const bFp = sampleMinFootprintY(blindageSurfX, blindageSurfZ, isGeoCanyonReal ? 0.82 : 1.25, 0.72);
+    const blindageSurfY = bFp.centerY;
+    const bPlinthBottom = bFp.minY - 0.65;
+    const bPlinthTop = blindageSurfY - 0.08;
+    const bPlinthH = Math.max(0.58, bPlinthTop - bPlinthBottom);
+    const blindageWidth = isGeoCanyonReal ? 1.56 : 2.62;
+    const blindagePlinth = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(blindageWidth, bPlinthH, 1.46)),
+      parapetStoneMat
+    );
+    blindagePlinth.position.set(blindageSurfX, bPlinthBottom + bPlinthH * 0.5, blindageSurfZ);
+    blindagePlinth.castShadow = true;
+    blindagePlinth.receiveShadow = true;
+    surfaceBlindageGroup.add(blindagePlinth);
+
+    const cheekGeo = trackGeo(new THREE.BoxGeometry(0.18, 0.78, 1.38));
+    [-blindageWidth * 0.48, blindageWidth * 0.48].forEach((cxOff) => {
+      const cheek = new THREE.Mesh(cheekGeo, parapetStoneMat);
+      cheek.position.set(blindageSurfX + cxOff, blindageSurfY + 0.14, blindageSurfZ);
+      cheek.castShadow = true;
+      cheek.receiveShadow = true;
+      surfaceBlindageGroup.add(cheek);
+    });
+
+    const cornerPostGeo = trackGeo(new THREE.CylinderGeometry(0.065, 0.075, 0.92, 6));
+    [-blindageWidth * 0.42, blindageWidth * 0.42].forEach((pxOff) => {
+      [-0.56, 0.56].forEach((pzOff) => {
+        const post = new THREE.Mesh(cornerPostGeo, oakTimberMat);
+        post.position.set(blindageSurfX + pxOff, blindageSurfY + 0.18, blindageSurfZ + pzOff);
+        post.castShadow = true;
+        surfaceBlindageGroup.add(post);
+      });
+    });
+
     for (let layer = 0; layer < 4; layer++) {
       const layerGrp = new THREE.Group();
       layerGrp.name = `surfBlindage_${layer}`;
@@ -1277,11 +1409,20 @@ export default function GorgeCutaway3DViewport({
             [-2.4, 1.2],
             [-2.8, 2.3]
           ];
-    breastworkPts.forEach(([bx, bz]) => {
-      const by = sampleHeightAt(bx, bz);
+    breastworkPts.forEach(([bx, bz], bIdx) => {
+      const nextPt = breastworkPts[Math.min(breastworkPts.length - 1, bIdx + 1)];
+      const prevPt = breastworkPts[Math.max(0, bIdx - 1)];
+      const dx = nextPt[0] - prevPt[0];
+      const dz = nextPt[1] - prevPt[1];
+      const wallYaw = Math.hypot(dx, dz) > 0.01 ? Math.atan2(dx, dz) : 0;
+      const wFp = sampleMinFootprintY(bx, bz, 0.42, 0.42);
+      const wallTop = wFp.centerY + (isGeoCanyonReal ? 0.46 : 0.56);
+      const wallBottom = wFp.minY - 0.55;
+      const wallH = Math.max(0.75, wallTop - wallBottom);
       const wallSeg = new THREE.Mesh(saklyaBodyGeo, parapetStoneMat);
-      wallSeg.scale.set(isAkhulgoReal ? 0.72 : 0.32, isGeoCanyonReal ? 0.66 : 0.85, isAkhulgoReal ? 0.32 : 1.15);
-      wallSeg.position.set(bx, by + 0.14, bz);
+      wallSeg.scale.set(isAkhulgoReal ? 0.36 : 0.32, wallH, isGeoCanyonReal ? 0.86 : 1.15);
+      wallSeg.position.set(bx, wallBottom + wallH * 0.5, bz);
+      wallSeg.rotation.y = wallYaw;
       wallSeg.castShadow = true;
       wallSeg.receiveShadow = true;
       battlefieldStructures.add(wallSeg);
@@ -1290,12 +1431,16 @@ export default function GorgeCutaway3DViewport({
     // Крытый каменный коридор к воде
     if (isGeoCanyonReal && akhLayout) {
       akhLayout.waterGallerySteps.forEach(([wx, wz, rotY]) => {
-        const wy = sampleHeightAt(wx, wz);
+        const gFp = sampleMinFootprintY(wx, wz, 0.30, 0.30);
+        const corrTop = gFp.centerY + 0.38;
+        const corrBottom = gFp.minY - 0.55;
+        const corrH = Math.max(0.72, corrTop - corrBottom);
         const corr = new THREE.Mesh(saklyaBodyGeo, parapetStoneMat);
-        corr.scale.set(0.46, 0.56, 0.42);
-        corr.position.set(wx, wy + 0.08, wz);
+        corr.scale.set(0.46, corrH, 0.42);
+        corr.position.set(wx, corrBottom + corrH * 0.5, wz);
         corr.rotation.y = rotY;
         corr.castShadow = true;
+        corr.receiveShadow = true;
         battlefieldStructures.add(corr);
       });
     } else {
@@ -1303,12 +1448,16 @@ export default function GorgeCutaway3DViewport({
         const u = step / 5;
         const wx = -2.4 + u * 2.1;
         const wz = -1.6 - u * 0.9;
-        const wy = sampleHeightAt(wx, wz);
+        const gFp = sampleMinFootprintY(wx, wz, 0.30, 0.30);
+        const corrTop = gFp.centerY + 0.42;
+        const corrBottom = gFp.minY - 0.55;
+        const corrH = Math.max(0.76, corrTop - corrBottom);
         const corr = new THREE.Mesh(saklyaBodyGeo, parapetStoneMat);
-        corr.scale.set(0.52, 0.65, 0.48);
-        corr.position.set(wx, wy + 0.12, wz);
+        corr.scale.set(0.52, corrH, 0.48);
+        corr.position.set(wx, corrBottom + corrH * 0.5, wz);
         corr.rotation.y = -0.38;
         corr.castShadow = true;
+        corr.receiveShadow = true;
         battlefieldStructures.add(corr);
       }
     }

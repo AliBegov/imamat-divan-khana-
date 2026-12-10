@@ -87,6 +87,7 @@ import {
   createPhotorealSkyDome,
   createSeamlessOuterValley
 } from './tacticalBattle3DShaders.js';
+import { createPhotorealDistantRidgeMaterial } from '../map/caucasusPhotorealShaders.js';
 
 const SECTOR_WORLD_X = [-11.2, -5.6, 0.0, 5.6, 11.2];
 
@@ -593,12 +594,11 @@ export default function ForestAmbush3DViewport({
     horizonGeo.setAttribute('color', new THREE.BufferAttribute(hCols, 3));
     horizonGeo.computeVertexNormals();
     const horizonMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.96,
-        metalness: 0.0,
-        side: THREE.DoubleSide,
-        fog: true
+      createPhotorealDistantRidgeMaterial({
+        color: '#dce8e6',
+        variant: 'forest',
+        isForest: true,
+        side: THREE.DoubleSide
       })
     );
     const horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);

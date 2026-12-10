@@ -962,11 +962,13 @@ export function createPhotorealCaucasusTerrainMaterial({ summerMap, bumpMap, pbr
 
           vec3 grassA = texture2D(uGrassDiff, wp.xz * 0.22).rgb;
           vec3 grassB = texture2D(uGrassDiff, wp.xz * 0.64 + vec2(0.31, 0.57)).rgb;
-          photoGrass = mix(grassA, grassB, 0.42);
+          vec3 grassC = texture2D(uGrassDiff, wp.xz * 1.85 + vec2(0.73, 0.29)).rgb;
+          photoGrass = mix(mix(grassA, grassB, 0.42), grassC, 0.26);
 
           vec3 mudA = texture2D(uMudDiff, wp.xz * 0.34).rgb;
           vec3 mudB = texture2D(uMudDiff, wp.xz * 0.86 + vec2(0.19, 0.43)).rgb;
-          photoMud = mix(mudA, mudB, 0.45);
+          vec3 mudC = texture2D(uMudDiff, wp.xz * 2.05 + vec2(0.41, 0.17)).rgb;
+          photoMud = mix(mix(mudA, mudB, 0.45), mudC, 0.28);
         }
 
         // 1. Аутентичные природные зоны реального Дагестана и Чечни (100% по реальным высотам SRTM, без призраков старой JPG!)
@@ -1118,6 +1120,9 @@ export function createPhotorealCaucasusTerrainMaterial({ summerMap, bumpMap, pbr
         float cloudShadow = mix(1.0 - uCloudShadowStrength, 1.0, smoothstep(0.38, 0.68, cloudNoise));
 
         surfaceCol *= canyonAO * mix(1.0, creviceAO, cliffMask) * cloudShadow * (0.95 + 0.10 * fineN);
+        float tussock = cNoise(wp.xz * 16.5);
+        float rill = smoothstep(0.32, 0.72, cFbm(vec2(wp.x * 1.8 + wp.y * 0.6, wp.z * 1.8 - wp.y * 0.6))) * smoothstep(0.06, 0.24, slope);
+        surfaceCol *= (0.94 + 0.12 * tussock) * (1.0 - rill * 0.14);
         diffuseColor.rgb = surfaceCol;
         `
       )
@@ -1160,24 +1165,32 @@ export function createPhotorealCaucasusTerrainMaterial({ summerMap, bumpMap, pbr
         float det = dot(dpdx, r1);
         if (abs(det) > 1e-6) {
           vec3 surfGrad = sign(det) * (dhdx * r1 + dhdy * r2);
-          normal = normalize(abs(det) * normal - mix(0.13, 0.25, nCliff) * surfGrad);
+          normal = normalize(abs(det) * normal - mix(0.16, 0.30, nCliff) * surfGrad);
         }
         if (uHasPbr > 0.5) {
           vec3 rnCoarse = cTriplanarSample(uRockNor, vCaucWorldPos, nTriBw, 0.42) * 2.0 - 1.0;
           vec3 rnFine = cTriplanarSample(uRockNor, vCaucWorldPos + vec3(4.3, 2.1, 1.7), nTriBw, 1.65) * 2.0 - 1.0;
           vec3 rn = normalize(rnCoarse * 0.52 + rnFine * 0.48);
-          vec2 gn = cDualUvSample(uGrassNor, vCaucWorldPos.xz, 0.24, 0.68);
-          vec2 mn = cDualUvSample(uMudNor, vCaucWorldPos.xz, 0.36, 0.82);
+          vec2 gn = mix(
+            cDualUvSample(uGrassNor, vCaucWorldPos.xz, 0.24, 0.68),
+            cDualUvSample(uGrassNor, vCaucWorldPos.xz, 0.34, 1.35),
+            0.35
+          );
+          vec2 mn = mix(
+            cDualUvSample(uMudNor, vCaucWorldPos.xz, 0.36, 0.82),
+            cDualUvSample(uMudNor, vCaucWorldPos.xz, 0.42, 1.55),
+            0.38
+          );
           float nRoad = clamp(vTerrainMeta.z, 0.0, 1.0);
           vec3 worldPerturb = mix(vec3(gn.x, 0.0, gn.y), vec3(mn.x, 0.0, mn.y), nRoad * 0.72);
           worldPerturb = mix(worldPerturb, vec3(rn.x, rn.y * 0.60, rn.z), nCliff);
           vec3 viewPerturb = (viewMatrix * vec4(worldPerturb, 0.0)).xyz;
-          normal = normalize(normal + viewPerturb * mix(0.38, 0.72, nCliff));
+          normal = normalize(normal + viewPerturb * mix(0.42, 0.78, nCliff));
         }`
       );
   };
 
-  material.customProgramCacheKey = () => 'imamat_dagestan_real_srtm_terrain_v9';
+  material.customProgramCacheKey = () => 'imamat_dagestan_real_srtm_terrain_v10';
   return material;
 }
 
@@ -1283,6 +1296,14 @@ export function createExtendedCaucasusSurroundMaterial({ pbrPack = null, edgeMap
             a *= 0.5;
           }
           return v;
+        }
+        vec3 sTriplanarSample(sampler2D tex, vec3 wp, vec3 wn, float sc) {
+          vec3 bw = pow(abs(wn), vec3(4.0));
+          bw /= max(0.0001, bw.x + bw.y + bw.z);
+          vec3 sx = texture2D(tex, wp.zy * sc).rgb;
+          vec3 sy = texture2D(tex, wp.xz * sc).rgb;
+          vec3 sz = texture2D(tex, wp.xy * sc).rgb;
+          return sx * bw.x + sy * bw.y + sz * bw.z;
         }`
       )
       .replace(
@@ -1290,7 +1311,8 @@ export function createExtendedCaucasusSurroundMaterial({ pbrPack = null, edgeMap
         `#include <map_fragment>
         vec2 p = vSurrWorld.xz;
         float elev = vSurrWorld.y;
-        float slope = 1.0 - clamp(normalize(vSurrObjNormal).y, 0.0, 1.0);
+        vec3 surrN = normalize(vSurrObjNormal);
+        float slope = 1.0 - clamp(surrN.y, 0.0, 1.0);
         float macroN = sFbm(p * 0.14);
         float midN = sFbm(p * 0.68);
         float detailN = sFbm(p * 2.65);
@@ -1298,15 +1320,15 @@ export function createExtendedCaucasusSurroundMaterial({ pbrPack = null, edgeMap
         float edgeDist = length(max(abs(p) - vec2(35.0, 23.0), 0.0));
         float borderBlend = exp(-edgeDist / 2.8);
 
-        // Точная непрерывность текстур с карты (uGrassDiff 0.22/0.64 + satEdge + uRockDiff)
+        // Точная непрерывность текстур с карты (uGrassDiff 0.22/0.64 + трипланарная uRockDiff без растяжек на крутых склонах)
         vec3 outerGrass = vec3(0.24, 0.31, 0.14);
         vec3 outerRock = vec3(0.38, 0.34, 0.29);
         if (uHasPbr > 0.5) {
           vec3 gA = texture2D(uGrassDiff, p * 0.22).rgb;
           vec3 gB = texture2D(uGrassDiff, p * 0.64 + vec2(0.31, 0.57)).rgb;
           outerGrass = mix(gA, gB, 0.42);
-          vec3 rA = texture2D(uRockDiff, p * 0.21).rgb;
-          vec3 rB = texture2D(uRockDiff, p * 0.62 + vec2(0.37, 0.19)).rgb;
+          vec3 rA = sTriplanarSample(uRockDiff, vSurrWorld, surrN, 0.21);
+          vec3 rB = sTriplanarSample(uRockDiff, vSurrWorld + vec3(3.1, 1.4, 2.7), surrN, 0.62);
           outerRock = mix(rA, rB, 0.44);
         }
 
@@ -1398,19 +1420,147 @@ export function createExtendedCaucasusSurroundMaterial({ pbrPack = null, edgeMap
         `#include <normal_fragment_maps>
         if (uHasPbr > 0.5) {
           vec2 nP = vSurrWorld.xz;
+          vec3 nSurrN = normalize(vSurrObjNormal);
+          float nSlope = 1.0 - clamp(nSurrN.y, 0.0, 1.0);
+          float nCliff = smoothstep(0.14, 0.36, nSlope);
           float nCoast = 37.8 + sin(nP.y * 0.055) * 3.8 + smoothstep(-6.0, 18.0, nP.y) * 5.2;
           float nSea = max(
             smoothstep(32.0, 35.0, nP.x) * (1.0 - smoothstep(0.058, 0.092, vSurrWorld.y)),
             smoothstep(nCoast - 2.4, nCoast + 3.4, nP.x)
           );
           vec2 gN = (texture2D(uGrassNor, nP * 0.24).xy * 0.6 + texture2D(uGrassNor, nP * 0.68 + 0.37).xy * 0.4) * 2.0 - 1.0;
-          vec3 viewPerturb = (viewMatrix * vec4(gN.x, 0.0, gN.y, 0.0)).xyz;
-          normal = normalize(normal + viewPerturb * (0.30 * (1.0 - nSea)));
+          vec3 rN = sTriplanarSample(uRockNor, vSurrWorld, nSurrN, 0.26) * 2.0 - 1.0;
+          vec3 worldPerturb = mix(vec3(gN.x, 0.0, gN.y), vec3(rN.x, rN.y * 0.55, rN.z), nCliff);
+          vec3 viewPerturb = (viewMatrix * vec4(worldPerturb, 0.0)).xyz;
+          normal = normalize(normal + viewPerturb * (mix(0.30, 0.58, nCliff) * (1.0 - nSea)));
         }`
       );
   };
 
-  mat.customProgramCacheKey = () => 'imamat_dagestan_real_srtm_surround_v4';
+  mat.customProgramCacheKey = () => 'imamat_dagestan_real_srtm_surround_v5';
+  return mat;
+}
+
+/**
+ * Фотореалистичный процедурный GLSL-материал 360° горной панорамы Большого Кавказа на горизонте:
+ * фактурные ледниковые вершины, снежные кулуары, грани гребней, дагестанский известняк,
+ * лесные предгорья у подножия и многослойная воздушная перспектива (без плоских градиентов).
+ */
+export function createPhotorealDistantRidgeMaterial({
+  color = '#d8e6f2',
+  variant = 'table',
+  isForest = false,
+  side = THREE.DoubleSide,
+  transparent = false,
+  opacity = 1.0
+} = {}) {
+  const uniforms = {
+    uIsForest: { value: isForest ? 1.0 : 0.0 },
+    uHazeColor: { value: new THREE.Color(isForest ? '#9dbdb4' : variant === 'gunib' ? '#c8d6e4' : '#b2cce0') }
+  };
+
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.95,
+    metalness: 0.0,
+    side,
+    transparent,
+    opacity,
+    fog: true
+  });
+  mat.userData.shaderUniforms = uniforms;
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uIsForest = uniforms.uIsForest;
+    shader.uniforms.uHazeColor = uniforms.uHazeColor;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vRidgeWorldPos;
+        varying vec3 vRidgeLocalPos;
+        varying vec2 vRidgeUv;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vRidgeLocalPos = position;
+        vRidgeUv = uv;
+        vRidgeWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uIsForest;
+        uniform vec3 uHazeColor;
+        varying vec3 vRidgeWorldPos;
+        varying vec3 vRidgeLocalPos;
+        varying vec2 vRidgeUv;
+
+        float drHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float drNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(drHash(i), drHash(i + vec2(1.0, 0.0)), u.x),
+            mix(drHash(i + vec2(0.0, 1.0)), drHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+        float drFbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+          for (int i = 0; i < 4; i++) {
+            v += a * drNoise(p);
+            p = rot * p * 2.05;
+            a *= 0.5;
+          }
+          return v;
+        }`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float ang = atan(vRidgeLocalPos.z, vRidgeLocalPos.x);
+        vec2 circleCoord = vec2(cos(ang), sin(ang));
+        float h = clamp(vRidgeUv.y, 0.0, 1.0);
+
+        float ridgeSignal = drFbm(circleCoord * 4.5 + vec2(1.7, -2.3));
+        float ridgeDetail = drFbm(circleCoord * 13.0 + vec2(0.0, h * 3.8));
+        float slopeDiff = drFbm((circleCoord + vec2(0.025, -0.025)) * 9.0 + vec2(0.0, h * 2.2))
+                        - drFbm((circleCoord - vec2(0.025, -0.025)) * 9.0 + vec2(0.0, h * 2.2));
+        float facet = clamp(0.5 + slopeDiff * 3.8, 0.0, 1.0);
+        float couloir = smoothstep(0.45, 0.82, 1.0 - abs(drNoise(vec2(ang * 14.0 + h * 1.4, h * 4.5)) * 2.0 - 1.0));
+
+        vec3 baseCol = uIsForest > 0.5
+          ? mix(vec3(0.10, 0.17, 0.14), vec3(0.18, 0.27, 0.21), ridgeDetail)
+          : mix(vec3(0.16, 0.20, 0.25), vec3(0.28, 0.29, 0.27), ridgeDetail);
+        vec3 strataTint = mix(vec3(0.32, 0.30, 0.27), vec3(0.46, 0.41, 0.34), smoothstep(0.28, 0.72, drFbm(vec2(ang * 5.0, h * 9.5))));
+        vec3 rockShadow = vec3(0.20, 0.26, 0.34);
+        vec3 rockLit = mix(strataTint, vec3(0.56, 0.52, 0.45), 0.35);
+        vec3 rockCol = mix(rockShadow, rockLit, facet);
+
+        float snowLine = (uIsForest > 0.5 ? 0.64 : 0.52) + (ridgeSignal - 0.5) * 0.22 - couloir * 0.16;
+        float snowMask = smoothstep(snowLine, snowLine + 0.10, h);
+        vec3 snowCol = mix(vec3(0.64, 0.74, 0.86), vec3(0.95, 0.97, 1.0), 0.35 + 0.65 * facet);
+
+        vec3 mountainCol = mix(baseCol, rockCol, smoothstep(0.14, 0.46, h));
+        mountainCol = mix(mountainCol, snowCol, snowMask);
+
+        float mistBand = (1.0 - smoothstep(0.0, 0.42, h)) * (uIsForest > 0.5 ? 0.78 : 0.64);
+        mountainCol = mix(mountainCol, uHazeColor * diffuseColor.rgb, mistBand);
+        diffuseColor.rgb = mountainCol * mix(vec3(0.76, 0.82, 0.90), vec3(1.0), diffuseColor.rgb);`
+      );
+  };
+
+  mat.customProgramCacheKey = () => `imamat_distant_ridge_v1_${variant}`;
   return mat;
 }
 

@@ -95,6 +95,7 @@ import {
   buildPhotorealRiverRibbonGeometry,
   createExtendedCaucasusSurroundMaterial,
   createPhotorealCaucasusTerrainMaterial,
+  createPhotorealDistantRidgeMaterial,
   createPhotorealRiverMaterial,
   createPhotorealSkyMaterial,
   sampleCaucasusRiverRapidPoints,
@@ -627,15 +628,12 @@ export default function CaucasusTable3DViewport({
     }
     ridgeGeo.setAttribute('color', new THREE.BufferAttribute(rColors, 3));
     ridgeGeo.computeVertexNormals();
-    const ridgeMat = new THREE.MeshStandardMaterial({
+    const ridgeMat = createPhotorealDistantRidgeMaterial({
       color: '#d8e6f2',
-      vertexColors: true,
-      roughness: 0.94,
-      metalness: 0.02,
-      fog: true,
+      variant: 'table',
       side: THREE.BackSide,
       transparent: true,
-      opacity: 0.9
+      opacity: 0.94
     });
     const distantRidgeMesh = new THREE.Mesh(ridgeGeo, ridgeMat);
     scene.add(distantRidgeMesh);

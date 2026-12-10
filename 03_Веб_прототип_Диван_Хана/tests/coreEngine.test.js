@@ -15,6 +15,7 @@ import {
   sampleAkhulgoRiverDist
 } from '../src/data/akhulgoRealGeoData.js';
 import { buildHighResBattleHeightfield } from '../src/views/tabs/tacticalBattle3DShaders.js';
+import { createPhotorealDistantRidgeMaterial } from '../src/views/map/caucasusPhotorealShaders.js';
 import {
   AKHULGO_CAMERA_PRESETS,
   AKHULGO_TOPO_LABELS,
@@ -4025,4 +4026,65 @@ test('166. 1:1 real geospatial Salty (1847) DEM (129x129), Saltinka canyon, emer
   assert.ok(gorgeCode.includes('createSaltyGeoTextures'), 'Gorge viewport must build Salty GPU satellite & river textures');
   assert.ok(gorgeCode.includes('buildSaltyUniqueLandmarks'), 'Gorge viewport must build emerald-domed Salta Mosque');
   assert.ok(gorgeCode.includes('SALTY_TOPO_LABELS'), 'Gorge viewport must project Salty landmark pills');
+});
+
+test('167. Photoreal terrain PBR micro-relief, talus scree, and 360° Caucasus horizon ridge shaders are wired across all 4 scenes', () => {
+  const matTable = createPhotorealDistantRidgeMaterial({ color: '#d8e6f2', variant: 'table' });
+  const matGunib = createPhotorealDistantRidgeMaterial({ color: '#eef2f6', variant: 'gunib' });
+  const matForest = createPhotorealDistantRidgeMaterial({ color: '#dce8e6', variant: 'forest', isForest: true });
+
+  [matTable, matGunib, matForest].forEach((m) => {
+    assert.equal(m.isMeshStandardMaterial, true);
+    assert.equal(typeof m.onBeforeCompile, 'function');
+    assert.ok(m.userData?.shaderUniforms?.uHazeColor);
+  });
+  assert.notEqual(matTable.customProgramCacheKey(), matGunib.customProgramCacheKey());
+  assert.notEqual(matGunib.customProgramCacheKey(), matForest.customProgramCacheKey());
+
+  const battleShaders = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/tacticalBattle3DShaders.js'),
+    'utf8'
+  );
+  assert.ok(battleShaders.includes('screeApron'), 'Battle terrain shader must include talus scree apron');
+  assert.ok(battleShaders.includes('surfGrad'), 'Battle terrain shader must apply screen-space strata surfGrad bump');
+  assert.ok(battleShaders.includes('satGradedTurf'), 'Satellite ortho must preserve high-frequency PBR turf micro-detail');
+
+  const tableShaders = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/map/caucasusPhotorealShaders.js'),
+    'utf8'
+  );
+  assert.ok(tableShaders.includes('export function createPhotorealDistantRidgeMaterial'));
+  assert.ok(tableShaders.includes('imamat_dagestan_real_srtm_terrain_v10'));
+
+  for (const rel of [
+    'src/views/map/CaucasusTable3DViewport.jsx',
+    'src/views/tabs/GunibPlateau3DViewport.jsx',
+    'src/views/tabs/ForestAmbush3DViewport.jsx'
+  ]) {
+    const code = fs.readFileSync(path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана', rel), 'utf8');
+    assert.ok(code.includes('createPhotorealDistantRidgeMaterial'), `${rel} must wire photoreal distant ridge material`);
+  }
+});
+
+test('168. Akhulgo (1839) and Salty (1847) 3D canyon buttresses, shoreline boulders, rich river rapids, and zero-gap slope-anchored architecture', () => {
+  const saltyRapids = buildSaltyRiverRapidPoints(1.0);
+  const akhulgoRapids = buildAkhulgoKoysuRapidPoints(1.0);
+  assert.ok(saltyRapids.length >= 8 && saltyRapids.length <= 12, `Expected >= 8 Salty rapids, got ${saltyRapids.length}`);
+  assert.ok(akhulgoRapids.length >= 10 && akhulgoRapids.length <= 14, `Expected >= 10 Akhulgo rapids, got ${akhulgoRapids.length}`);
+
+  const gorgeCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/GorgeCutaway3DViewport.jsx'),
+    'utf8'
+  );
+  for (const sym of ['maxCliffButtresses', 'maxShoreBoulders', 'saklyaPlinthInst', 'blindagePlinth', 'sampleMinFootprintY']) {
+    assert.ok(gorgeCode.includes(sym), `GorgeCutaway3DViewport must implement ${sym}`);
+  }
+
+  for (const rel of [
+    'src/views/tabs/saltyFortress3D.js',
+    'src/views/tabs/akhulgoFortress3D.js'
+  ]) {
+    const code = fs.readFileSync(path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана', rel), 'utf8');
+    assert.ok(code.includes('mosquePlinth'), `${rel} must anchor mosque on limestone plinth`);
+  }
 });

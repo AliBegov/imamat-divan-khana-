@@ -85,7 +85,7 @@ export const SALTY_TOPO_LABELS = Object.freeze([
  */
 export function buildSaltyRiverRapidPoints(waterY) {
   const poly = SALTY_REAL_GEODATA.saltinkaPolylineWorld;
-  const bendIndices = [1, 3, 5, 7, 9, 11];
+  const bendIndices = [1, 2, 4, 5, 7, 8, 10, 11];
   const pts = [];
   bendIndices.forEach((idx, k) => {
     if (idx >= poly.length - 1) return;
@@ -96,12 +96,12 @@ export function buildSaltyRiverRapidPoints(waterY) {
     const perpX = -(bz - az) / Math.max(0.01, segLen);
     const perpZ = (bx - ax) / Math.max(0.01, segLen);
     pts.push({
-      x: (ax + bx) * 0.5 + perpX * (k % 2 === 0 ? 0.18 : -0.18),
+      x: (ax + bx) * 0.5 + perpX * (k % 2 === 0 ? 0.20 : -0.20),
       y: waterY + 0.01,
-      z: (az + bz) * 0.5 + perpZ * (k % 2 === 0 ? 0.18 : -0.18),
-      scale: 0.56 + (k % 3) * 0.12,
+      z: (az + bz) * 0.5 + perpZ * (k % 2 === 0 ? 0.20 : -0.20),
+      scale: 0.68 + (k % 3) * 0.14,
       flowYaw,
-      rapids: 0.54 + (k % 2) * 0.16
+      rapids: 0.64 + (k % 2) * 0.18
     });
   });
   return pts;
@@ -276,10 +276,38 @@ export function buildSaltyUniqueLandmarks({
     })
   );
 
-  // Соборная мечеть Салты (по реальному фото «Салта Мечеть» — светлый камень, изумрудный купол, высокий минарет)
+  // Соборная мечеть Салты (по реальному фото «Салта Мечеть» — светлый камень, изумрудный купол, высокий минарет + каменный цоколь на склоне)
+  const mMinY = Math.min(
+    my,
+    sampleHeightAt(mx - 0.76, mz - 0.66),
+    sampleHeightAt(mx + 0.76, mz - 0.66),
+    sampleHeightAt(mx - 0.76, mz + 0.66),
+    sampleHeightAt(mx + 0.76, mz + 0.66)
+  );
+  const plinthBottomRel = mMinY - 0.65 - (my - 0.1);
+  const plinthH = Math.max(0.65, 0.14 - plinthBottomRel);
+
   const mosqueGrp = new THREE.Group();
   mosqueGrp.position.set(mx, my - 0.1, mz);
   mosqueGrp.rotation.y = 0.24;
+
+  const mosquePlinth = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.66, plinthH, 1.44)),
+    creamLimestoneMat
+  );
+  mosquePlinth.position.y = plinthBottomRel + plinthH * 0.5;
+  mosquePlinth.castShadow = true;
+  mosquePlinth.receiveShadow = true;
+  mosqueGrp.add(mosquePlinth);
+
+  const terraceWall = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.94, 0.24, 1.72)),
+    creamLimestoneMat
+  );
+  terraceWall.position.y = -0.02;
+  terraceWall.castShadow = true;
+  terraceWall.receiveShadow = true;
+  mosqueGrp.add(terraceWall);
 
   const hall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.45, 1.02, 1.24)), creamLimestoneMat);
   hall.position.y = 0.51;

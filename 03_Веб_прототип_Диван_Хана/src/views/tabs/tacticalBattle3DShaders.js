@@ -417,16 +417,18 @@ export function applyBattleTerrainPBRShader(
           vec3 a = texture2D(tex, uv).rgb;
           vec2 uvRot = mat2(0.8, -0.6, 0.6, 0.8) * (uv * 0.37) + vec2(0.41, 0.17);
           vec3 b = texture2D(tex, uvRot).rgb;
+          vec3 c = texture2D(tex, uv * 2.45 + vec2(0.63, 0.29)).rgb;
           float mixW = smoothstep(0.24, 0.76, bNoise(uv * 0.42));
-          return mix(a, b, mixW);
+          return mix(mix(a, b, mixW), c, 0.28);
         }
         vec2 sampleDualScaleNormalXY(sampler2D norTex, vec2 uv) {
           vec2 a = texture2D(norTex, uv).xy * 2.0 - 1.0;
           vec2 uvRot = mat2(0.8, -0.6, 0.6, 0.8) * (uv * 0.37) + vec2(0.41, 0.17);
           vec2 b = texture2D(norTex, uvRot).xy * 2.0 - 1.0;
           vec2 bUnrot = mat2(0.8, 0.6, -0.6, 0.8) * b;
+          vec2 c = texture2D(norTex, uv * 2.85 + vec2(0.19, 0.47)).xy * 2.0 - 1.0;
           float mixW = smoothstep(0.24, 0.76, bNoise(uv * 0.42));
-          return mix(a, bUnrot, mixW);
+          return mix(mix(a, bUnrot, mixW), c, 0.35);
         }
         vec3 sampleTriplanarColor(sampler2D tex, vec3 wp, vec3 wn, float sc) {
           vec3 bw = pow(abs(wn), vec3(4.0));
@@ -468,23 +470,38 @@ export function applyBattleTerrainPBRShader(
         float rockAO = 1.0;
 
         if (uHasPbrMaps > 0.5) {
-          vec3 scanGrass = sampleDualScaleColor(uGrassDiff, wp.xz * 0.24);
-          vec3 scanMud = sampleDualScaleColor(uMudDiff, wp.xz * 0.28);
-          vec3 scanRock = sampleTriplanarColor(uRockDiff, wp, wn, 0.28);
-          vec3 rockArmVal = sampleTriplanarColor(uRockArm, wp, wn, 0.28);
-          rockAO = mix(0.60, 1.10, rockArmVal.r);
+          vec3 scanGrass = mix(
+            sampleDualScaleColor(uGrassDiff, wp.xz * 0.24),
+            sampleDualScaleColor(uGrassDiff, wp.xz * 0.78 + vec2(0.37, 0.61)),
+            0.34
+          );
+          vec3 scanMud = mix(
+            sampleDualScaleColor(uMudDiff, wp.xz * 0.28),
+            sampleDualScaleColor(uMudDiff, wp.xz * 0.82 + vec2(0.23, 0.51)),
+            0.34
+          );
+          vec3 scanRock = mix(
+            sampleTriplanarColor(uRockDiff, wp, wn, 0.26),
+            sampleTriplanarColor(uRockDiff, wp + vec3(2.9, 1.4, 3.7), wn, 0.86),
+            0.38
+          );
+          vec3 rockArmVal = sampleTriplanarColor(uRockArm, wp, wn, 0.30);
+          rockAO = mix(0.56, 1.12, rockArmVal.r);
 
           // Подгоняем оттенок фотосканов под Кавказ: живой альпийский дёрн, микрозерно и слоистый дагестанский известняк
           lushGrass = mix(scanGrass * vec3(0.92, 1.04, 0.78), scanGrass * vec3(1.06, 1.02, 0.74), macroN * 0.65);
-          lushGrass *= (0.88 + 0.24 * microN);
+          lushGrass *= (0.86 + 0.28 * microN);
           if (uIsForest > 0.5) {
             lushGrass = mix(scanGrass * vec3(0.80, 0.96, 0.68), scanMud * vec3(0.90, 0.94, 0.78), macroN * 0.38);
-            lushGrass *= (0.86 + 0.26 * microN);
+            lushGrass *= (0.85 + 0.28 * microN);
           }
-          cliffCol = mix(scanRock * vec3(0.94, 0.88, 0.80), scanRock * vec3(1.20, 1.11, 0.97), macroN);
-          cliffCol *= (0.86 + 0.28 * smoothstep(0.18, 0.82, fineN * 0.6 + microN * 0.4));
-          mudEarth = scanMud * vec3(0.96, 0.89, 0.80) * (0.88 + 0.24 * microN);
+          cliffCol = mix(scanRock * vec3(0.94, 0.88, 0.80), scanRock * vec3(1.22, 1.13, 0.98), macroN);
+          cliffCol *= (0.84 + 0.32 * smoothstep(0.18, 0.82, fineN * 0.55 + microN * 0.45));
+          mudEarth = scanMud * vec3(0.96, 0.89, 0.80) * (0.86 + 0.28 * microN);
         }
+
+        float turfDetail = clamp(dot(lushGrass, vec3(0.299, 0.587, 0.114)) / max(0.08, 0.24), 0.58, 1.48);
+        float rockDetail = clamp(dot(cliffCol, vec3(0.299, 0.587, 0.114)) / max(0.08, 0.28), 0.55, 1.50);
 
         // Выразительные слоистые известняковые пласты Дагестана на отвесных стенах ущелий и плато Гуниб
         float steepCliff = smoothstep(0.34, 0.72, slope);
@@ -496,6 +513,10 @@ export function applyBattleTerrainPBRShader(
         paleLimestone = mix(paleLimestone, vec3(0.26, 0.24, 0.22), vertWeather * 0.36);
         paleLimestone *= (1.0 - strataFissure * 0.38);
         cliffCol = mix(cliffCol, paleLimestone * (0.86 + 0.26 * microN), steepCliff * 0.50);
+
+        float screeApron = smoothstep(0.13, 0.24, slope) * (1.0 - smoothstep(0.30, 0.44, slope));
+        float wetBase = (1.0 - smoothstep(uWaterY - 0.05, uWaterY + 1.05, wp.y)) * (1.0 - uIsForest * 0.4);
+        float ridgeSun = smoothstep(0.45, 0.85, hNorm) * smoothstep(0.22, 0.58, slope) * clamp(wn.y * 0.5 + 0.5, 0.0, 1.0);
 
         vec3 col = lushGrass;
         if (uGeoMode > 0.5) {
@@ -530,19 +551,23 @@ export function applyBattleTerrainPBRShader(
           }
           geoRock = mix(geoRock, vec3(0.070, 0.068, 0.064), vertWeather * 0.42);
           geoRock *= (1.0 - geoCrack * 0.38) * (0.82 + 0.32 * (fineN * 0.5 + microN * 0.5));
-          vec3 scanCliffToned = cliffCol * vec3(0.54, 0.51, 0.46);
+          vec3 scanCliffToned = cliffCol * vec3(0.56, 0.53, 0.48);
           cliffCol = mix(scanCliffToned, geoRock, 0.58);
 
           vec3 drySteppe = uGeoMode > 2.5
             ? mix(vec3(0.075, 0.125, 0.055), vec3(0.165, 0.175, 0.085), macroN)
             : mix(vec3(0.095, 0.105, 0.062), vec3(0.175, 0.158, 0.102), macroN);
-          vec3 geoTurf = mix(lushGrass * vec3(0.62, 0.66, 0.48), drySteppe * (0.84 + 0.30 * microN), 0.52);
+          vec3 geoTurf = mix(lushGrass * vec3(0.64, 0.68, 0.50), drySteppe * (0.84 + 0.30 * microN), 0.50);
 
           if (uHasAkhulgoSat > 0.5 && inGeo > 0.01) {
             vec3 satCol = texture2D(uAkhulgoSat, geoUv).rgb;
-            vec3 satMicro = satCol * (uGeoMode > 2.5 ? 0.98 : 0.92) * (0.80 + 0.36 * (detailN * 0.55 + microN * 0.45));
-            geoTurf = mix(geoTurf, satMicro, inGeo * (uGeoMode > 2.5 ? 0.78 : 0.72));
-            cliffCol = mix(cliffCol, mix(satMicro * 0.96, geoRock, 0.54), inGeo * 0.56);
+            vec3 satGradedTurf = satCol * (uGeoMode > 2.5 ? 1.02 : 0.96) *
+              mix(0.76, 1.32, clamp((turfDetail - 0.55) / 0.9, 0.0, 1.0)) *
+              (0.84 + 0.32 * (detailN * 0.55 + microN * 0.45));
+            vec3 satGradedCliff = satCol * mix(0.78, 1.24, clamp((rockDetail - 0.55) / 0.95, 0.0, 1.0)) *
+              (0.84 + 0.30 * (fineN * 0.55 + microN * 0.45));
+            geoTurf = mix(geoTurf, satGradedTurf, inGeo * (uGeoMode > 2.5 ? 0.78 : 0.72));
+            cliffCol = mix(cliffCol, mix(satGradedCliff * 0.96, geoRock, 0.56), inGeo * 0.42);
           }
 
           float geoEarth = 0.0;
@@ -578,7 +603,9 @@ export function applyBattleTerrainPBRShader(
           }
 
           float geoCliffMask = smoothstep(0.18, 0.44, slope + (rockPattern - 0.5) * 0.14);
+          vec3 screeRubble = mix(cliffCol * 0.86, mudEarth * 0.92, 0.35) * (0.80 + 0.40 * microN);
           col = mix(geoTurf, mudEarth * vec3(0.72, 0.66, 0.56), geoEarth * (1.0 - geoCliffMask * 0.65));
+          col = mix(col, screeRubble, screeApron * 0.52);
           col = mix(col, cliffCol, geoCliffMask);
 
           if (uGeoMode < 2.5) {
@@ -590,6 +617,8 @@ export function applyBattleTerrainPBRShader(
           }
 
           float gorgeAO = mix(0.70, 1.0, smoothstep(uWaterY - 0.1, uWaterY + 3.6, wp.y));
+          col *= mix(1.0, 0.76, wetBase * 0.65);
+          col += vec3(0.055, 0.042, 0.025) * ridgeSun * geoCliffMask;
           col *= gorgeAO * mix(1.0, rockAO, geoCliffMask);
         } else {
           float distRedoubt = length((wp.xz - vec2(7.8, 0.0)) * vec2(0.65, 0.55));
@@ -613,7 +642,9 @@ export function applyBattleTerrainPBRShader(
           mudEarth = mix(mudEarth, vec3(0.11, 0.09, 0.08), craterField * 0.75);
 
           float cliffMask = smoothstep(0.16, 0.38, slope + (rockPattern - 0.5) * 0.12);
+          vec3 screeRubble = mix(cliffCol * 0.86, mudEarth * 0.92, 0.35) * (0.80 + 0.40 * microN);
           col = mix(lushGrass, mudEarth, earthMask * (1.0 - cliffMask * 0.55));
+          col = mix(col, screeRubble, screeApron * 0.55);
           col = mix(col, cliffCol, cliffMask);
 
           float shoreMask = 1.0 - smoothstep(1.12, 1.95, wp.y);
@@ -623,6 +654,8 @@ export function applyBattleTerrainPBRShader(
           col = mix(col, vec3(0.87, 0.91, 0.96), snowMask);
 
           float gorgeAO = mix(0.76, 1.0, smoothstep(0.8, 3.6, wp.y));
+          col *= mix(1.0, 0.80, wetBase * 0.55);
+          col += vec3(0.050, 0.038, 0.022) * ridgeSun * cliffMask;
           col *= gorgeAO * mix(1.0, rockAO, cliffMask);
         }
 
@@ -634,9 +667,11 @@ export function applyBattleTerrainPBRShader(
         `#include <roughnessmap_fragment>
         float rSlope = 1.0 - clamp(normalize(vBattleObjNormal).y, 0.0, 1.0);
         float rCliff = smoothstep(0.16, 0.38, rSlope);
+        float wetBand = (1.0 - smoothstep(uWaterY - 0.05, uWaterY + 1.05, vBattleWorldPos.y)) * (1.0 - uIsForest * 0.4);
+        float rMicroVar = (bNoise(vBattleWorldPos.xz * 6.5) - 0.5) * 0.10;
         float rRough = 0.90;
         if (uHasPbrMaps > 0.5) {
-          float rockG = sampleTriplanarColor(uRockArm, vBattleWorldPos, normalize(vBattleObjNormal), 0.24).g;
+          float rockG = sampleTriplanarColor(uRockArm, vBattleWorldPos, normalize(vBattleObjNormal), 0.28).g;
           rRough = mix(0.90, clamp(rockG * 1.06, 0.72, 0.96), rCliff);
           if (uIsForest > 0.5) {
             float roadZ = sin(vBattleWorldPos.x * 0.24) * 2.8 + cos(vBattleWorldPos.x * 0.11) * 1.2;
@@ -646,6 +681,8 @@ export function applyBattleTerrainPBRShader(
         } else {
           rRough = mix(0.90, 0.78, rCliff);
         }
+        rRough = clamp(rRough + rMicroVar, 0.50, 0.97);
+        rRough = mix(rRough, 0.56, wetBand * 0.65);
         roughnessFactor = rRough;`
       )
       .replace(
@@ -653,30 +690,61 @@ export function applyBattleTerrainPBRShader(
         `#include <normal_fragment_maps>
         vec3 bWn = normalize(vBattleObjNormal);
         float bSlope = 1.0 - clamp(bWn.y, 0.0, 1.0);
-        float bCliff = smoothstep(0.16, 0.38, bSlope);
+        float bCliff = smoothstep(0.14, 0.36, bSlope);
         vec3 worldPerturb = vec3(0.0);
         if (uHasPbrMaps > 0.5) {
-          vec2 gN = sampleDualScaleNormalXY(uGrassNor, vBattleWorldPos.xz * 0.22);
-          vec2 mN = sampleDualScaleNormalXY(uMudNor, vBattleWorldPos.xz * 0.26);
+          vec2 gN = mix(
+            sampleDualScaleNormalXY(uGrassNor, vBattleWorldPos.xz * 0.22),
+            sampleDualScaleNormalXY(uGrassNor, vBattleWorldPos.xz * 0.78 + vec2(0.31, 0.53)),
+            0.35
+          );
+          vec2 mN = mix(
+            sampleDualScaleNormalXY(uMudNor, vBattleWorldPos.xz * 0.26),
+            sampleDualScaleNormalXY(uMudNor, vBattleWorldPos.xz * 0.86 + vec2(0.19, 0.41)),
+            0.38
+          );
           float mixMud = 0.0;
           if (uIsForest > 0.5) {
             float roadZ = sin(vBattleWorldPos.x * 0.24) * 2.8 + cos(vBattleWorldPos.x * 0.11) * 1.2;
             mixMud = smoothstep(2.05, 0.55, abs(vBattleWorldPos.z - roadZ));
           }
           vec2 flatN = mix(gN, mN, mixMud);
-          vec3 flatWorld = vec3(flatN.x, 0.0, -flatN.y) * 0.42;
-          vec3 cliffWorld = sampleTriplanarWorldBump(uRockNor, vBattleWorldPos, bWn, 0.24) * 0.74;
+          vec3 flatWorld = vec3(flatN.x, 0.0, -flatN.y) * 0.48;
+          vec3 cliffWorld = mix(
+            sampleTriplanarWorldBump(uRockNor, vBattleWorldPos, bWn, 0.26),
+            sampleTriplanarWorldBump(uRockNor, vBattleWorldPos + vec3(2.3, 1.1, 3.4), bWn, 0.92),
+            0.45
+          ) * 0.82;
           worldPerturb = mix(flatWorld, cliffWorld, bCliff);
         } else {
           float microH = triplanarRock(vBattleWorldPos * 2.1, bWn) * 0.35;
-          worldPerturb = vec3(microH - 0.18, 0.0, microH - 0.18) * 0.12;
+          worldPerturb = vec3(microH - 0.18, 0.0, microH - 0.18) * 0.14;
         }
         vec3 viewPerturb = vBattleViewX * worldPerturb.x + vBattleViewY * worldPerturb.y + vBattleViewZ * worldPerturb.z;
-        normal = normalize(normal + viewPerturb);`
+        normal = normalize(normal + viewPerturb);
+
+        // Физический экранный рельеф пластов известняка Дагестана и трещин породы (dFdx/dFdy Mikkelsen surfGrad)
+        float nStrataPhase = vBattleWorldPos.y * 1.95 + vBattleWorldPos.x * 0.14 - vBattleWorldPos.z * 0.11 + bFbm(vBattleWorldPos.xz * 0.26) * 2.1;
+        float nStrataStep = sin(nStrataPhase * 3.14159) * 0.42;
+        float nBedCrack = pow(1.0 - abs(fract(nStrataPhase * 0.65) * 2.0 - 1.0), 6.0) * 0.45;
+        float nProcHeight = (nStrataStep - nBedCrack) * bCliff +
+                            triplanarRock(vBattleWorldPos * 2.4, bWn) * mix(0.24, 0.55, bCliff) +
+                            bNoise(vBattleWorldPos.xz * 12.5) * 0.14;
+        vec3 dpdx = dFdx(vViewPosition);
+        vec3 dpdy = dFdy(vViewPosition);
+        float dhdx = dFdx(nProcHeight);
+        float dhdy = dFdy(nProcHeight);
+        vec3 r1 = cross(dpdy, normal);
+        vec3 r2 = cross(normal, dpdx);
+        float det = dot(dpdx, r1);
+        if (abs(det) > 1e-6) {
+          vec3 surfGrad = sign(det) * (dhdx * r1 + dhdy * r2);
+          normal = normalize(abs(det) * normal - mix(0.10, 0.26, bCliff) * surfGrad);
+        }`
       );
   };
   material.customProgramCacheKey = () =>
-    `imamat_battle_pbr_${isAkhulgo ? 'akhulgo' : isSaltyReal ? 'salty' : isGunibReal ? 'gunib' : isForest ? 'forest' : 'gorge'}_${pbrPack ? 'scan' : 'proc'}_v6`;
+    `imamat_battle_pbr_${isAkhulgo ? 'akhulgo' : isSaltyReal ? 'salty' : isGunibReal ? 'gunib' : isForest ? 'forest' : 'gorge'}_${pbrPack ? 'scan' : 'proc'}_v7`;
   return material;
 }
 
@@ -815,8 +883,9 @@ export function createSeamlessOuterValley({
         const distOut = Math.hypot(dx, dz);
         const grow = Math.min(1, distOut / 24.0);
         const smoothGrow = grow * grow * (3 - 2 * grow);
-        const ridge = ridgedFbm(wx * 0.036 + 4.7, wz * 0.036 - 2.3);
-        const detail = (noise2D(wx * 0.14, wz * 0.14) - 0.5) * 1.4;
+        const ridge = ridgedFbm(wx * 0.034 + 4.7, wz * 0.034 - 2.3);
+        const spurRidge = ridgedFbm(wx * 0.078 - 3.1, wz * 0.078 + 5.2);
+        const detail = (noise2D(wx * 0.16, wz * 0.16) - 0.5) * 1.35;
         const valleyPass = isAkhulgo
           ? Math.exp(-Math.pow((wz + 2.5) / 14.0, 2.0)) * 0.42
           : isSaltyReal
@@ -824,7 +893,13 @@ export function createSeamlessOuterValley({
             : isForest
               ? Math.exp(-Math.pow(wz / 15.0, 2.0)) * 0.55
               : Math.exp(-Math.pow((wx - 0.5) / 11.5, 2.0)) * 0.62;
-        const mountainGain = ((ridge - 0.26) * (isForest ? 18.0 : 24.0) + detail) * (1.0 - valleyPass);
+        const multiFreqRidge = ridge + spurRidge * 0.38;
+        const benchT = Math.max(0, Math.min(1, (ridge - 0.35) / 0.45));
+        const cuestaBench =
+          isGunibReal || isAkhulgo || isSaltyReal
+            ? Math.sin(multiFreqRidge * 7.5) * 0.55 * (benchT * benchT * (3 - 2 * benchT))
+            : 0.0;
+        const mountainGain = ((multiFreqRidge - 0.30) * (isForest ? 17.5 : 23.0) + cuestaBench + detail) * (1.0 - valleyPass);
         y = Math.max(0.25, edgeY - 0.015 + mountainGain * smoothGrow + smoothGrow * (isForest ? 2.4 : 3.2));
       }
 
