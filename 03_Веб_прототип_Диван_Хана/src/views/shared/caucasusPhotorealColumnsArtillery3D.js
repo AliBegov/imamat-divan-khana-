@@ -23,6 +23,11 @@ import {
   updateStudioArtilleryState,
   disposeStudioArtilleryState
 } from './caucasusStudioArtillery3D.js';
+import {
+  attachStudioInfantryToGroup,
+  updateStudioInfantryState,
+  disposeStudioInfantryState
+} from './caucasusStudioInfantry3D.js';
 
 let cachedArmyResources = null;
 
@@ -645,6 +650,26 @@ export function createPhotorealImperialColumnInstance({
 
   attachContactShadow(root, geos, shadowMat, 1.35, 1.65, 0.06);
 
+  const fallbackGroup = new THREE.Group();
+  root.add(fallbackGroup);
+
+  const studioHost = new THREE.Group();
+  root.add(studioHost);
+
+  const hitProxyGeo = new THREE.CylinderGeometry(0.70, 0.70, 1.80, 8);
+  const hitProxyMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    colorWrite: false
+  });
+  disposableClones.push(hitProxyGeo, hitProxyMat);
+  const hitProxy = new THREE.Mesh(hitProxyGeo, hitProxyMat);
+  hitProxy.position.y = 0.90;
+  hitProxy.castShadow = false;
+  hitProxy.receiveShadow = false;
+  root.add(hitProxy);
+
   const legsL = [];
   const legsR = [];
   const rightArms = [];
@@ -653,7 +678,7 @@ export function createPhotorealImperialColumnInstance({
   const place = (x, z, role) => {
     const built = buildSculptedRussianFigure({ geos, mats, setup, role });
     built.fig.position.set(x, 0, z);
-    root.add(built.fig);
+    fallbackGroup.add(built.fig);
     legsL.push(built.legL);
     legsR.push(built.legR);
     rightArms.push(built.rArm);
@@ -683,10 +708,22 @@ export function createPhotorealImperialColumnInstance({
   for (let i = 0; i < baseFlagZ.length; i++) {
     baseFlagZ[i] = flagGeoInst.attributes.position.getZ(i);
   }
-  root.add(flagMesh);
+  fallbackGroup.add(flagMesh);
+
+  const studioInfantryState = attachStudioInfantryToGroup(studioHost, 'imperial', {
+    castShadow,
+    clippingPlanes,
+    getPickUserData: () => (root.children[0]?.userData?.kind ? root.children[0].userData : null),
+    onReady: () => {
+      fallbackGroup.visible = false;
+    }
+  });
 
   root.userData.photorealCorpsRig = {
     kind: 'column',
+    fallbackGroup,
+    studioHost,
+    studioInfantryState,
     legsL,
     legsR,
     rightArms,
@@ -1017,6 +1054,26 @@ export function createPhotorealMuridInfantryInstance({
 
   attachContactShadow(root, geos, shadowMat, 1.25, 1.35, 0.04);
 
+  const fallbackGroup = new THREE.Group();
+  root.add(fallbackGroup);
+
+  const studioHost = new THREE.Group();
+  root.add(studioHost);
+
+  const hitProxyGeo = new THREE.CylinderGeometry(0.70, 0.70, 1.80, 8);
+  const hitProxyMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    colorWrite: false
+  });
+  disposableClones.push(hitProxyGeo, hitProxyMat);
+  const hitProxy = new THREE.Mesh(hitProxyGeo, hitProxyMat);
+  hitProxy.position.y = 0.90;
+  hitProxy.castShadow = false;
+  hitProxy.receiveShadow = false;
+  root.add(hitProxy);
+
   const legsL = [];
   const legsR = [];
   const rightArms = [];
@@ -1040,7 +1097,7 @@ export function createPhotorealMuridInfantryInstance({
       altCoat: f.altCoat
     });
     built.fig.position.set(f.x, 0, f.z);
-    root.add(built.fig);
+    fallbackGroup.add(built.fig);
     legsL.push(built.legL);
     legsR.push(built.legR);
     rightArms.push(built.rArm);
@@ -1055,10 +1112,22 @@ export function createPhotorealMuridInfantryInstance({
   for (let i = 0; i < baseFlagZ.length; i++) {
     baseFlagZ[i] = flagGeoInst.attributes.position.getZ(i);
   }
-  root.add(flagMesh);
+  fallbackGroup.add(flagMesh);
+
+  const studioInfantryState = attachStudioInfantryToGroup(studioHost, 'murids', {
+    castShadow,
+    clippingPlanes,
+    getPickUserData: () => (root.children[0]?.userData?.kind ? root.children[0].userData : null),
+    onReady: () => {
+      fallbackGroup.visible = false;
+    }
+  });
 
   root.userData.photorealCorpsRig = {
     kind: 'column',
+    fallbackGroup,
+    studioHost,
+    studioInfantryState,
     legsL,
     legsR,
     rightArms,
@@ -1081,6 +1150,10 @@ export function updatePhotorealCorpsAsset(
   if (!rig) return;
 
   if (rig.kind === 'column') {
+    if (rig.studioInfantryState?.ready) {
+      updateStudioInfantryState(rig.studioInfantryState, { dt, elapsed, phase, moving });
+      return;
+    }
     const stepFreq = 8.6;
     for (let i = 0; i < rig.legsL.length; i++) {
       const rankLag = (i % 3) * 0.22;
@@ -1174,6 +1247,9 @@ export function disposePhotorealCorpsInstance(rootObj) {
   const rig = rootObj?.userData?.photorealCorpsRig;
   if (rig?.studioArtilleryState) {
     disposeStudioArtilleryState(rig.studioArtilleryState);
+  }
+  if (rig?.studioInfantryState) {
+    disposeStudioInfantryState(rig.studioInfantryState);
   }
   if (rig?.disposableClones) {
     rig.disposableClones.forEach((item) => item.dispose());

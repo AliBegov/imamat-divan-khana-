@@ -1641,6 +1641,12 @@ export default function GunibPlateau3DViewport({
         entry.grp.position.lerp(new THREE.Vector3(tx, ty + 0.05, tz), Math.min(1, rawDt * 3.8));
         entry.grp.lookAt(aulX, ty + 2.1, aulZ);
         entry.grp.visible = !col.repelled || col.distance < 96;
+        updatePhotorealCorpsAsset(entry.impCol, {
+          elapsed,
+          dt,
+          phase: i * 1.3,
+          moving: !col.repelled && (col.distance ?? 100) > 2
+        });
       }
 
       // Кольцо подсветки выбранного сектора плато (в реальных 1:1 координатах!)
@@ -1665,6 +1671,9 @@ export default function GunibPlateau3DViewport({
       );
       gunibCannons.forEach((g, idx) =>
         updatePhotorealCorpsAsset(g, { elapsed, dt, phase: idx * 1.4, moving: false })
+      );
+      muridSquads.forEach((sq, idx) =>
+        updatePhotorealCorpsAsset(sq, { elapsed, dt, phase: idx * 1.1, moving: false })
       );
       gunibHeroForest.update(elapsed, { windStrength: 0.032, sunDir: sunLight.position });
       gunibOuterForest.update(elapsed, { windStrength: 0.022, sunDir: sunLight.position });
