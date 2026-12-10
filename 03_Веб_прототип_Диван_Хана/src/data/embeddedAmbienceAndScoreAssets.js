@@ -39,6 +39,7 @@ export function resolveNatureSceneMix({
 } = {}) {
   const isOutdoor =
     mode3D === 'gorge' ||
+    mode3D === 'gunib' ||
     mode3D === 'forest' ||
     mode3D === 'strategic' ||
     activeTab === 'map' ||
@@ -74,6 +75,22 @@ export function resolveNatureSceneMix({
       rainGain: isRain ? 0.32 : 0.0,
       rainLowpassHz: 7800,
       riverGain: isWinterBlizzard ? 0.24 : isSpring ? 0.44 : 0.36,
+      streamGain: 0.0,
+      hearthGain: 0.0
+    };
+  }
+
+  if (mode3D === 'gunib') {
+    // Плато Верхний Гуниб (2100м): чистый высокогорный ветер порывами + далёкий гул Каракойсу
+    const isMist = weatherMode === 'mist';
+    return {
+      isOutdoor: true,
+      windGain: isWinterBlizzard ? 0.24 : isRain ? 0.25 : isMist ? 0.27 : 0.28,
+      windLowpassHz: isMist ? 4850 : 5200,
+      blizzardGain: isWinterBlizzard ? 0.38 : 0.0,
+      rainGain: isRain ? 0.3 : 0.0,
+      rainLowpassHz: 7200,
+      riverGain: isWinterBlizzard ? 0.08 : 0.14,
       streamGain: 0.0,
       hearthGain: 0.0
     };

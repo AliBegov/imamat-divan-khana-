@@ -6,6 +6,9 @@
 import {
   DEFAULT_AUDIO_MIXER_CONFIG,
   computeBusGains,
+  computeCombatMusicSurgeWeights,
+  computeMountainWindGustFactor,
+  computeSpatialAcousticParams,
   normalizeAudioMixerConfig,
   resolveAdaptiveMusicState
 } from './adaptiveAudioEngine.js';
@@ -31,6 +34,43 @@ let spatialBattleActive = false;
 let unlockBound = false;
 let currentMixerConfig = { ...DEFAULT_AUDIO_MIXER_CONFIG };
 let currentSoundEnabled = true;
+let combatAudioIntensity = 0;
+let lastCombatIntensityAt = 0;
+let lastIntensityMusicSyncMs = 0;
+let lastListenerPos = { x: 0, y: 6, z: 14 };
+
+function getDecayedCombatIntensity(nowMs = Date.now()) {
+  if (combatAudioIntensity <= 0.001) return 0;
+  const elapsedSec = Math.max(0, (nowMs - lastCombatIntensityAt) / 1000);
+  // Полураспад накала боя ~10 секунд
+  const decayed = combatAudioIntensity * Math.exp(-elapsedSec / 14.5);
+  return decayed < 0.01 ? 0 : decayed;
+}
+
+export const notifyCombatAudioIntensity = (boost = 0.25) => {
+  const safeBoost = Number.isFinite(boost) ? Math.max(0, Math.min(1, boost)) : 0.2;
+  const nowMs = Date.now();
+  const base = getDecayedCombatIntensity(nowMs);
+  combatAudioIntensity = Math.min(1, base + safeBoost);
+  lastCombatIntensityAt = nowMs;
+  if (typeof window !== 'undefined' && sharedCtx && sharedCtx.state === 'running' && lastMusicState.enabled) {
+    try {
+      applyAdaptiveMusicGains();
+    } catch {
+      // Безопасное игнорирование
+    }
+  }
+  return combatAudioIntensity;
+};
+
+export const getAudioEngineDiagnostics = () => ({
+  contextState: sharedCtx ? sharedCtx.state : 'uninitialized',
+  combatIntensity: Number(getDecayedCombatIntensity().toFixed(3)),
+  hasCanyonEcho: Boolean(spatialRig && spatialRig.canyonEchoInput),
+  activeSpatialVoices,
+  musicLayer: lastMusicState.layer,
+  decodedSamples: decodedSfxCache.size
+});
 
 // Кэш декодированных студийных AudioBuffer (33 реальных CC0-записи в RAM — < 1 мс отклик)
 let decodedSfxCtx = null;
@@ -507,6 +547,7 @@ function ensureAdaptiveMusicRig(ctx, out) {
     ctx,
     musicBus,
     musicDuckGain,
+    warmthLp,
     councilGain,
     marchGain,
     battleGain
@@ -521,11 +562,17 @@ function applyAdaptiveMusicGains() {
   const rig = ensureAdaptiveMusicRig(bus.ctx, bus.out);
   const now = bus.ctx.currentTime;
   const targetMaster = lastMusicState.enabled ? Math.max(0.0001, lastMusicState.musicGain * 0.44) : 0.0001;
-  const w = lastMusicState.stemWeights || { council: 1, march: 0, battle: 0 };
+  const baseWeights = lastMusicState.stemWeights || { council: 1, march: 0, battle: 0 };
+  const intensity = getDecayedCombatIntensity();
+  const surged = computeCombatMusicSurgeWeights(baseWeights, intensity);
+  const w = surged.stemWeights;
   rig.musicBus.gain.setTargetAtTime(targetMaster, now, 0.55);
   rig.councilGain.gain.setTargetAtTime(Math.max(0.0001, w.council), now, 1.05);
   rig.marchGain.gain.setTargetAtTime(Math.max(0.0001, w.march), now, 1.05);
-  rig.battleGain.gain.setTargetAtTime(Math.max(0.0001, w.battle), now, 0.9);
+  rig.battleGain.gain.setTargetAtTime(Math.max(0.0001, w.battle), now, 0.72);
+  if (rig.warmthLp) {
+    rig.warmthLp.frequency.setTargetAtTime(surged.warmthCutoffHz, now, 0.85);
+  }
 }
 
 /**
@@ -973,10 +1020,50 @@ function ensureSpatialBattleRig(ctx, out) {
   blizzGain.connect(out);
   attachSeamlessStudioLoop(ctx, 'amb_blizzard', blizzGain);
 
+  // 6. Стерео-линия скального слэпбэк-эха ущелья (левая и правая стены каньона: 235 мс и 385 мс)
+  const canyonEchoInput = ctx.createGain();
+  canyonEchoInput.gain.setValueAtTime(1.0, ctx.currentTime);
+  const echoRockFilter = ctx.createBiquadFilter();
+  echoRockFilter.type = 'lowpass';
+  echoRockFilter.frequency.setValueAtTime(1620, ctx.currentTime);
+
+  const echoDelayL = ctx.createDelay(1.0);
+  echoDelayL.delayTime.setValueAtTime(0.235, ctx.currentTime);
+  const echoDelayR = ctx.createDelay(1.0);
+  echoDelayR.delayTime.setValueAtTime(0.385, ctx.currentTime);
+
+  canyonEchoInput.connect(echoDelayL);
+  canyonEchoInput.connect(echoDelayR);
+
+  if (typeof ctx.createStereoPanner === 'function') {
+    const panL = ctx.createStereoPanner();
+    panL.pan.setValueAtTime(-0.72, ctx.currentTime);
+    const panR = ctx.createStereoPanner();
+    panR.pan.setValueAtTime(0.72, ctx.currentTime);
+    echoDelayL.connect(panL);
+    echoDelayR.connect(panR);
+    panL.connect(echoRockFilter);
+    panR.connect(echoRockFilter);
+  } else {
+    echoDelayL.connect(echoRockFilter);
+    echoDelayR.connect(echoRockFilter);
+  }
+
+  const echoFeedbackGain = ctx.createGain();
+  echoFeedbackGain.gain.setValueAtTime(0.22, ctx.currentTime);
+  echoRockFilter.connect(echoFeedbackGain);
+  echoFeedbackGain.connect(canyonEchoInput);
+
+  const canyonEchoOut = ctx.createGain();
+  canyonEchoOut.gain.setValueAtTime(0.42, ctx.currentTime);
+  echoRockFilter.connect(canyonEchoOut);
+  canyonEchoOut.connect(out);
+
   spatialRig = {
     ctx,
     canyonConvolver,
     forestConvolver,
+    canyonEchoInput,
     riverPanner,
     riverGain,
     streamGain,
@@ -1072,6 +1159,7 @@ export const updateSpatialBattleScape = ({
       const cx = camera.position.x || 0;
       const cy = camera.position.y || 0;
       const cz = camera.position.z || 0;
+      lastListenerPos = { x: cx, y: cy, z: cz };
       setNodePos3D(listener, cx, cy, cz, now);
 
       if (camera.matrixWorld && camera.matrixWorld.elements) {
@@ -1106,6 +1194,17 @@ export const updateSpatialBattleScape = ({
       seasonPhase,
       weatherMode
     });
+    const gust = computeMountainWindGustFactor(nowPerf * 0.001, {
+      mode,
+      weatherMode,
+      seasonPhase
+    });
+
+    if (combatAudioIntensity > 0.02 && nowPerf - lastIntensityMusicSyncMs > 500 && lastMusicState.enabled) {
+      lastIntensityMusicSyncMs = nowPerf;
+      combatAudioIntensity = getDecayedCombatIntensity();
+      applyAdaptiveMusicGains();
+    }
 
     if (riverPoint) {
       setNodePos3D(rig.riverPanner, riverPoint.x || 0, riverPoint.y || 1.1, riverPoint.z || 0, now);
@@ -1121,9 +1220,13 @@ export const updateSpatialBattleScape = ({
     rig.precipFilter.frequency.setTargetAtTime(sceneMix.rainLowpassHz, now, 0.35);
     rig.precipGain.gain.setTargetAtTime(Math.max(0.0001, sceneMix.rainGain * vol), now, 0.35);
 
-    rig.windFilter.frequency.setTargetAtTime(sceneMix.windLowpassHz, now, 0.4);
-    rig.windGain.gain.setTargetAtTime(Math.max(0.0001, sceneMix.windGain * vol), now, 0.35);
-    rig.blizzGain.gain.setTargetAtTime(Math.max(0.0001, sceneMix.blizzardGain * vol), now, 0.35);
+    rig.windFilter.frequency.setTargetAtTime(
+      Math.max(600, Math.min(12000, sceneMix.windLowpassHz * gust.filterMult)),
+      now,
+      0.4
+    );
+    rig.windGain.gain.setTargetAtTime(Math.max(0.0001, sceneMix.windGain * gust.gainMult * vol), now, 0.35);
+    rig.blizzGain.gain.setTargetAtTime(Math.max(0.0001, sceneMix.blizzardGain * gust.blizzardMult * vol), now, 0.35);
   } catch {
     // Безопасный выход при недоступном аудиоконтексте
   }
@@ -1145,17 +1248,25 @@ export const playSpatialBattleSound = (
 ) => {
   if (!enabled || typeof window === 'undefined') return;
   if (!forceUnlock && (!sharedCtx || sharedCtx.state !== 'running')) return;
-  if (activeSpatialVoices >= 10) return;
+
+  const wx = worldPos?.x || 0;
+  const wy = worldPos?.y || 0;
+  const wz = worldPos?.z || 0;
+  const dist = Math.hypot(wx - lastListenerPos.x, wy - lastListenerPos.y, wz - lastListenerPos.z);
+  const acoustic = computeSpatialAcousticParams({ distance: dist, environment, type });
+
+  const voiceCap = acoustic.isHighPriority ? 16 : 14;
+  if (activeSpatialVoices >= voiceCap) return;
 
   const nowMs = performance.now();
   const minGap =
     type === 'eagle_cry_3d'
       ? 4800
       : type === 'ricochet_3d'
-      ? 260
+      ? 240
       : type.startsWith('rifle_')
-      ? 105
-      : 115;
+      ? 95
+      : 105;
   if (!bypassCooldown) {
     const prevMs = lastSpatialShotAt.get(type) || 0;
     if (nowMs - prevMs < minGap) return;
@@ -1177,21 +1288,42 @@ export const playSpatialBattleSound = (
     panner.maxDistance = environment === 'strategic' ? 140.0 : 68.0;
     panner.rolloffFactor = environment === 'strategic' ? 0.65 : 0.82;
     if (panner.positionX) {
-      panner.positionX.setValueAtTime(worldPos.x || 0, now);
-      panner.positionY.setValueAtTime(worldPos.y || 0, now);
-      panner.positionZ.setValueAtTime(worldPos.z || 0, now);
+      panner.positionX.setValueAtTime(wx, now);
+      panner.positionY.setValueAtTime(wy, now);
+      panner.positionZ.setValueAtTime(wz, now);
     } else if (panner.setPosition) {
-      panner.setPosition(worldPos.x || 0, worldPos.y || 0, worldPos.z || 0);
+      panner.setPosition(wx, wy, wz);
     }
+
+    // Воздушное поглощение высоких частот на дистанции
+    const airFilter = ctx.createBiquadFilter();
+    airFilter.type = 'lowpass';
+    airFilter.frequency.setValueAtTime(acoustic.airLowpassHz, now);
 
     const dryGain = ctx.createGain();
     const wetSend = ctx.createGain();
+    const echoSend = ctx.createGain();
+    echoSend.gain.setValueAtTime(0.0001, now);
     const convolver = environment === 'forest' ? rig.forestConvolver : rig.canyonConvolver;
 
-    panner.connect(dryGain);
+    panner.connect(airFilter);
+    airFilter.connect(dryGain);
     dryGain.connect(out);
-    panner.connect(wetSend);
+    airFilter.connect(wetSend);
     wetSend.connect(convolver);
+    if (rig.canyonEchoInput && acoustic.echoSendScale > 0.02) {
+      airFilter.connect(echoSend);
+      echoSend.connect(rig.canyonEchoInput);
+    }
+
+    const applyBalancedMix = (dryBase, wetBase, echoFactor = 0.52) => {
+      dryGain.gain.setValueAtTime(Math.max(0.0001, dryBase * acoustic.dryGainScale * vol), now);
+      wetSend.gain.setValueAtTime(Math.max(0.0001, wetBase * acoustic.wetSendScale * vol), now);
+      echoSend.gain.setValueAtTime(
+        Math.max(0.0001, wetBase * acoustic.echoSendScale * echoFactor * vol),
+        now
+      );
+    };
 
     activeSpatialVoices++;
     let cleaned = false;
@@ -1202,52 +1334,106 @@ export const playSpatialBattleSound = (
         activeSpatialVoices = Math.max(0, activeSpatialVoices - 1);
         try {
           panner.disconnect();
+          airFilter.disconnect();
           dryGain.disconnect();
           wetSend.disconnect();
+          echoSend.disconnect();
         } catch {
           // Узел уже отключён
         }
-      }, Math.ceil(delaySec * 1000) + 80);
+      }, Math.ceil(delaySec * 1000) + 120);
     };
 
     if (type === 'cannon_3d' || type === 'mortar_3d') {
       const isMortar = type === 'mortar_3d';
-      dryGain.gain.setValueAtTime(0.76 * vol, now);
-      wetSend.gain.setValueAtTime((isMortar ? 0.68 : 0.58) * vol, now);
+      applyBalancedMix(0.76, isMortar ? 0.68 : 0.58, 0.78);
+      notifyCombatAudioIntensity(isMortar ? 0.28 : 0.24);
       playStudioSampleIntoPanner(ctx, panner, type, {
         gainMult: 1.0,
-        onDuration: (d) => releaseVoice(Math.max(1.2, d + 0.45))
+        onDuration: (d) => releaseVoice(Math.max(1.2, d + 0.55))
       });
+      releaseVoice(3.2);
+    } else if (type === 'salvo_launch_3d') {
+      applyBalancedMix(0.62, 0.48, 0.56);
+      notifyCombatAudioIntensity(0.22);
+      playStudioSampleIntoPanner(ctx, panner, 'cannon_3d', {
+        gainMult: 0.72,
+        rateMult: 0.88,
+        lowpassHz: 2600,
+        onDuration: (d) => releaseVoice(Math.max(1.1, d + 0.45))
+      });
+      releaseVoice(2.6);
+    } else if (type === 'canister_3d') {
+      // Картечный залп с плато: резкий пушечный удар + металлический рой осколков + гулкое эхо скал
+      applyBalancedMix(0.78, 0.66, 0.75);
+      duckScoreForImpact(ctx, 0.5);
+      notifyCombatAudioIntensity(0.36);
+      playStudioSampleIntoPanner(ctx, panner, 'cannon_3d', {
+        delay: 0.0,
+        gainMult: 0.92,
+        rateMult: 1.08,
+        onDuration: (d) => releaseVoice(Math.max(1.5, d + 0.55))
+      });
+      playStudioSampleIntoPanner(ctx, panner, 'ricochet_3d', { delay: 0.05, gainMult: 0.54, rateMult: 1.18 });
+      playStudioSampleIntoPanner(ctx, panner, 'ricochet_3d', { delay: 0.14, gainMult: 0.48, rateMult: 0.94 });
+      playStudioSampleIntoPanner(ctx, panner, 'ricochet_3d', { delay: 0.23, gainMult: 0.42, rateMult: 1.26 });
       releaseVoice(3.1);
+    } else if (type === 'avalanche_3d') {
+      // Обвал и камнепад со склонов Гуниба: гром скал + серия ударов глыб + осыпание обломков
+      applyBalancedMix(0.84, 0.76, 0.86);
+      duckScoreForImpact(ctx, 0.75);
+      notifyCombatAudioIntensity(0.42);
+      playStudioSampleIntoPanner(ctx, panner, 'thunder', {
+        delay: 0.0,
+        gainMult: 0.96,
+        rateMult: 0.82,
+        lowpassHz: 1180,
+        onDuration: (d) => releaseVoice(Math.max(1.8, d + 0.65))
+      });
+      playStudioSampleIntoPanner(ctx, panner, 'camouflet_3d', { delay: 0.14, gainMult: 0.86, rateMult: 0.88, lowpassHz: 1650 });
+      playStudioSampleIntoPanner(ctx, panner, 'explosion_3d', { delay: 0.28, gainMult: 0.56, rateMult: 0.86, lowpassHz: 1450 });
+      playStudioSampleIntoPanner(ctx, panner, 'camouflet_3d', { delay: 0.44, gainMult: 0.68, rateMult: 0.78, lowpassHz: 1280 });
+      releaseVoice(3.8);
     } else if (type === 'explosion_3d' || type === 'camouflet_3d') {
       const isCamouflet = type === 'camouflet_3d';
-      dryGain.gain.setValueAtTime((isCamouflet ? 0.86 : 0.78) * vol, now);
-      wetSend.gain.setValueAtTime((isCamouflet ? 0.74 : 0.62) * vol, now);
+      applyBalancedMix(isCamouflet ? 0.86 : 0.78, isCamouflet ? 0.74 : 0.62, 0.8);
+      notifyCombatAudioIntensity(isCamouflet ? 0.34 : 0.28);
       playStudioSampleIntoPanner(ctx, panner, type, {
         gainMult: 1.0,
         lowpassHz: isCamouflet ? 2400 : 0,
-        onDuration: (d) => releaseVoice(Math.max(1.4, d + 0.45))
+        onDuration: (d) => releaseVoice(Math.max(1.4, d + 0.55))
       });
-      releaseVoice(3.3);
+      releaseVoice(3.4);
+    } else if (type === 'blade_clash_3d') {
+      // Звон шашек и кинжалов в рукопашной схватке
+      applyBalancedMix(0.68, 0.5, 0.62);
+      notifyCombatAudioIntensity(0.24);
+      playStudioSampleIntoPanner(ctx, panner, 'blade', {
+        delay: 0.0,
+        gainMult: 0.92,
+        rateMult: 0.96,
+        onDuration: (d) => releaseVoice(Math.max(1.1, d + 0.45))
+      });
+      playStudioSampleIntoPanner(ctx, panner, 'ricochet_3d', { delay: 0.06, gainMult: 0.3, rateMult: 1.24 });
+      playStudioSampleIntoPanner(ctx, panner, 'blade', { delay: 0.11, gainMult: 0.78, rateMult: 1.13 });
+      playStudioSampleIntoPanner(ctx, panner, 'blade', { delay: 0.24, gainMult: 0.64, rateMult: 1.03 });
+      releaseVoice(2.3);
     } else if (type === 'rifle_murid_3d' || type === 'rifle_imperial_3d') {
-      dryGain.gain.setValueAtTime(0.42 * vol, now);
-      wetSend.gain.setValueAtTime(0.46 * vol, now);
+      applyBalancedMix(0.42, 0.46, 0.58);
       playStudioSampleIntoPanner(ctx, panner, type, {
         gainMult: 1.0,
-        onDuration: (d) => releaseVoice(Math.max(0.9, d + 0.35))
+        onDuration: (d) => releaseVoice(Math.max(0.9, d + 0.4))
       });
-      releaseVoice(2.0);
+      releaseVoice(2.1);
     } else if (type === 'ricochet_3d') {
-      dryGain.gain.setValueAtTime(0.36 * vol, now);
-      wetSend.gain.setValueAtTime(0.38 * vol, now);
+      applyBalancedMix(0.36, 0.38, 0.48);
       playStudioSampleIntoPanner(ctx, panner, 'ricochet_3d', {
         gainMult: 1.0,
         onDuration: (d) => releaseVoice(Math.max(0.65, d + 0.3))
       });
-      releaseVoice(1.3);
+      releaseVoice(1.4);
     } else if (type === 'felling_axes_3d') {
-      dryGain.gain.setValueAtTime(0.66 * vol, now);
-      wetSend.gain.setValueAtTime(0.44 * vol, now);
+      applyBalancedMix(0.66, 0.44, 0.32);
       playStudioSampleIntoPanner(ctx, panner, 'felling_axes_3d', {
         gainMult: 1.0,
         onDuration: (d) => releaseVoice(Math.max(1.6, d + 0.4))
@@ -1255,20 +1441,19 @@ export const playSpatialBattleSound = (
       releaseVoice(3.2);
     } else if (type === 'dagger_charge_3d') {
       // Кинематографическая многослойная атака мюридов: боевой рог + сталь кинжалов + топот прорыва
-      dryGain.gain.setValueAtTime(0.68 * vol, now);
-      wetSend.gain.setValueAtTime(0.52 * vol, now);
+      applyBalancedMix(0.68, 0.52, 0.68);
+      notifyCombatAudioIntensity(0.35);
       playStudioSampleIntoPanner(ctx, panner, 'horn', { delay: 0.0, gainMult: 0.82 });
       playStudioSampleIntoPanner(ctx, panner, 'blade', { delay: 0.12, gainMult: 0.88 });
       playStudioSampleIntoPanner(ctx, panner, 'gallop', { delay: 0.06, gainMult: 0.42, rateMult: 1.04 });
-      releaseVoice(2.9);
+      releaseVoice(3.0);
     } else if (type === 'eagle_cry_3d') {
-      dryGain.gain.setValueAtTime(0.28 * vol, now);
-      wetSend.gain.setValueAtTime(0.48 * vol, now);
+      applyBalancedMix(0.28, 0.48, 0.72);
       playStudioSampleIntoPanner(ctx, panner, 'eagle_cry_3d', {
         gainMult: 1.0,
         onDuration: (d) => releaseVoice(Math.max(0.9, d + 0.45))
       });
-      releaseVoice(1.9);
+      releaseVoice(2.0);
     } else {
       releaseVoice(0.1);
     }

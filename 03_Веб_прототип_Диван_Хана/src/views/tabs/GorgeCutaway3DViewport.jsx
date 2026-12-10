@@ -2707,10 +2707,20 @@ export default function GorgeCutaway3DViewport({
         impAnimUniforms.uVolleyPulse.value = 0.92;
         const wag0 = wagonSpecs[0];
         const wag1 = wagonSpecs[1] || wag0;
+        const clashPos = {
+          x: shotType === 'convoy_strike' ? wag0.x : primaryBatteryX,
+          y: 1.45,
+          z: shotType === 'convoy_strike' ? wag0.z : primaryBatteryZ
+        };
         playSpatialBattleSound(
           shotType === 'convoy_strike' ? 'explosion_3d' : 'dagger_charge_3d',
-          { x: shotType === 'convoy_strike' ? wag0.x : primaryBatteryX, y: 1.45, z: shotType === 'convoy_strike' ? wag0.z : primaryBatteryZ },
+          clashPos,
           { enabled: audioOn, environment: 'gorge' }
+        );
+        playSpatialBattleSound(
+          'blade_clash_3d',
+          { x: clashPos.x + 0.4, y: 1.35, z: clashPos.z },
+          { enabled: audioOn, environment: 'gorge', bypassCooldown: true }
         );
         if (shotType === 'convoy_strike') {
           const cy = sampleHeightAt(wag0.x, wag0.z);

@@ -269,3 +269,119 @@ export function resolveTactileCueForAction(actionType = 'map_click') {
       };
   }
 }
+
+const HIGH_PRIORITY_SPATIAL_CUES = new Set([
+  'cannon_3d',
+  'mortar_3d',
+  'explosion_3d',
+  'camouflet_3d',
+  'canister_3d',
+  'avalanche_3d',
+  'blade_clash_3d',
+  'dagger_charge_3d',
+  'salvo_launch_3d'
+]);
+
+/**
+ * Рассчитывает акустические параметры 3D-источника звука:
+ * воздушное поглощение высоких частот, прямой сигнал, диффузную реверберацию и эхо скал ущелья.
+ */
+export function computeSpatialAcousticParams({
+  distance = 10,
+  environment = 'gorge',
+  type = 'cannon_3d'
+} = {}) {
+  const safeDist = Number.isFinite(distance) ? Math.max(0, distance) : 10;
+  const env = environment === 'forest' || environment === 'gunib' || environment === 'strategic' ? environment : 'gorge';
+
+  // Нормированная дистанция (6м — близко у позиции, 45м+ — дальние вершины/фланги)
+  const distNorm = Math.max(0, Math.min(1, (safeDist - 6) / 39));
+  const baseNearHz = type === 'blade_clash_3d' || type === 'ricochet_3d' || type === 'canister_3d' ? 12800 : 11600;
+  const baseFarHz = type === 'avalanche_3d' || type === 'camouflet_3d' ? 1380 : 1950;
+  const envHzMult = env === 'forest' ? 0.78 : env === 'gunib' ? 1.08 : env === 'strategic' ? 0.92 : 1.0;
+  const rawHz = (baseNearHz - (baseNearHz - baseFarHz) * Math.pow(distNorm, 0.78)) * envHzMult;
+  const airLowpassHz = Math.round(Math.max(1150, Math.min(14200, rawHz)));
+
+  // Посыл на скальное стерео-эхо (ярче в теснине и на утёсах Гуниба, мягче в кронах букового леса)
+  const baseEchoByEnv = env === 'gorge' ? 0.72 : env === 'gunib' ? 0.68 : env === 'strategic' ? 0.42 : 0.14;
+  const cueEchoWeight =
+    type === 'cannon_3d' || type === 'mortar_3d' || type === 'canister_3d' || type === 'avalanche_3d'
+      ? 1.08
+      : type === 'explosion_3d' || type === 'camouflet_3d' || type === 'dagger_charge_3d' || type === 'blade_clash_3d'
+        ? 0.95
+        : type === 'rifle_murid_3d' || type === 'rifle_imperial_3d' || type === 'eagle_cry_3d'
+          ? 0.85
+          : 0.55;
+  const echoSendScale = Number(
+    Math.max(0.05, Math.min(0.95, baseEchoByEnv * cueEchoWeight * (0.88 + distNorm * 0.24))).toFixed(3)
+  );
+
+  const dryGainScale = Number(Math.max(0.58, Math.min(1.08, 1.04 - distNorm * 0.34)).toFixed(3));
+  const wetSendScale = Number(Math.max(0.45, Math.min(1.25, 0.85 + distNorm * 0.32)).toFixed(3));
+  const isHighPriority = HIGH_PRIORITY_SPATIAL_CUES.has(type);
+
+  return {
+    airLowpassHz,
+    dryGainScale,
+    wetSendScale,
+    echoSendScale,
+    isHighPriority
+  };
+}
+
+/**
+ * Органическая двухволновая модуляция порывов горного ветра и позёмки (без синтетического цикла).
+ */
+export function computeMountainWindGustFactor(
+  elapsedSec = 0,
+  { mode = 'gorge', weatherMode = 'clear', seasonPhase = 'summer' } = {}
+) {
+  const t = Number.isFinite(elapsedSec) ? elapsedSec : 0;
+  const swell = Math.sin(t * 0.11 * Math.PI * 2);
+  const gust = Math.sin(t * 0.29 * Math.PI * 2 + 1.15);
+  const cross = Math.cos(t * 0.047 * Math.PI * 2 + 0.4);
+  const wave = 0.52 * swell + 0.33 * gust + 0.15 * cross; // в [-1, 1]
+
+  let baseAmp = mode === 'gunib' ? 0.34 : mode === 'gorge' ? 0.26 : mode === 'forest' ? 0.18 : 0.22;
+  if (weatherMode === 'snow' || seasonPhase === 'winter') baseAmp += 0.08;
+  else if (weatherMode === 'rain' || weatherMode === 'mist') baseAmp += 0.04;
+
+  const gainMult = Number(Math.max(0.68, Math.min(1.52, 1.0 + wave * baseAmp)).toFixed(3));
+  const filterMult = Number(Math.max(0.78, Math.min(1.38, 1.0 + wave * (baseAmp * 0.72))).toFixed(3));
+  const blizzardMult = Number(Math.max(0.75, Math.min(1.45, 1.0 + wave * (baseAmp * 0.85))).toFixed(3));
+
+  return {
+    gainMult,
+    filterMult,
+    blizzardMult
+  };
+}
+
+/**
+ * Модулирует баланс оркестровых стемов и раскрытие тембра в зависимости от накала боя.
+ */
+export function computeCombatMusicSurgeWeights(
+  baseWeights = { council: 1, march: 0, battle: 0 },
+  combatIntensity = 0
+) {
+  const b = baseWeights || { council: 1, march: 0, battle: 0 };
+  const ci = Number.isFinite(combatIntensity) ? Math.max(0, Math.min(1, combatIntensity)) : 0;
+
+  const councilBase = Number.isFinite(b.council) ? b.council : 0;
+  const marchBase = Number.isFinite(b.march) ? b.march : 0;
+  const battleBase = Number.isFinite(b.battle) ? b.battle : 0;
+
+  const battle = Number(Math.min(1.18, Math.max(0, battleBase + ci * 0.45)).toFixed(3));
+  const march = Number(Math.min(1.0, Math.max(0, marchBase + ci * 0.22)).toFixed(3));
+  const council = Number(Math.max(councilBase > 0 ? 0.28 : 0, councilBase * (1 - ci * 0.35)).toFixed(3));
+  const warmthCutoffHz = Math.round(10800 + ci * 3800);
+
+  return {
+    stemWeights: {
+      council,
+      march,
+      battle
+    },
+    warmthCutoffHz
+  };
+}

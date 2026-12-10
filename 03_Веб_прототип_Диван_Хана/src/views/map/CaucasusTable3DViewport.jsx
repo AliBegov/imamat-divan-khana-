@@ -1907,6 +1907,11 @@ export default function CaucasusTable3DViewport({
 
     const fireArtilleryArc3D = (fromW, toW, isFriendly = true) => {
       tableVolleyPulse = 1.0;
+      playSpatialBattleSound(
+        'salvo_launch_3d',
+        { x: fromW.wx, y: fromW.wy + 0.65, z: fromW.wz },
+        { enabled: Boolean(latestPropsRef.current.soundEnabled), environment: 'strategic' }
+      );
       salvoFlashLight.position.set(fromW.wx, fromW.wy + 0.85, fromW.wz);
       salvoFlashLight.color.set('#fde047');
       salvoFlashLight.intensity = 6.5;
@@ -3916,6 +3921,11 @@ export default function CaucasusTable3DViewport({
           playSpatialBattleSound('explosion_3d', hit, {
             enabled: Boolean(p.soundEnabled),
             environment: 'strategic'
+          });
+          playSpatialBattleSound('blade_clash_3d', hit, {
+            enabled: Boolean(p.soundEnabled),
+            environment: 'strategic',
+            volume: 0.55
           });
           salvoFlashLight.position.set(hit.x, hit.y + 0.8, hit.z);
           salvoFlashLight.color.set('#fb923c');

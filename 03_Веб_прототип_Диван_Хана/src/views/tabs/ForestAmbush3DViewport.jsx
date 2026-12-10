@@ -1815,11 +1815,34 @@ export default function ForestAmbush3DViewport({
             halfWidth: 0.095
           });
         }
-        playSpatialBattleSound(
-          actionType === 'convoy_strike' ? 'explosion_3d' : 'dagger_charge_3d',
-          { x: sx, y: sy + 0.6, z: sz },
-          { enabled: audioOn, environment: 'forest' }
-        );
+        if (actionType === 'convoy_strike') {
+          playSpatialBattleSound(
+            'cannon_3d',
+            { x: sx - 3.6, y: sy + 0.72, z: sz - 2.6 },
+            { enabled: audioOn, environment: 'forest' }
+          );
+          playSpatialBattleSound(
+            'explosion_3d',
+            { x: sx, y: sy + 0.6, z: sz },
+            { enabled: audioOn, environment: 'forest', bypassCooldown: true }
+          );
+          playSpatialBattleSound(
+            'blade_clash_3d',
+            { x: sx + 0.5, y: sy + 0.55, z: sz + 0.4 },
+            { enabled: audioOn, environment: 'forest', bypassCooldown: true }
+          );
+        } else {
+          playSpatialBattleSound(
+            'dagger_charge_3d',
+            { x: sx, y: sy + 0.6, z: sz },
+            { enabled: audioOn, environment: 'forest' }
+          );
+          playSpatialBattleSound(
+            'blade_clash_3d',
+            { x: sx + 0.4, y: sy + 0.55, z: sz },
+            { enabled: audioOn, environment: 'forest', bypassCooldown: true }
+          );
+        }
         const burstCount = actionType === 'convoy_strike' ? 18 : 14;
         for (let i = 0; i < burstCount; i++) {
           const side = i % 2 === 0 ? -1 : 1;

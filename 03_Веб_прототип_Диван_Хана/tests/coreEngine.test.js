@@ -237,6 +237,9 @@ import {
   DEFAULT_AUDIO_MIXER_CONFIG,
   FOLEY_SOUNDBOARD_CATALOG,
   computeBusGains,
+  computeCombatMusicSurgeWeights,
+  computeMountainWindGustFactor,
+  computeSpatialAcousticParams,
   loadAudioMixerConfig,
   normalizeAudioMixerConfig,
   resolveAdaptiveMusicState,
@@ -4411,4 +4414,99 @@ test('175. UI/UX tactical polish: 2D overlay collision solver, 1-5 battle hotkey
   assert.ok(siegeTabCode.includes('onOrderHotkey'), 'SiegeTab must register 1-5 order hotkeys');
   assert.ok(siegeTabCode.includes('tactical-order-card'), 'SiegeTab must apply .tactical-order-card');
   assert.ok(siegeTabCode.includes('hud-kbd'), 'SiegeTab must render .hud-kbd badges');
+});
+
+test('176. Spatial battle audio upgrade: canyon slapback echo, air absorption, wind gusts, Gunib profile & combat surge', () => {
+  // 1. Air absorption & canyon slapback scaling
+  const nearGorge = computeSpatialAcousticParams({ distance: 5, environment: 'gorge', type: 'cannon_3d' });
+  const farGorge = computeSpatialAcousticParams({ distance: 46, environment: 'gorge', type: 'cannon_3d' });
+  const nearForest = computeSpatialAcousticParams({ distance: 5, environment: 'forest', type: 'blade_clash_3d' });
+  const gunibAva = computeSpatialAcousticParams({ distance: 16, environment: 'gunib', type: 'avalanche_3d' });
+  const gunibCan = computeSpatialAcousticParams({ distance: 12, environment: 'gunib', type: 'canister_3d' });
+
+  assert.ok(
+    farGorge.airLowpassHz < nearGorge.airLowpassHz * 0.4,
+    `Far gorge shot should muffle highs (${farGorge.airLowpassHz} vs ${nearGorge.airLowpassHz})`
+  );
+  assert.ok(
+    nearGorge.echoSendScale > nearForest.echoSendScale * 3,
+    'Gorge rocky walls must produce stronger echo send than dense beech forest'
+  );
+  assert.equal(gunibAva.isHighPriority, true);
+  assert.equal(gunibCan.isHighPriority, true);
+  assert.equal(nearForest.isHighPriority, true);
+
+  // 2. Mountain wind gust modulation across modes & time
+  let gunibMin = 99;
+  let gunibMax = 0;
+  let forestMin = 99;
+  let forestMax = 0;
+  for (let t = 0; t <= 40; t += 0.5) {
+    const g = computeMountainWindGustFactor(t, { mode: 'gunib', weatherMode: 'snow', seasonPhase: 'winter' });
+    const f = computeMountainWindGustFactor(t, { mode: 'forest', weatherMode: 'clear', seasonPhase: 'summer' });
+    assert.ok(Number.isFinite(g.gainMult) && g.gainMult >= 0.68 && g.gainMult <= 1.52);
+    assert.ok(Number.isFinite(g.filterMult) && g.filterMult >= 0.78 && g.filterMult <= 1.38);
+    assert.ok(Number.isFinite(g.blizzardMult) && g.blizzardMult >= 0.75 && g.blizzardMult <= 1.45);
+    gunibMin = Math.min(gunibMin, g.gainMult);
+    gunibMax = Math.max(gunibMax, g.gainMult);
+    forestMin = Math.min(forestMin, f.gainMult);
+    forestMax = Math.max(forestMax, f.gainMult);
+  }
+  assert.ok(gunibMax - gunibMin > forestMax - forestMin, 'High-altitude Gunib wind gusts must modulate wider than forest');
+
+  // 3. Adaptive combat music surge
+  const calmSurge = computeCombatMusicSurgeWeights({ council: 0.72, march: 1.0, battle: 0.0 }, 0);
+  const peakSurge = computeCombatMusicSurgeWeights({ council: 0.72, march: 1.0, battle: 0.0 }, 0.9);
+  assert.ok(peakSurge.stemWeights.battle > calmSurge.stemWeights.battle + 0.3);
+  assert.ok(peakSurge.stemWeights.council < calmSurge.stemWeights.council);
+  assert.ok(peakSurge.warmthCutoffHz > calmSurge.warmthCutoffHz + 2500);
+
+  // 4. Dedicated high-altitude Gunib ambience profile
+  const gunibAmb = resolveNatureSceneMix({ mode3D: 'gunib', seasonPhase: 'autumn', weatherMode: 'clear' });
+  assert.equal(gunibAmb.isOutdoor, true);
+  assert.ok(gunibAmb.windGain >= 0.24, `Gunib windGain expected >= 0.24, got ${gunibAmb.windGain}`);
+  assert.ok(gunibAmb.windLowpassHz >= 5000, `Gunib windLowpassHz expected >= 5000, got ${gunibAmb.windLowpassHz}`);
+
+  // 5. Audio engine & all 4 3D viewports wiring check
+  const audioCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/game/audio.js'),
+    'utf8'
+  );
+  for (const token of [
+    'canyonEchoInput',
+    'airFilter',
+    'blade_clash_3d',
+    'avalanche_3d',
+    'canister_3d',
+    'salvo_launch_3d',
+    'notifyCombatAudioIntensity',
+    'getAudioEngineDiagnostics'
+  ]) {
+    assert.ok(audioCode.includes(token), `audio.js must include ${token}`);
+  }
+
+  const gunibCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/GunibPlateau3DViewport.jsx'),
+    'utf8'
+  );
+  assert.ok(gunibCode.includes("mode: 'gunib'"), 'GunibPlateau3DViewport must use gunib audio scape mode');
+  assert.ok(gunibCode.includes('avalanche_3d') && gunibCode.includes('canister_3d') && gunibCode.includes('blade_clash_3d'));
+
+  const forestCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/ForestAmbush3DViewport.jsx'),
+    'utf8'
+  );
+  assert.ok(forestCode.includes('blade_clash_3d') && forestCode.includes('cannon_3d'));
+
+  const gorgeCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/GorgeCutaway3DViewport.jsx'),
+    'utf8'
+  );
+  assert.ok(gorgeCode.includes('blade_clash_3d'));
+
+  const tableCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/map/CaucasusTable3DViewport.jsx'),
+    'utf8'
+  );
+  assert.ok(tableCode.includes('salvo_launch_3d') && tableCode.includes('blade_clash_3d'));
 });

@@ -1755,17 +1755,31 @@ export default function GunibPlateau3DViewport({
       if (soundEnabledRef.current) {
         if (spatialAudioRef.current) {
           unlockSpatialBattleAudio(true);
-          const spatialCue =
-            kind === 'gunib_avalanche'
-              ? 'camouflet_3d'
-              : kind === 'gunib_canister'
-              ? 'cannon_3d'
-              : 'rifle_murid_3d';
-          playSpatialBattleSound(
-            spatialCue,
-            { x: origin[0] * 0.25, y: origin[1] * 0.2, z: origin[2] * 0.25 },
-            { enabled: true, environment: 'gorge' }
-          );
+          const posOrigin = { x: origin[0] * 0.25, y: origin[1] * 0.2, z: origin[2] * 0.25 };
+          const posTarget = { x: targetPos[0] * 0.25, y: targetPos[1] * 0.2, z: targetPos[2] * 0.25 };
+          if (kind === 'gunib_avalanche') {
+            playSpatialBattleSound('avalanche_3d', posTarget, {
+              enabled: true,
+              environment: 'gunib',
+              bypassCooldown: true
+            });
+          } else if (kind === 'gunib_canister') {
+            playSpatialBattleSound('canister_3d', posOrigin, {
+              enabled: true,
+              environment: 'gunib',
+              bypassCooldown: true
+            });
+          } else {
+            playSpatialBattleSound('rifle_murid_3d', posOrigin, {
+              enabled: true,
+              environment: 'gunib'
+            });
+            playSpatialBattleSound('blade_clash_3d', posTarget, {
+              enabled: true,
+              environment: 'gunib',
+              bypassCooldown: true
+            });
+          }
         } else {
           playHistoricalSound(ev.soundCue || 'cannon', true);
         }
@@ -2115,10 +2129,11 @@ export default function GunibPlateau3DViewport({
       if (soundEnabledRef.current && spatialAudioRef.current) {
         updateSpatialBattleScape({
           enabled: !pausedRef.current,
-          mode: 'gorge',
+          mode: 'gunib',
           camera,
           riverPoint: { x: 0, y: 0.4, z: 14 },
-          weatherMode: lm === 'mist' ? 'mist' : 'clear'
+          weatherMode: lm === 'mist' ? 'mist' : 'clear',
+          seasonPhase: 'autumn'
         });
       }
 
