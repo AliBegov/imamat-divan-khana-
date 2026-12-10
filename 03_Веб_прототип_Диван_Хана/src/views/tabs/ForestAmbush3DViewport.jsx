@@ -79,6 +79,7 @@ import {
   scatterMossyScreeTalus,
   updateOrnateBanners
 } from '../shared/caucasusEnvironmentalLife3D.js';
+import { createCombatVFXSystem } from '../shared/caucasusCombatVFX3D.js';
 import {
   applyBattleTerrainPBRShader,
   buildHighResBattleHeightfield,
@@ -1590,19 +1591,22 @@ export default function ForestAmbush3DViewport({
 
     rebuildDynamicSectors();
 
-    // 6. ПЕРЕКРЁСТНЫЕ ШТУЦЕРНЫЕ ТРАССЕРЫ, КЛУБЯЩИЙСЯ ПОРОХОВОЙ ДЫМ XIX ВЕКА И ЭФФЕКТЫ ПРИКАЗОВ
-    const activeTracers = [];
+    // 6. ПЕРЕКРЁСТНЫЕ ШТУЦЕРНЫЕ ТРАССЕРЫ, КЛУБЯЩИЙСЯ ПОРОХОВОЙ ДЫМ XIX ВЕКА И БОЕВОЙ VFX
     const smokeGroup = new THREE.Group();
     scene.add(smokeGroup);
     const smokeSys = createBlackPowderSmokeSystem({
       parentGroup: smokeGroup,
       smokeTex: powderSmokeTex,
-      maxParticles: 280
+      maxParticles: 300
     });
-    const forestVolleySys = createVolleyBurstSystem({
+    const combatVfx = createCombatVFXSystem({
       parentGroup: smokeGroup,
-      maxFlashes: 28,
-      maxSparks: 130
+      smokeSys,
+      maxTracers: 64,
+      maxSlashes: 28,
+      maxBlasts: 14,
+      maxMuzzles: 28,
+      enableFlashLight: true
     });
     const forestArcSys = createSiegeBallisticArcSystem({
       parentGroup: smokeGroup,
@@ -1619,14 +1623,6 @@ export default function ForestAmbush3DViewport({
       count: 300,
       pointSize: 15.5
     });
-    const tracerGeo = trackGeo(new THREE.CylinderGeometry(0.018, 0.018, 1.0, 5));
-    tracerGeo.rotateX(Math.PI / 2);
-    const tracerGoldMat = trackMat(
-      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 })
-    );
-    const tracerCrimsonMat = trackMat(
-      new THREE.MeshBasicMaterial({ color: 0xfca5a5, transparent: true, opacity: 0.9 })
-    );
 
     const spawnSmokePuff = (x, y, z, scale = 0.75, colorHex = '#cbd5e1', flash = false) => {
       const hexStr =
@@ -1649,37 +1645,35 @@ export default function ForestAmbush3DViewport({
     };
 
     const spawnCrossfireTracer = (fromX, fromY, fromZ, toX, toY, toZ, isMurid = true) => {
-      if (activeTracers.length > 36) return;
-      const mesh = new THREE.Mesh(tracerGeo, isMurid ? tracerGoldMat : tracerCrimsonMat);
-      mesh.position.set(fromX, fromY, fromZ);
-      mesh.lookAt(toX, toY, toZ);
-      mesh.scale.set(1, 1, 1.35);
-      scene.add(mesh);
-      activeTracers.push({
-        mesh,
-        sx: fromX,
-        sy: fromY,
-        sz: fromZ,
-        tx: toX,
-        ty: toY,
-        tz: toZ,
-        progress: 0,
-        speed: 2.8 + Math.random() * 1.1
+      combatVfx.spawnTracer({
+        fromX,
+        fromY,
+        fromZ,
+        toX,
+        toY,
+        toZ,
+        speed: isMurid ? 19.5 : 18.0,
+        colorHex: isMurid ? '#fde047' : '#fca5a5',
+        coreHex: '#fffbeb',
+        length: isMurid ? 1.95 : 1.75,
+        thickness: isMurid ? 0.078 : 0.072
       });
-      forestVolleySys.spawnVolleyBurst({
+      combatVfx.spawnMuzzleBlast({
         x: fromX,
-        y: fromY + 0.08,
+        y: fromY + 0.06,
         z: fromZ,
         dirX: toX - fromX,
         dirY: toY - fromY + 0.06,
         dirZ: toZ - fromZ,
-        scale: isMurid ? 0.64 : 0.56,
-        isCannon: false
+        scale: isMurid ? 1.05 : 0.92,
+        isCannon: false,
+        smokeColor: '#d1d5db'
       });
-      spawnSmokePuff(fromX, fromY + 0.14, fromZ, 0.58, '#cbd5e1', true);
     };
 
     let chargeWaveTimer = 0;
+    let cannonRecoilTimer = 0;
+    const shakeOffsetVec = new THREE.Vector3();
 
     const spawnForestCallout = (wx, wy, wz, eventMeta = {}) => {
       const spec = resolveBattleCalloutSpec(eventMeta);
@@ -1755,9 +1749,9 @@ export default function ForestAmbush3DViewport({
           { x: sx + 0.6, y: sy + 0.5, z: sz },
           { enabled: audioOn, environment: 'forest' }
         );
-        for (let i = 0; i < 14; i++) {
+        for (let i = 0; i < 18; i++) {
           const side = i % 2 === 0 ? -1 : 1;
-          const fx = sx + (Math.random() - 0.5) * 4.4;
+          const fx = sx + (Math.random() - 0.5) * 4.6;
           const fz = sampleRoadZ(fx) + side * (2.6 + Math.random() * 1.8);
           const fy = sampleForestY(fx, fz) + 0.38;
           spawnCrossfireTracer(
@@ -1770,19 +1764,46 @@ export default function ForestAmbush3DViewport({
             true
           );
         }
+        // Ответный дымный залп егерей вдоль дороги
+        for (let i = 0; i < 8; i++) {
+          const rx = sx + (Math.random() - 0.5) * 3.0;
+          const rz = sampleRoadZ(rx) + (Math.random() - 0.5) * 0.5;
+          const ry = sampleForestY(rx, rz) + 0.36;
+          const dirZ = (i % 2 === 0 ? -1 : 1) * 3.2;
+          spawnCrossfireTracer(rx, ry, rz, rx + (Math.random() - 0.5) * 1.5, ry + 0.4, rz + dirZ, false);
+        }
       } else if (actionType === 'dagger_charge' || actionType === 'convoy_strike') {
-        chargeWaveTimer = 1.0;
-        forestMuridUniforms.uChargePulse.value = 1.25;
-        forestImpUniforms.uVolleyPulse.value = 0.95;
+        chargeWaveTimer = 1.25;
+        forestMuridUniforms.uChargePulse.value = 1.35;
+        forestImpUniforms.uVolleyPulse.value = 1.05;
         forestArcSys.spawnImpactShockwave({
           x: sx,
           y: sy,
           z: sz,
           colorHex: actionType === 'convoy_strike' ? '#f97316' : '#fbbf24',
-          maxRadius: actionType === 'convoy_strike' ? 2.4 : 1.9,
+          maxRadius: actionType === 'convoy_strike' ? 2.6 : 2.1,
           life: 0.92
         });
+        combatVfx.spawnMeleeClash({ x: sx, y: sy + 0.08, z: sz, count: 6, radius: 1.45 });
         if (actionType === 'convoy_strike') {
+          cannonRecoilTimer = 0.85;
+          combatVfx.spawnMuzzleBlast({
+            x: sx - 3.6,
+            y: sampleForestY(sx - 3.6, sz - 2.6) + 0.72,
+            z: sz - 2.6,
+            dirX: 3.6,
+            dirY: 0.25,
+            dirZ: 2.6,
+            scale: 1.25,
+            isCannon: true
+          });
+          combatVfx.spawnBattleExplosion({
+            x: sx,
+            y: sy + 0.25,
+            z: sz,
+            scale: 1.72,
+            colorHex: '#f97316'
+          });
           forestArcSys.spawnShellArc({
             from: { x: sx - 3.6, y: sampleForestY(sx - 3.6, sz - 2.6) + 0.75, z: sz - 2.6 },
             to: { x: sx, y: sy + 0.35, z: sz },
@@ -1798,7 +1819,7 @@ export default function ForestAmbush3DViewport({
           { x: sx, y: sy + 0.6, z: sz },
           { enabled: audioOn, environment: 'forest' }
         );
-        const burstCount = actionType === 'convoy_strike' ? 18 : 12;
+        const burstCount = actionType === 'convoy_strike' ? 18 : 14;
         for (let i = 0; i < burstCount; i++) {
           const side = i % 2 === 0 ? -1 : 1;
           const fx = sx + (Math.random() - 0.5) * 3.0;
@@ -2140,13 +2161,23 @@ export default function ForestAmbush3DViewport({
         mRifles.instanceMatrix.needsUpdate = true;
       }
 
+      if (cannonRecoilTimer > 0) {
+        cannonRecoilTimer = Math.max(0, cannonRecoilTimer - dt);
+      }
+      const curVolley = Math.max(forestMuridUniforms.uVolleyPulse.value, forestImpUniforms.uVolleyPulse.value);
+      const curCharge = forestMuridUniforms.uChargePulse.value;
+      const curRecoil = cannonRecoilTimer > 0 ? Math.sin(Math.min(1, cannonRecoilTimer / 0.85) * Math.PI) : 0;
+
       dynamicRiggedGlbs.forEach((item) => {
         updateGlbArticulation(item.obj, {
           elapsed,
           dt,
           phase: item.phase,
           moving: item.moving,
-          selected: item.selected
+          selected: item.selected,
+          recoil: curRecoil,
+          volleyPulse: curVolley,
+          chargePulse: curCharge
         });
       });
       dynamicWheelMeshes.forEach((wItem, wIdx) => {
@@ -2179,24 +2210,9 @@ export default function ForestAmbush3DViewport({
         m.mesh.position.z = m.baseZ + Math.cos(elapsed * 0.21 + m.phase) * 0.65;
       });
 
-      // Обновление трассеров, клубящегося порохового дыма и лесных осадков
-      for (let i = activeTracers.length - 1; i >= 0; i--) {
-        const tr = activeTracers[i];
-        tr.progress += dt * tr.speed;
-        if (tr.progress >= 1) {
-          scene.remove(tr.mesh);
-          activeTracers.splice(i, 1);
-        } else {
-          tr.mesh.position.set(
-            tr.sx + (tr.tx - tr.sx) * tr.progress,
-            tr.sy + (tr.ty - tr.sy) * tr.progress,
-            tr.sz + (tr.tz - tr.sz) * tr.progress
-          );
-        }
-      }
-
+      // Обновление трассеров, клубящегося порохового дыма, боевого VFX и лесных осадков
       smokeSys.update(dt, camera, 0.26, 0.05);
-      forestVolleySys.update(dt);
+      combatVfx.update(dt, camera);
 
       sunDirTmp.copy(sunLight.position).normalize();
       forestEaglesGroup.children.forEach((eg, idx) => {
@@ -2231,7 +2247,8 @@ export default function ForestAmbush3DViewport({
         const camZ = c.panZ + Math.cos(c.yaw) * Math.cos(c.pitch) * dist;
         const minSafeY = sampleForestY(camX, camZ) + 4.2;
         const camY = Math.max(minSafeY, lookY + Math.sin(c.pitch) * dist);
-        camera.position.set(camX, camY, camZ);
+        combatVfx.getCameraShakeOffset(shakeOffsetVec);
+        camera.position.set(camX + shakeOffsetVec.x, camY + shakeOffsetVec.y, c.panZ < -999 ? camZ : camZ + shakeOffsetVec.z);
         camera.lookAt(c.panX, lookY, c.panZ);
       }
       forestSkyDome.position.copy(camera.position);
@@ -2350,7 +2367,7 @@ export default function ForestAmbush3DViewport({
       renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       sceneApiRef.current = null;
       smokeSys.dispose();
-      forestVolleySys.dispose();
+      combatVfx.dispose();
       forestArcSys.dispose();
       forestAtmDrift.dispose();
       precipSys.dispose();

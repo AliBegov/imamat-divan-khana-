@@ -218,7 +218,7 @@ export function attachStudioInfantryToGroup(
 
 export function updateStudioInfantryState(
   state,
-  { dt = null, elapsed = 0, phase = 0, moving = false } = {}
+  { dt = null, elapsed = 0, phase = 0, moving = false, volleyPulse = 0, chargePulse = 0 } = {}
 ) {
   if (!state || state.disposed || !state.ready || !state.mixer) return;
 
@@ -240,14 +240,36 @@ export function updateStudioInfantryState(
     }
   }
 
-  const desiredMode = moving && state.marchAction ? 'march' : 'idle';
+  const isCharging = chargePulse > 0.12;
+  const isFiring = volleyPulse > 0.10;
+  const desiredMode = (moving || isCharging) && state.marchAction ? 'march' : 'idle';
   if (desiredMode !== state.activeMode && state.idleAction && state.marchAction) {
     const fromAction = state.activeMode === 'march' ? state.marchAction : state.idleAction;
     const toAction = desiredMode === 'march' ? state.marchAction : state.idleAction;
     toAction.enabled = true;
     toAction.reset().setEffectiveWeight(1).play();
-    fromAction.crossFadeTo(toAction, 0.25, false);
+    fromAction.crossFadeTo(toAction, isCharging ? 0.12 : 0.25, false);
     state.activeMode = desiredMode;
+  }
+
+  if (state.marchAction) {
+    state.marchAction.timeScale = isCharging ? 1.0 + Math.min(0.85, chargePulse * 0.72) : 1.0;
+  }
+
+  if (state.model) {
+    let targetPitch = 0;
+    let targetZ = 0;
+    if (isCharging) {
+      const surge = Math.sin(elapsed * 14.0 + phase) * 0.025;
+      targetPitch = Math.min(0.18, chargePulse * 0.14);
+      targetZ = Math.min(0.08, chargePulse * 0.05) + surge;
+    } else if (isFiring) {
+      targetPitch = -Math.min(0.10, volleyPulse * 0.08);
+      targetZ = -Math.min(0.055, volleyPulse * 0.045);
+    }
+    const blend = Math.min(1, stepDt * 12.0 + 0.08);
+    state.model.rotation.x += (targetPitch - state.model.rotation.x) * blend;
+    state.model.position.z += (targetZ - state.model.position.z) * blend;
   }
 
   if (stepDt > 0) {

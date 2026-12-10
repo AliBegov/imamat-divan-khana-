@@ -86,10 +86,10 @@ import {
   createRiverRapidsAndBoulders,
   createSeasonalAtmosphereDriftSystem,
   createSiegeBallisticArcSystem,
-  createVolleyBurstSystem,
   scatterMossyScreeTalus,
   updateOrnateBanners
 } from '../shared/caucasusEnvironmentalLife3D.js';
+import { createCombatVFXSystem } from '../shared/caucasusCombatVFX3D.js';
 import {
   applyBattleTerrainPBRShader,
   buildHighResBattleHeightfield,
@@ -2423,11 +2423,15 @@ export default function GorgeCutaway3DViewport({
       maxParticles: 320,
       clippingPlanes: [clipPlane]
     });
-    const volleySys = createVolleyBurstSystem({
+    const combatVfx = createCombatVFXSystem({
       parentGroup: fxGroup,
-      maxFlashes: 32,
-      maxSparks: 160,
-      clippingPlanes: [clipPlane]
+      smokeSys,
+      clippingPlanes: [clipPlane],
+      maxTracers: 56,
+      maxSlashes: 24,
+      maxBlasts: 14,
+      maxMuzzles: 28,
+      enableFlashLight: false
     });
     const gorgeArcSys = createSiegeBallisticArcSystem({
       parentGroup: fxGroup,
@@ -2445,10 +2449,8 @@ export default function GorgeCutaway3DViewport({
       pointSize: 15.0
     });
     const sharedShellGeo = new THREE.SphereGeometry(0.24, 12, 12);
-    const sharedTracerGeo = new THREE.BoxGeometry(0.75, 0.045, 0.045);
 
     const activeShells = [];
-    const activeTracers = [];
     const animState = {
       recoilMortar: 0,
       recoilUnicorn: 0,
@@ -2463,49 +2465,29 @@ export default function GorgeCutaway3DViewport({
     };
 
     const spawnRifleTracer = (fromVec, toVec, colorHex = '#fde047') => {
-      if (activeTracers.length > 48) return;
-      const mat = new THREE.MeshBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.95
+      combatVfx.spawnTracer({
+        fromX: fromVec.x,
+        fromY: fromVec.y,
+        fromZ: fromVec.z,
+        toX: toVec.x,
+        toY: toVec.y,
+        toZ: toVec.z,
+        speed: 22.0,
+        colorHex,
+        coreHex: '#fffbeb',
+        length: 1.45,
+        thickness: 0.048
       });
-      const mesh = new THREE.Mesh(sharedTracerGeo, mat);
-      mesh.position.copy(fromVec);
-      mesh.lookAt(toVec);
-      mesh.rotateY(Math.PI / 2);
-      fxGroup.add(mesh);
-      activeTracers.push({
-        mesh,
-        mat,
-        from: fromVec.clone(),
-        to: toVec.clone(),
-        progress: 0,
-        speed: 3.4 + Math.random() * 1.1
-      });
-      volleySys.spawnVolleyBurst({
+      combatVfx.spawnMuzzleBlast({
         x: fromVec.x,
-        y: fromVec.y + 0.06,
+        y: fromVec.y + 0.05,
         z: fromVec.z,
         dirX: toVec.x - fromVec.x,
         dirY: toVec.y - fromVec.y + 0.08,
         dirZ: toVec.z - fromVec.z,
-        scale: 0.62,
-        isCannon: false
-      });
-      smokeSys.spawnSmoke({
-        x: fromVec.x,
-        y: fromVec.y + 0.08,
-        z: fromVec.z,
-        vx: (toVec.x - fromVec.x) * 0.07,
-        vy: 0.42 + Math.random() * 0.35,
-        vz: (Math.random() - 0.5) * 0.25,
-        scale: 0.44,
-        grow: 0.85,
-        life: 1.65,
-        flash: true,
-        flashHex: '#f59e0b',
-        colorHex: '#e2e8f0',
-        maxOpacity: 0.46
+        scale: 0.72,
+        isCannon: false,
+        smokeColor: '#e2e8f0'
       });
     };
 
@@ -2513,15 +2495,16 @@ export default function GorgeCutaway3DViewport({
       muzzleFlashLight.position.set(mx + dirX * 0.4, my + 0.35, mz);
       muzzleFlashLight.color.set('#fde047');
       muzzleFlashLight.intensity = 10.5;
-      volleySys.spawnVolleyBurst({
+      combatVfx.spawnMuzzleBlast({
         x: mx + dirX * 0.28,
         y: my + 0.14,
         z: mz,
         dirX,
         dirY: 0.24,
         dirZ: 0,
-        scale: 1.05,
-        isCannon: true
+        scale: 1.25,
+        isCannon: true,
+        smokeColor: '#e2e8f0'
       });
 
       for (let s = 0; s < 7; s++) {
@@ -2566,6 +2549,14 @@ export default function GorgeCutaway3DViewport({
       impactBlastLight.position.set(ix, iy + 0.4, iz + 0.6);
       impactBlastLight.color.set(isCamouflet ? '#f97316' : isCliffHit ? '#ef4444' : '#fbbf24');
       impactBlastLight.intensity = isCamouflet ? 15.0 : 9.0;
+      combatVfx.spawnBattleExplosion({
+        x: ix,
+        y: iy + 0.08,
+        z: iz,
+        scale: isCamouflet ? 1.55 : isCliffHit ? 0.95 : 1.15,
+        colorHex: isCamouflet ? '#f97316' : isCliffHit ? '#ef4444' : '#fbbf24',
+        isCamouflet
+      });
       gorgeArcSys.spawnImpactShockwave({
         x: ix,
         y: iy,
@@ -2717,12 +2708,14 @@ export default function GorgeCutaway3DViewport({
         );
         if (shotType === 'convoy_strike') {
           const cy = sampleHeightAt(wag0.x, wag0.z);
+          combatVfx.spawnMeleeClash({ x: wag0.x, y: cy + 0.12, z: wag0.z, count: 6, radius: 1.4 });
           spawnImpactExplosionFX(wag0.x, cy + 0.55, wag0.z, 'camouflet');
           spawnImpactExplosionFX(wag1.x, sampleHeightAt(wag1.x, wag1.z) + 0.55, wag1.z, 'camouflet');
           spawnBattleCallout(wag0.x, cy + 1.65, wag0.z, baseMeta);
           animState.cameraShake = 0.36;
           return;
         }
+        combatVfx.spawnMeleeClash({ x: primaryBatteryX, y: batteryY + 0.12, z: primaryBatteryZ, count: 7, radius: 1.6 });
         sapZigZag.forEach(([zx, zz], idx) => {
           const zy = sampleHeightAt(zx, zz);
           if (idx % 2 === 0) {
@@ -3467,11 +3460,25 @@ export default function GorgeCutaway3DViewport({
 
       heroRefs.forEach((hr, idx) => {
         hr.position.y = hr.userData.baseY;
-        updateGlbArticulation(hr, { elapsed: tSec, dt, phase: idx * 1.9, moving: false, selected: true });
+        updateGlbArticulation(hr, {
+          elapsed: tSec,
+          dt,
+          phase: idx * 1.9,
+          moving: false,
+          selected: true,
+          chargePulse: muridAnimUniforms.uChargePulse.value
+        });
       });
 
       marchSupportRefs.forEach((mr, idx) => {
-        updateGlbArticulation(mr, { elapsed: tSec, dt, phase: idx * 1.3, moving: idx === 0 });
+        updateGlbArticulation(mr, {
+          elapsed: tSec,
+          dt,
+          phase: idx * 1.3,
+          moving: idx === 0,
+          volleyPulse: Math.max(muridAnimUniforms.uVolleyPulse.value, impAnimUniforms.uVolleyPulse.value),
+          chargePulse: muridAnimUniforms.uChargePulse.value
+        });
       });
 
       const clampedRiverZ = Math.max(-14, Math.min(14, lookZ));
@@ -3499,18 +3506,6 @@ export default function GorgeCutaway3DViewport({
           camoufletShockRing.scale.setScalar(0.4 + prog * 4.8);
           camoufletShockMat.opacity = (1 - prog) * 0.9;
         }
-      }
-
-      for (let tr = activeTracers.length - 1; tr >= 0; tr--) {
-        const item = activeTracers[tr];
-        item.progress += dt * item.speed;
-        if (item.progress >= 1) {
-          fxGroup.remove(item.mesh);
-          item.mat.dispose();
-          activeTracers.splice(tr, 1);
-          continue;
-        }
-        item.mesh.position.lerpVectors(item.from, item.to, item.progress);
       }
 
       for (let s = activeShells.length - 1; s >= 0; s--) {
@@ -3563,7 +3558,7 @@ export default function GorgeCutaway3DViewport({
       }
 
       smokeSys.update(dt, camera, -0.22, 0.08);
-      volleySys.update(dt);
+      combatVfx.update(dt);
       gorgeArcSys.update(dt, tSec);
 
       // 7. Прицельные дуги мортиры и единорога (перестраиваются ТОЛЬКО при изменении угла наводки — 0 лишних GPU-буферов!)
@@ -3725,14 +3720,13 @@ export default function GorgeCutaway3DViewport({
       dom.removeEventListener('contextmenu', onContext);
       dom.removeEventListener('wheel', onWheel);
       smokeSys.dispose();
-      volleySys.dispose();
+      combatVfx.dispose();
       gorgeArcSys.dispose();
       gorgeAtmDrift.dispose();
       precipSys.dispose();
       powderSmokeTex.dispose();
       mistTex.dispose();
       activeShells.forEach((sh) => sh.mat.dispose());
-      activeTracers.forEach((tr) => tr.mat.dispose());
       eaglesGroup.children.forEach(disposePhotorealEagleInstance);
       heroRefs.forEach(disposePhotorealCavalryInstance);
       Object.values(cannonRefs).forEach((c) => c && disposePhotorealCorpsInstance(c));
@@ -3742,7 +3736,6 @@ export default function GorgeCutaway3DViewport({
       disposableBattleGeos.forEach((g) => g.dispose());
       disposableBattleMats.forEach((m) => m.dispose());
       sharedShellGeo.dispose();
-      sharedTracerGeo.dispose();
       gorgeSkyDome.geometry.dispose();
       gorgeSkyDome.material.dispose();
       outerValleyMesh.geometry.dispose();

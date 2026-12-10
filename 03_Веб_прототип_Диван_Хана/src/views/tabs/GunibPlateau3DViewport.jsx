@@ -58,9 +58,9 @@ import {
   createOrnateBannerMesh,
   createSeasonalAtmosphereDriftSystem,
   createSiegeBallisticArcSystem,
-  createVolleyBurstSystem,
   updateOrnateBanners
 } from '../shared/caucasusEnvironmentalLife3D.js';
+import { createCombatVFXSystem } from '../shared/caucasusCombatVFX3D.js';
 import {
   applyBattleTerrainPBRShader,
   createGorgeStrataBumpCanvas,
@@ -1526,10 +1526,15 @@ export default function GunibPlateau3DViewport({
       smokeTex: powderSmokeTex,
       maxParticles: 240
     });
-    const volleySys = createVolleyBurstSystem({
+    const combatVfx = createCombatVFXSystem({
       parentGroup: vfxGroup,
-      maxFlashes: 24,
-      maxSparks: 120
+      smokeSys,
+      maxTracers: 56,
+      maxSlashes: 24,
+      maxBlasts: 14,
+      maxMuzzles: 24,
+      maxSparks: 190,
+      enableFlashLight: true
     });
     const arcSys = createSiegeBallisticArcSystem({
       parentGroup: vfxGroup,
@@ -1537,6 +1542,11 @@ export default function GunibPlateau3DViewport({
       maxShockwaves: 12,
       maxAmbientArcs: 0
     });
+    const combatShakeTmp = new THREE.Vector3();
+    let gunibVolleyTimer = 0;
+    let gunibChargeTimer = 0;
+    let gunibRecoilTimer = 0;
+    let ambientSkirmishCd = 1.4;
     const driftSys = createSeasonalAtmosphereDriftSystem({
       parentGroup: scene,
       spanX: 34,
@@ -1604,12 +1614,22 @@ export default function GunibPlateau3DViewport({
 
       if (kind === 'gunib_avalanche') {
         spawnAvalanche(origin, targetPos);
+        gunibVolleyTimer = Math.max(gunibVolleyTimer, 0.95);
+        gunibChargeTimer = Math.max(gunibChargeTimer, 1.35);
+        combatVfx.spawnBattleExplosion({
+          x: targetPos[0],
+          y: targetPos[1] + 0.75,
+          z: targetPos[2],
+          scale: 2.25,
+          colorHex: '#f97316',
+          isCamouflet: true
+        });
         for (let i = 0; i < 6; i++) {
           smokeSys.spawnSmoke({
             x: targetPos[0] + (Math.random() - 0.5) * 2.2,
             y: targetPos[1] + 0.5,
             z: targetPos[2] + (Math.random() - 0.5) * 2.2,
-            scale: 1.15,
+            scale: 1.2,
             colorHex: '#c9bc9f',
             flash: i === 0
           });
@@ -1618,64 +1638,100 @@ export default function GunibPlateau3DViewport({
           x: targetPos[0],
           y: targetPos[1] + 0.25,
           z: targetPos[2],
-          color: 0xd97706,
+          colorHex: '#d97706',
           maxRadius: 3.8,
           life: 0.9
         });
       } else if (kind === 'gunib_canister') {
+        gunibRecoilTimer = 0.85;
+        gunibVolleyTimer = Math.max(gunibVolleyTimer, 1.0);
         arcSys.spawnShellArc({
           from: { x: origin[0], y: origin[1] + 0.65, z: origin[2] },
           to: { x: targetPos[0], y: targetPos[1] + 0.4, z: targetPos[2] },
           apex: 2.6,
           duration: 0.72,
-          color: 0xfb923c
+          colorHex: '#fb923c'
         });
-        volleySys.spawnVolleyBurst({
+        combatVfx.spawnMuzzleBlast({
           x: origin[0],
-          y: origin[1] + 0.65,
+          y: origin[1] + 0.95,
           z: origin[2],
           dirX: targetPos[0] - origin[0],
           dirY: targetPos[1] - origin[1],
           dirZ: targetPos[2] - origin[2],
-          count: 8,
-          color: 0xfb923c
+          scale: 2.15,
+          isCannon: true
         });
-        for (let i = 0; i < 6; i++) {
-          smokeSys.spawnSmoke({
-            x: targetPos[0] + (Math.random() - 0.5) * 1.8,
-            y: targetPos[1] + 0.5,
-            z: targetPos[2] + (Math.random() - 0.5) * 1.8,
-            scale: 1.25,
-            colorHex: '#4b433b',
-            flash: i < 2
+        for (let ti = 0; ti < 6; ti++) {
+          const spreadX = (ti - 2.5) * 0.52 + (Math.random() - 0.5) * 0.35;
+          const spreadZ = (Math.random() - 0.5) * 1.05;
+          combatVfx.spawnTracer({
+            fromX: origin[0],
+            fromY: origin[1] + 0.95,
+            fromZ: origin[2],
+            toX: targetPos[0] + spreadX,
+            toY: targetPos[1] + 0.65 + (Math.random() - 0.5) * 0.25,
+            toZ: targetPos[2] + spreadZ,
+            speed: 17 + Math.random() * 4,
+            colorHex: '#fb923c',
+            coreHex: '#fffbeb',
+            length: 2.35,
+            thickness: 0.095,
+            onImpact: ti === 2
+              ? () => {
+                  combatVfx.spawnBattleExplosion({
+                    x: targetPos[0],
+                    y: targetPos[1] + 0.65,
+                    z: targetPos[2],
+                    scale: 2.2,
+                    colorHex: '#f97316'
+                  });
+                }
+              : null
           });
         }
         arcSys.spawnImpactShockwave({
           x: targetPos[0],
           y: targetPos[1] + 0.25,
           z: targetPos[2],
-          color: 0xfb7185,
+          colorHex: '#fb7185',
           maxRadius: 3.4,
           life: 0.85
         });
       } else {
-        volleySys.spawnVolleyBurst({
+        gunibVolleyTimer = 1.05;
+        gunibChargeTimer = Math.max(gunibChargeTimer, 1.15);
+        combatVfx.spawnMuzzleBlast({
           x: origin[0],
-          y: origin[1] + 0.6,
+          y: origin[1] + 0.92,
           z: origin[2],
           dirX: targetPos[0] - origin[0],
           dirY: targetPos[1] - origin[1],
           dirZ: targetPos[2] - origin[2],
-          count: 10,
-          color: 0xfbbf24
+          scale: 1.75,
+          isCannon: false
         });
-        smokeSys.spawnSmoke({
-          x: origin[0],
-          y: origin[1] + 0.65,
-          z: origin[2],
-          scale: 0.95,
-          colorHex: '#d8d3c8',
-          flash: true
+        for (let ti = 0; ti < 5; ti++) {
+          combatVfx.spawnTracer({
+            fromX: origin[0] + (Math.random() - 0.5) * 0.5,
+            fromY: origin[1] + 0.92,
+            fromZ: origin[2] + (Math.random() - 0.5) * 0.5,
+            toX: targetPos[0] + (Math.random() - 0.5) * 1.1,
+            toY: targetPos[1] + 0.68,
+            toZ: targetPos[2] + (Math.random() - 0.5) * 1.1,
+            speed: 18 + Math.random() * 4,
+            colorHex: '#fde047',
+            coreHex: '#fffbeb',
+            length: 2.1,
+            thickness: 0.082
+          });
+        }
+        combatVfx.spawnMeleeClash({
+          x: targetPos[0],
+          y: targetPos[1] + 0.9,
+          z: targetPos[2],
+          count: 5,
+          radius: 1.85
         });
       }
 
@@ -1775,7 +1831,47 @@ export default function GunibPlateau3DViewport({
         curCam.panZ + Math.cos(curCam.yaw) * Math.cos(curCam.pitch) * dist
       );
       camera.lookAt(curCam.panX, targetBaseY, curCam.panZ);
+      combatVfx.getCameraShakeOffset(combatShakeTmp);
+      camera.position.add(combatShakeTmp);
       skyMesh.position.copy(camera.position);
+
+      gunibVolleyTimer = Math.max(0, gunibVolleyTimer - dt * 1.65);
+      gunibChargeTimer = Math.max(0, gunibChargeTimer - dt * 0.95);
+      gunibRecoilTimer = Math.max(0, gunibRecoilTimer - dt * 2.1);
+
+      ambientSkirmishCd -= dt;
+      if (ambientSkirmishCd <= 0 && dt > 0) {
+        ambientSkirmishCd = 1.85 + Math.random() * 1.15;
+        const rimOrigin = getGunibSectorWorldPos(Math.random() < 0.5 ? 'gates' : 'cliff_trail');
+        const colIdx = Math.floor(Math.random() * Math.max(1, columnMeshes.length));
+        const targetCol = columnMeshes[colIdx];
+        const tx = targetCol ? targetCol.group.position.x : rimOrigin[0] + 4.5;
+        const ty = targetCol ? targetCol.group.position.y + 0.65 : rimOrigin[1] - 0.5;
+        const tz = targetCol ? targetCol.group.position.z : rimOrigin[2] + 4.5;
+        combatVfx.spawnMuzzleBlast({
+          x: rimOrigin[0],
+          y: rimOrigin[1] + 0.68,
+          z: rimOrigin[2],
+          dirX: tx - rimOrigin[0],
+          dirY: ty - rimOrigin[1],
+          dirZ: tz - rimOrigin[2],
+          scale: 0.95,
+          isCannon: false
+        });
+        combatVfx.spawnTracer({
+          fromX: rimOrigin[0],
+          fromY: rimOrigin[1] + 0.68,
+          fromZ: rimOrigin[2],
+          toX: tx + (Math.random() - 0.5) * 0.8,
+          toY: ty,
+          toZ: tz + (Math.random() - 0.5) * 0.8,
+          speed: 19,
+          colorHex: '#fde047',
+          coreHex: '#fffbeb',
+          length: 1.25,
+          thickness: 0.042
+        });
+      }
 
       // Динамический свет и купол неба по выбранному времени суток / погоде
       const lm = lightingModeRef.current;
@@ -1861,7 +1957,9 @@ export default function GunibPlateau3DViewport({
           elapsed,
           dt,
           phase: i * 1.3,
-          moving: !col.repelled && (col.distance ?? 100) > 2
+          moving: !col.repelled && (col.distance ?? 100) > 2,
+          volleyPulse: Math.min(1, gunibVolleyTimer * 0.7),
+          chargePulse: Math.min(1, gunibChargeTimer * 0.85)
         });
       }
 
@@ -1882,14 +1980,37 @@ export default function GunibPlateau3DViewport({
         updatePhotorealGoldenEagle(eg.obj, elapsed, idx === 0 ? sunDirTmp : null);
       });
       updateOrnateBanners(banners, elapsed, 1.15);
+      const curVolley = Math.min(1, gunibVolleyTimer);
+      const curCharge = Math.min(1, gunibChargeTimer);
+      const curRecoil = Math.min(1, gunibRecoilTimer);
       gunibHeroes.forEach((h) =>
-        updatePhotorealCavalry(h.mesh, { elapsed, dt, phase: h.phase, moving: false })
+        updatePhotorealCavalry(h.mesh, {
+          elapsed,
+          dt,
+          phase: h.phase,
+          moving: curCharge > 0.15,
+          chargePulse: curCharge
+        })
       );
       gunibCannons.forEach((g, idx) =>
-        updatePhotorealCorpsAsset(g, { elapsed, dt, phase: idx * 1.4, moving: false })
+        updatePhotorealCorpsAsset(g, {
+          elapsed,
+          dt,
+          phase: idx * 1.4,
+          moving: false,
+          recoil: curRecoil,
+          volleyPulse: curVolley
+        })
       );
       muridSquads.forEach((sq, idx) =>
-        updatePhotorealCorpsAsset(sq, { elapsed, dt, phase: idx * 1.1, moving: false })
+        updatePhotorealCorpsAsset(sq, {
+          elapsed,
+          dt,
+          phase: idx * 1.1,
+          moving: curCharge > 0.15,
+          volleyPulse: curVolley,
+          chargePulse: curCharge
+        })
       );
       gunibHeroForest.update(elapsed, { windStrength: 0.032, sunDir: sunLight.position });
       gunibOuterForest.update(elapsed, { windStrength: 0.022, sunDir: sunLight.position });
@@ -1962,7 +2083,7 @@ export default function GunibPlateau3DViewport({
       }
 
       smokeSys.update(dt, camera, 0.26, 0.05);
-      volleySys.update(dt);
+      combatVfx.update(dt);
       arcSys.update(dt, elapsed);
       driftSys.update(elapsed, {
         seasonPhase: 'autumn',
@@ -2010,6 +2131,10 @@ export default function GunibPlateau3DViewport({
       muridSquads.forEach((s) => disposePhotorealCorpsInstance(s));
       Object.values(columnMeshes).forEach((e) => disposePhotorealCorpsInstance(e.impCol));
       birchCrownMat.userData?.customDepthMaterial?.dispose?.();
+      combatVfx.dispose();
+      smokeSys.dispose();
+      arcSys.dispose();
+      driftSys.dispose();
       gunibOuterForest.dispose();
       gunibHeroForest.dispose();
       gunibUndergrowthPack.dispose();

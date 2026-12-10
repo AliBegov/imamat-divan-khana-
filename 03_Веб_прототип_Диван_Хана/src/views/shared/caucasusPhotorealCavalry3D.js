@@ -953,7 +953,7 @@ function updateDynamicReinMesh(reinMesh, pStart, pEnd, segs, sagAmt) {
 
 export function updatePhotorealCavalry(
   rootObj,
-  { dt = null, elapsed = 0, phase = 0, moving = false, selected = false, slopePitch = 0, slopeRoll = 0 } = {}
+  { dt = null, elapsed = 0, phase = 0, moving = false, selected = false, slopePitch = 0, slopeRoll = 0, chargePulse = 0 } = {}
 ) {
   const rig = rootObj?.userData?.photorealCavalryRig;
   if (!rig) return;
@@ -964,7 +964,7 @@ export function updatePhotorealCavalry(
   rig.contactShadow.rotation.z = slopeRoll;
 
   if (rig.studioHeroState?.ready) {
-    updateStudioHeroState(rig.studioHeroState, { dt, elapsed, phase, moving });
+    updateStudioHeroState(rig.studioHeroState, { dt, elapsed, phase, moving, chargePulse });
     return;
   }
 

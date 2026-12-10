@@ -85,6 +85,7 @@ import {
   createSiegeBallisticArcSystem,
   scatterMossyScreeTalus
 } from '../shared/caucasusEnvironmentalLife3D.js';
+import { createCombatVFXSystem } from '../shared/caucasusCombatVFX3D.js';
 import {
   resolveHudWeatherPillMeta,
   selectPrimary3DHotspot,
@@ -1874,6 +1875,18 @@ export default function CaucasusTable3DViewport({
       maxShockwaves: 16,
       maxAmbientArcs: 6
     });
+    const combatVfx = createCombatVFXSystem({
+      parentGroup: fxLayer,
+      smokeSys,
+      maxTracers: 48,
+      maxSlashes: 18,
+      maxBlasts: 16,
+      maxMuzzles: 22,
+      maxSparks: 180,
+      enableFlashLight: false
+    });
+    const tableCombatShakeTmp = new THREE.Vector3();
+    let tableVolleyPulse = 0;
     const seasonalDriftSys = createSeasonalAtmosphereDriftSystem({
       parentGroup: fxLayer,
       spanX: 66,
@@ -1893,9 +1906,35 @@ export default function CaucasusTable3DViewport({
     const activeTableShells = [];
 
     const fireArtilleryArc3D = (fromW, toW, isFriendly = true) => {
+      tableVolleyPulse = 1.0;
       salvoFlashLight.position.set(fromW.wx, fromW.wy + 0.85, fromW.wz);
       salvoFlashLight.color.set('#fde047');
       salvoFlashLight.intensity = 6.5;
+      combatVfx.spawnMuzzleBlast({
+        x: fromW.wx,
+        y: fromW.wy + 0.56,
+        z: fromW.wz,
+        dirX: toW.wx - fromW.wx,
+        dirY: toW.wy - fromW.wy,
+        dirZ: toW.wz - fromW.wz,
+        scale: 1.25,
+        isCannon: true
+      });
+      for (let ti = 0; ti < 2; ti++) {
+        combatVfx.spawnTracer({
+          fromX: fromW.wx + (ti - 0.5) * 0.25,
+          fromY: fromW.wy + 0.58,
+          fromZ: fromW.wz + (ti - 0.5) * 0.25,
+          toX: toW.wx + (Math.random() - 0.5) * 0.7,
+          toY: toW.wy + 0.45,
+          toZ: toW.wz + (Math.random() - 0.5) * 0.7,
+          speed: 17.5 + ti * 2.5,
+          colorHex: isFriendly ? '#fde047' : '#fb7185',
+          coreHex: '#fffbeb',
+          length: 1.35,
+          thickness: 0.048
+        });
+      }
 
       for (let i = 0; i < 14; i++) {
         smokeSys.spawnSmoke({
@@ -3889,6 +3928,20 @@ export default function CaucasusTable3DViewport({
             maxRadius: 1.85,
             life: 0.92
           });
+          combatVfx.spawnBattleExplosion({
+            x: hit.x,
+            y: hit.y + 0.28,
+            z: hit.z,
+            scale: 1.38,
+            colorHex: sh.isFriendly ? '#fb923c' : '#f43f5e'
+          });
+          combatVfx.spawnMeleeClash({
+            x: hit.x,
+            y: hit.y + 0.45,
+            z: hit.z,
+            count: 3,
+            radius: 0.95
+          });
           for (let k = 0; k < 14; k++) {
             smokeSys.spawnSmoke({
               x: hit.x + (Math.random() - 0.5) * 0.52,
@@ -3913,7 +3966,9 @@ export default function CaucasusTable3DViewport({
       }
 
       // 6. Анимация клубящегося порохового дыма, дорожной пыли и светящихся дуг осад
+      tableVolleyPulse = Math.max(0, tableVolleyPulse - dt * 1.5);
       smokeSys.update(dt, camera, 0.28, 0.06);
+      combatVfx.update(dt);
       siegeArcSys.update(dt, elapsed);
 
       // 7. Динамическое физическое освещение и горная погода Кавказа
@@ -4296,6 +4351,8 @@ export default function CaucasusTable3DViewport({
         camera.position.set(camX, camY, camZ);
         camera.lookAt(o.targetX, 1.4, o.targetZ);
       }
+      combatVfx.getCameraShakeOffset(tableCombatShakeTmp);
+      camera.position.addScaledVector(tableCombatShakeTmp, 0.55);
       skyDome.position.copy(camera.position);
 
       updateSpatialBattleScape({
@@ -4461,6 +4518,7 @@ export default function CaucasusTable3DViewport({
       tableHearthSmoke.dispose();
       marchRibbonSys.dispose();
       siegeArcSys.dispose();
+      combatVfx.dispose();
       seasonalDriftSys.dispose();
       riverBoulderGeo.dispose();
       riverBoulderMat.dispose();

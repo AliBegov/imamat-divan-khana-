@@ -274,15 +274,17 @@ export function updateGlbArticulation(
     recoil = 0,
     elevRad = 0,
     slopePitch = 0,
-    slopeRoll = 0
+    slopeRoll = 0,
+    volleyPulse = 0,
+    chargePulse = 0
   } = {}
 ) {
   if (rootObj?.userData?.photorealCavalryRig) {
-    updatePhotorealCavalry(rootObj, { elapsed, dt, phase, moving, selected, slopePitch, slopeRoll });
+    updatePhotorealCavalry(rootObj, { elapsed, dt, phase, moving, selected, slopePitch, slopeRoll, chargePulse });
     return;
   }
   if (rootObj?.userData?.photorealCorpsRig) {
-    updatePhotorealCorpsAsset(rootObj, { elapsed, dt, phase, moving, recoil, elevRad });
+    updatePhotorealCorpsAsset(rootObj, { elapsed, dt, phase, moving, recoil, elevRad, volleyPulse, chargePulse });
     return;
   }
   const rig = rootObj?.userData?.articulationRig;

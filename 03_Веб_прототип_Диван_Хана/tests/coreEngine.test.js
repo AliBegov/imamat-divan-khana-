@@ -15,6 +15,8 @@ import {
   updateStudioConvoyState,
   disposeStudioConvoyState
 } from '../src/views/shared/caucasusStudioConvoy3D.js';
+import { createCombatVFXSystem } from '../src/views/shared/caucasusCombatVFX3D.js';
+import * as THREE from 'three';
 import {
   AKHULGO_REAL_GEODATA,
   decodeAkhulgoRealDem,
@@ -4210,5 +4212,92 @@ test('172. Studio Convoy GLB integration (Imperial biscuit wagons & Imamat mount
     'fallbackGroup.visible = false'
   ]) {
     assert.ok(sharedCode.includes(sym), `caucasusPhotorealColumnsArtillery3D must wire ${sym}`);
+  }
+});
+
+test('173. Combat VFX engine (tracers, muzzle blasts, slash arcs, explosions, shake) & 4-viewport wiring', () => {
+  const parentGroup = new THREE.Group();
+  const smokeCalls = [];
+  const debrisCalls = [];
+  const smokeSys = {
+    spawnSmoke(opts) {
+      smokeCalls.push(opts);
+    },
+    spawnDebris(opts) {
+      debrisCalls.push(opts);
+    }
+  };
+  const vfx = createCombatVFXSystem({
+    parentGroup,
+    smokeSys,
+    maxTracers: 16,
+    maxSlashes: 12,
+    maxBlasts: 8,
+    maxMuzzles: 10,
+    maxSparks: 64,
+    enableFlashLight: true
+  });
+
+  let impactFired = false;
+  vfx.spawnMuzzleBlast({ x: 0, y: 1, z: 0, dirX: 1, dirY: 0, dirZ: 0, isCannon: true, scale: 1.4 });
+  vfx.spawnTracer({
+    fromX: 0,
+    fromY: 1,
+    fromZ: 0,
+    toX: 4,
+    toY: 1,
+    toZ: 0,
+    speed: 20,
+    onImpact: () => {
+      impactFired = true;
+    }
+  });
+  vfx.spawnBladeSlashArc({ x: 2, y: 1, z: 0, yaw: 0.4 });
+  vfx.spawnMeleeClash({ x: 2, y: 1, z: 0, count: 3, radius: 1.0 });
+  vfx.spawnBattleExplosion({ x: 4, y: 1, z: 0, scale: 1.35, isCamouflet: true });
+
+  const shakeVec = new THREE.Vector3();
+  for (let i = 0; i < 20; i++) {
+    vfx.update(0.025);
+  }
+  vfx.getCameraShakeOffset(shakeVec);
+  assert.ok(smokeCalls.length > 0, 'Combat VFX must trigger powder/explosion smoke puffs');
+  assert.ok(debrisCalls.length > 0, 'Combat VFX must trigger explosion debris when supported');
+  assert.equal(impactFired, true, 'Tracer must fire onImpact callback on target arrival');
+  assert.ok(Number.isFinite(shakeVec.x) && Number.isFinite(shakeVec.y), 'Camera shake offset must be finite');
+
+  // Verify partial smokeSys without spawnDebris also succeeds without throwing
+  const bareVfx = createCombatVFXSystem({
+    parentGroup,
+    smokeSys: { spawnSmoke() {} },
+    maxTracers: 4,
+    maxSlashes: 4,
+    maxBlasts: 4,
+    maxMuzzles: 4,
+    maxSparks: 8,
+    enableFlashLight: false
+  });
+  bareVfx.spawnBattleExplosion({ x: 1, y: 1, z: 1, scale: 1.0, isCamouflet: false });
+  bareVfx.update(0.016);
+  bareVfx.dispose();
+
+  vfx.dispose();
+
+  const studioInfantryCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/shared/caucasusStudioInfantry3D.js'),
+    'utf8'
+  );
+  assert.ok(studioInfantryCode.includes('volleyPulse'), 'caucasusStudioInfantry3D must react to volleyPulse');
+  assert.ok(studioInfantryCode.includes('chargePulse'), 'caucasusStudioInfantry3D must react to chargePulse');
+
+  for (const rel of [
+    '03_Веб_прототип_Диван_Хана/src/views/tabs/ForestAmbush3DViewport.jsx',
+    '03_Веб_прототип_Диван_Хана/src/views/tabs/GorgeCutaway3DViewport.jsx',
+    '03_Веб_прототип_Диван_Хана/src/views/tabs/GunibPlateau3DViewport.jsx',
+    '03_Веб_прототип_Диван_Хана/src/views/map/CaucasusTable3DViewport.jsx'
+  ]) {
+    const vpCode = fs.readFileSync(path.join(REPO_ROOT_DIR, rel), 'utf8');
+    assert.ok(vpCode.includes('createCombatVFXSystem'), `${rel} must use createCombatVFXSystem`);
+    assert.ok(vpCode.includes('combatVfx.dispose()'), `${rel} must dispose combatVfx`);
   }
 });

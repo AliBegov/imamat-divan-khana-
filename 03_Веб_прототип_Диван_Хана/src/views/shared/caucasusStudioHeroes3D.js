@@ -216,7 +216,7 @@ export function attachStudioHeroToGroup(
 
 export function updateStudioHeroState(
   state,
-  { dt = null, elapsed = 0, phase = 0, moving = false } = {}
+  { dt = null, elapsed = 0, phase = 0, moving = false, chargePulse = 0 } = {}
 ) {
   if (!state || state.disposed || !state.ready || !state.mixer) return;
 
@@ -238,12 +238,14 @@ export function updateStudioHeroState(
     }
   }
 
+  const isCharging = chargePulse > 0.15;
+  const useGallop = moving || isCharging;
   if (state.idleAction && state.gallopAction && state.idleAction !== state.gallopAction) {
-    const targetMode = moving ? 'gallop' : 'idle';
+    const targetMode = useGallop ? 'gallop' : 'idle';
     if (state.activeMode !== targetMode) {
       state.activeMode = targetMode;
-      const fadeSec = 0.25;
-      if (moving) {
+      const fadeSec = isCharging ? 0.14 : 0.25;
+      if (useGallop) {
         state.gallopAction.enabled = true;
         state.gallopAction.setEffectiveWeight(1);
         state.idleAction.crossFadeTo(state.gallopAction, fadeSec, false);
@@ -253,6 +255,7 @@ export function updateStudioHeroState(
         state.gallopAction.crossFadeTo(state.idleAction, fadeSec, false);
       }
     }
+    state.gallopAction.timeScale = isCharging ? 1.25 : 1.0;
   }
 
   if (stepDt > 0) {

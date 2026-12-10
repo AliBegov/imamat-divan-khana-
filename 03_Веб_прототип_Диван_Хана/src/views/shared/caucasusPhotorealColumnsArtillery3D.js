@@ -1186,14 +1186,14 @@ export function createPhotorealMuridInfantryInstance({
  */
 export function updatePhotorealCorpsAsset(
   rootObj,
-  { elapsed = 0, dt = 0.016, phase = 0, moving = false, recoil = 0, elevRad = 0.08 } = {}
+  { elapsed = 0, dt = 0.016, phase = 0, moving = false, recoil = 0, elevRad = 0.08, volleyPulse = 0, chargePulse = 0 } = {}
 ) {
   const rig = rootObj?.userData?.photorealCorpsRig;
   if (!rig) return;
 
   if (rig.kind === 'column') {
     if (rig.studioInfantryState?.ready) {
-      updateStudioInfantryState(rig.studioInfantryState, { dt, elapsed, phase, moving });
+      updateStudioInfantryState(rig.studioInfantryState, { dt, elapsed, phase, moving, volleyPulse, chargePulse });
       return;
     }
     const stepFreq = 8.6;
