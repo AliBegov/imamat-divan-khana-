@@ -63,6 +63,10 @@ import {
   getDetailedSaklyaAssets
 } from '../shared/caucasusPhotorealFortresses3D.js';
 import {
+  disposeStudioFortressState,
+  updateStudioFortressState
+} from '../shared/caucasusStudioFortresses3D.js';
+import {
   createPhotorealSignalBeaconInstance,
   disposePhotorealNatureInstance,
   updatePhotorealSignalBeacons
@@ -1316,6 +1320,7 @@ export default function GorgeCutaway3DViewport({
     battlefieldStructures.add(saklyaPlinthInst, saklyaStoneInst, saklyaRoofInst, saklyaWinInst);
 
     let akhulgoLandmarksBuilt = null;
+    let saltyLandmarksBuilt = null;
     if (isAkhulgoReal) {
       akhulgoLandmarksBuilt = buildAkhulgoUniqueLandmarks({
         sampleHeightAt,
@@ -1326,14 +1331,14 @@ export default function GorgeCutaway3DViewport({
       });
       battlefieldStructures.add(akhulgoLandmarksBuilt.group);
     } else if (isSaltyReal) {
-      const saltyUnique = buildSaltyUniqueLandmarks({
+      saltyLandmarksBuilt = buildSaltyUniqueLandmarks({
         sampleHeightAt,
         clippingPlanes: [clipPlane],
         pbrPack,
         trackGeo,
         trackMat
       });
-      battlefieldStructures.add(saltyUnique.group);
+      battlefieldStructures.add(saltyLandmarksBuilt.group);
     }
 
     // Наземный дубовый накат блиндажа у подножия главной цитадели (число слоёв = blindageLayers)
@@ -3481,6 +3486,20 @@ export default function GorgeCutaway3DViewport({
         });
       });
 
+      const studioSeason = curWeather === 'snow' ? 'winter' : curWeather === 'rain' ? 'autumn' : 'summer';
+      if (akhulgoLandmarksBuilt?.studioMosqueState) {
+        updateStudioFortressState(akhulgoLandmarksBuilt.studioMosqueState, {
+          timeOfDay: 'day',
+          seasonPhase: studioSeason
+        });
+      }
+      if (saltyLandmarksBuilt?.studioMosqueState) {
+        updateStudioFortressState(saltyLandmarksBuilt.studioMosqueState, {
+          timeOfDay: 'day',
+          seasonPhase: studioSeason
+        });
+      }
+
       const clampedRiverZ = Math.max(-14, Math.min(14, lookZ));
       updateSpatialBattleScape({
         enabled: audioActive,
@@ -3732,6 +3751,12 @@ export default function GorgeCutaway3DViewport({
       Object.values(cannonRefs).forEach((c) => c && disposePhotorealCorpsInstance(c));
       marchSupportRefs.forEach(disposePhotorealCorpsInstance);
       fortressArchRefs.forEach(disposePhotorealFortressInstance);
+      if (akhulgoLandmarksBuilt?.studioMosqueState) {
+        disposeStudioFortressState(akhulgoLandmarksBuilt.studioMosqueState);
+      }
+      if (saltyLandmarksBuilt?.studioMosqueState) {
+        disposeStudioFortressState(saltyLandmarksBuilt.studioMosqueState);
+      }
       gorgeBeaconGroup.children.forEach(disposePhotorealNatureInstance);
       disposableBattleGeos.forEach((g) => g.dispose());
       disposableBattleMats.forEach((m) => m.dispose());

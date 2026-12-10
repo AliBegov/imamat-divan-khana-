@@ -15,6 +15,12 @@ import {
   updateStudioConvoyState,
   disposeStudioConvoyState
 } from '../src/views/shared/caucasusStudioConvoy3D.js';
+import {
+  STUDIO_FORTRESS_URLS,
+  attachStudioFortressToGroup,
+  updateStudioFortressState,
+  disposeStudioFortressState
+} from '../src/views/shared/caucasusStudioFortresses3D.js';
 import { createCombatVFXSystem } from '../src/views/shared/caucasusCombatVFX3D.js';
 import * as THREE from 'three';
 import {
@@ -4299,5 +4305,55 @@ test('173. Combat VFX engine (tracers, muzzle blasts, slash arcs, explosions, sh
     const vpCode = fs.readFileSync(path.join(REPO_ROOT_DIR, rel), 'utf8');
     assert.ok(vpCode.includes('createCombatVFXSystem'), `${rel} must use createCombatVFXSystem`);
     assert.ok(vpCode.includes('combatVfx.dispose()'), `${rel} must dispose combatVfx`);
+  }
+});
+
+test('174. Studio Caucasus Architecture & Fortifications GLB integration (Tower, Salty Mosque, Imperial Star, Imamat Capital)', () => {
+  assert.equal(STUDIO_FORTRESS_URLS.tower, './models/Fortress_Vainakh_Tower_Studio_v1.glb');
+  assert.equal(STUDIO_FORTRESS_URLS.mosque, './models/Fortress_Salty_Mosque_Studio_v1.glb');
+  assert.equal(STUDIO_FORTRESS_URLS.imperial, './models/Fortress_Imperial_Bastion_Studio_v1.glb');
+  assert.equal(STUDIO_FORTRESS_URLS.capital, './models/Fortress_Imamat_Capital_Studio_v1.glb');
+
+  for (const rel of [
+    'public/models/Fortress_Vainakh_Tower_Studio_v1.glb',
+    'public/models/Fortress_Salty_Mosque_Studio_v1.glb',
+    'public/models/Fortress_Imperial_Bastion_Studio_v1.glb',
+    'public/models/Fortress_Imamat_Capital_Studio_v1.glb'
+  ]) {
+    const absPath = path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана', rel);
+    assert.ok(fs.existsSync(absPath), `Missing studio fortress GLB: ${rel}`);
+    assert.ok(fs.statSync(absPath).size > 500_000, `Studio fortress GLB too small: ${rel}`);
+  }
+
+  // Node safety check: attach/update/dispose must cleanly no-op without window
+  const dummyState = attachStudioFortressToGroup({}, 'imperial');
+  assert.equal(dummyState.ready, false);
+  updateStudioFortressState(dummyState, { timeOfDay: 'night', seasonPhase: 'winter' });
+  disposeStudioFortressState(dummyState);
+  assert.equal(dummyState.disposed, true);
+
+  const fortressesCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/shared/caucasusPhotorealFortresses3D.js'),
+    'utf8'
+  );
+  for (const sym of [
+    'attachStudioFortressToGroup',
+    'updateStudioFortressState',
+    'disposeStudioFortressState',
+    'studioFortressState',
+    'fallbackGroup.visible = false',
+    'flagAnchorPos'
+  ]) {
+    assert.ok(fortressesCode.includes(sym), `caucasusPhotorealFortresses3D must wire ${sym}`);
+  }
+
+  for (const rel of [
+    '03_Веб_прототип_Диван_Хана/src/views/tabs/saltyFortress3D.js',
+    '03_Веб_прототип_Диван_Хана/src/views/tabs/akhulgoFortress3D.js',
+    '03_Веб_прототип_Диван_Хана/src/views/tabs/GunibPlateau3DViewport.jsx'
+  ]) {
+    const code = fs.readFileSync(path.join(REPO_ROOT_DIR, rel), 'utf8');
+    assert.ok(code.includes('attachStudioFortressToGroup'), `${rel} must integrate studio mosque GLB`);
+    assert.ok(code.includes('mosqueFallbackGrp.visible = false'), `${rel} must hide fallback on studio load`);
   }
 });

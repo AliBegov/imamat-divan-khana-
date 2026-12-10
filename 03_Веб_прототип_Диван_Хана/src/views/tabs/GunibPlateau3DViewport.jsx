@@ -49,6 +49,11 @@ import {
   disposePhotorealFortressInstance
 } from '../shared/caucasusPhotorealFortresses3D.js';
 import {
+  attachStudioFortressToGroup,
+  disposeStudioFortressState,
+  updateStudioFortressState
+} from '../shared/caucasusStudioFortresses3D.js';
+import {
   createPhotorealCavalryInstance,
   updatePhotorealCavalry,
   disposePhotorealCavalryInstance
@@ -819,6 +824,8 @@ export default function GunibPlateau3DViewport({
     mosquePlinth.castShadow = true;
     mosquePlinth.receiveShadow = true;
     mosqueGroup.add(mosquePlinth);
+    const mosqueFallbackGrp = new THREE.Group();
+    mosqueGroup.add(mosqueFallbackGrp);
     const mosqueHall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.25, 1.52, 1.68)), stoneWallMat);
     mosqueHall.position.y = 0.62;
     mosqueHall.castShadow = true;
@@ -834,7 +841,7 @@ export default function GunibPlateau3DViewport({
     [-0.68, 0.0, 0.68].forEach((ax) => {
       const win = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.32, 0.48, 0.08)), windowGlowMat);
       win.position.set(ax, 0.72, 0.85);
-      mosqueGroup.add(win);
+      mosqueFallbackGrp.add(win);
     });
     const minaretBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.64, 0.95, 0.64)), stoneWallMat);
     minaretBase.position.set(-1.08, 0.35, 0.62);
@@ -849,7 +856,7 @@ export default function GunibPlateau3DViewport({
     minaretCap.castShadow = true;
     const minaretFinial = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.02, 0.03, 0.38, 6)), crescentGoldMat);
     minaretFinial.position.set(-1.08, 3.84, 0.62);
-    mosqueGroup.add(
+    mosqueFallbackGrp.add(
       mosqueHall,
       mosqueCornice,
       mosqueDome,
@@ -860,6 +867,15 @@ export default function GunibPlateau3DViewport({
       minaretCap,
       minaretFinial
     );
+    const mosqueStudioHost = new THREE.Group();
+    mosqueGroup.add(mosqueStudioHost);
+    const gunibMosqueStudioState = attachStudioFortressToGroup(mosqueStudioHost, 'mosque', {
+      scale: 0.35,
+      yOffset: -0.05,
+      onReady: () => {
+        mosqueFallbackGrp.visible = false;
+      }
+    });
     landmarkGroup.add(mosqueGroup);
 
     // Знаменитая Беседка Шамиля (ротонда на поляне Верхнего Гуниба — 25 августа 1859 г.)
@@ -1875,6 +1891,10 @@ export default function GunibPlateau3DViewport({
 
       // Динамический свет и купол неба по выбранному времени суток / погоде
       const lm = lightingModeRef.current;
+      updateStudioFortressState(gunibMosqueStudioState, {
+        timeOfDay: lm === 'night' ? 'night' : lm === 'mist' ? 'sunset' : 'day',
+        seasonPhase: 'autumn'
+      });
       if (lm === 'night') {
         sunLight.color.setHex(0x7ca2e8);
         sunLight.intensity = 0.92;
@@ -2126,6 +2146,7 @@ export default function GunibPlateau3DViewport({
       eagles.forEach((eg) => disposePhotorealEagleInstance(eg.obj));
       disposePhotorealFortressInstance(gunibTower);
       disposePhotorealFortressInstance(mayakTower);
+      disposeStudioFortressState(gunibMosqueStudioState);
       gunibCannons.forEach((g) => disposePhotorealCorpsInstance(g));
       gunibHeroes.forEach((h) => disposePhotorealCavalryInstance(h.mesh));
       muridSquads.forEach((s) => disposePhotorealCorpsInstance(s));

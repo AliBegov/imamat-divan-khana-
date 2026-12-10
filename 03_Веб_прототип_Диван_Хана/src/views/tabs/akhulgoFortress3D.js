@@ -7,6 +7,7 @@
 //  • Южная и восточная осадные батареи генерала П. Х. Граббе
 import * as THREE from 'three';
 import { AKHULGO_REAL_GEODATA } from '../../data/akhulgoRealGeoData.js';
+import { attachStudioFortressToGroup } from '../shared/caucasusStudioFortresses3D.js';
 
 export const AKHULGO_CAMERA_PRESETS = Object.freeze({
   // Юго-западный панорамный ракурс: чётко разводит Старое Ахульго (слева), мост над Ашильтинкой (центр),
@@ -463,11 +464,14 @@ export function buildAkhulgoUniqueLandmarks({
   mosquePlinth.receiveShadow = true;
   mosqueGrp.add(mosquePlinth);
 
+  const mosqueFallbackGrp = new THREE.Group();
+  mosqueGrp.add(mosqueFallbackGrp);
+
   const hallMesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.18, 0.88, 1.02)), limestoneWallMat);
   hallMesh.position.y = 0.44;
   hallMesh.castShadow = true;
   hallMesh.receiveShadow = true;
-  mosqueGrp.add(hallMesh);
+  mosqueFallbackGrp.add(hallMesh);
 
   const domeMesh = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.46, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)),
@@ -475,21 +479,34 @@ export function buildAkhulgoUniqueLandmarks({
   );
   domeMesh.position.y = 0.84;
   domeMesh.castShadow = true;
-  mosqueGrp.add(domeMesh);
+  mosqueFallbackGrp.add(domeMesh);
 
   // Восьмигранный аварский минарет с золочёным полумесяцем-навершием
   const minShaft = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.15, 0.21, 1.85, 8)), limestoneWallMat);
   minShaft.position.set(-0.56, 0.92, -0.42);
   minShaft.castShadow = true;
-  mosqueGrp.add(minShaft);
+  mosqueFallbackGrp.add(minShaft);
 
   const minCap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.19, 0.36, 8)), domeMat);
   minCap.position.set(-0.56, 2.02, -0.42);
-  mosqueGrp.add(minCap);
+  mosqueFallbackGrp.add(minCap);
 
   const finial = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.055, 8, 8)), goldMat);
   finial.position.set(-0.56, 2.24, -0.42);
-  mosqueGrp.add(finial);
+  mosqueFallbackGrp.add(finial);
+
+  const mosqueStudioHost = new THREE.Group();
+  mosqueGrp.add(mosqueStudioHost);
+  const studioMosqueState = attachStudioFortressToGroup(mosqueStudioHost, 'mosque', {
+    scale: 0.27,
+    yOffset: -0.04,
+    clippingPlanes,
+    onReady: () => {
+      mosqueFallbackGrp.visible = false;
+    }
+  });
+  mosqueGrp.userData.photorealFortressRig = { studioFortressState: studioMosqueState };
+
   group.add(mosqueGrp);
 
   // -------------------------------------------------------------------------
@@ -540,6 +557,8 @@ export function buildAkhulgoUniqueLandmarks({
 
   return {
     group,
+    mosqueGrp,
+    studioMosqueState,
     bridgeCenter: new THREE.Vector3((ax + bx) * 0.5, deckBaseY + 0.15, (az + bz) * 0.5),
     mosquePos: new THREE.Vector3(mosqueX, mosqueY, mosqueZ),
     surkhaevTopY: surY

@@ -7,6 +7,7 @@
 //  • Северный известняково-сланцевый обрыв Салтинской теснины
 import * as THREE from 'three';
 import { SALTY_REAL_GEODATA } from '../../data/saltyRealGeoData.js';
+import { attachStudioFortressToGroup } from '../shared/caucasusStudioFortresses3D.js';
 
 export const SALTY_CAMERA_PRESETS = Object.freeze({
   // Юго-западная панорама: аул Салты и изумрудная мечеть слева, каньон и мост через Салтинку в центре,
@@ -300,6 +301,9 @@ export function buildSaltyUniqueLandmarks({
   mosquePlinth.receiveShadow = true;
   mosqueGrp.add(mosquePlinth);
 
+  const mosqueFallbackGrp = new THREE.Group();
+  mosqueGrp.add(mosqueFallbackGrp);
+
   const terraceWall = new THREE.Mesh(
     trackGeo(new THREE.BoxGeometry(1.94, 0.24, 1.72)),
     creamLimestoneMat
@@ -307,13 +311,13 @@ export function buildSaltyUniqueLandmarks({
   terraceWall.position.y = -0.02;
   terraceWall.castShadow = true;
   terraceWall.receiveShadow = true;
-  mosqueGrp.add(terraceWall);
+  mosqueFallbackGrp.add(terraceWall);
 
   const hall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.45, 1.02, 1.24)), creamLimestoneMat);
   hall.position.y = 0.51;
   hall.castShadow = true;
   hall.receiveShadow = true;
-  mosqueGrp.add(hall);
+  mosqueFallbackGrp.add(hall);
 
   const dome = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.56, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56)),
@@ -321,24 +325,41 @@ export function buildSaltyUniqueLandmarks({
   );
   dome.position.y = 0.98;
   dome.castShadow = true;
-  mosqueGrp.add(dome);
+  mosqueFallbackGrp.add(dome);
 
   const minaretShaft = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16, 0.22, 2.35, 8)), creamLimestoneMat);
   minaretShaft.position.set(0.68, 1.18, -0.44);
   minaretShaft.castShadow = true;
-  mosqueGrp.add(minaretShaft);
+  mosqueFallbackGrp.add(minaretShaft);
 
   const minaretCap = new THREE.Mesh(
     trackGeo(new THREE.SphereGeometry(0.20, 12, 10)),
     emeraldDomeMat
   );
   minaretCap.position.set(0.68, 2.44, -0.44);
-  mosqueGrp.add(minaretCap);
+  mosqueFallbackGrp.add(minaretCap);
 
   const finial = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.055, 8, 8)), goldMat);
   finial.position.set(0.68, 2.70, -0.44);
-  mosqueGrp.add(finial);
+  mosqueFallbackGrp.add(finial);
+
+  const mosqueStudioHost = new THREE.Group();
+  mosqueGrp.add(mosqueStudioHost);
+  const studioMosqueState = attachStudioFortressToGroup(mosqueStudioHost, 'mosque', {
+    scale: 0.32,
+    yOffset: -0.04,
+    clippingPlanes,
+    onReady: () => {
+      mosqueFallbackGrp.visible = false;
+    }
+  });
+  mosqueGrp.userData.photorealFortressRig = { studioFortressState: studioMosqueState };
 
   group.add(mosqueGrp);
-  return { group, mosquePos: new THREE.Vector3(mx, my, mz) };
+  return {
+    group,
+    mosqueGrp,
+    studioMosqueState,
+    mosquePos: new THREE.Vector3(mx, my, mz)
+  };
 }

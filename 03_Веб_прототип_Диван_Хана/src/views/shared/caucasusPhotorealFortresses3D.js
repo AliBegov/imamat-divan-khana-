@@ -18,6 +18,11 @@
 // ============================================================================
 import * as THREE from 'three';
 import { FORTRESS_PACK_MESHES, FORTRESS_PACK_B64 } from '../../data/fortressesSculptedAssetsData.js';
+import {
+  attachStudioFortressToGroup,
+  disposeStudioFortressState,
+  updateStudioFortressState
+} from './caucasusStudioFortresses3D.js';
 
 let cachedFortressAssets = null;
 
@@ -464,6 +469,44 @@ function makeClip(clippingPlanes) {
   return { disposableClones, mat };
 }
 
+function attachStudioArchitectureVariant(
+  root,
+  fallbackGroup,
+  variant,
+  {
+    castShadow = true,
+    clippingPlanes = null,
+    flagMesh = null,
+    hitSize = [2.2, 2.2, 2.2],
+    disposableClones = []
+  } = {}
+) {
+  const hitGeo = new THREE.BoxGeometry(hitSize[0], hitSize[1], hitSize[2]);
+  hitGeo.translate(0, hitSize[1] * 0.45, 0);
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  const hitProxy = new THREE.Mesh(hitGeo, hitMat);
+  hitProxy.castShadow = false;
+  hitProxy.receiveShadow = false;
+  root.add(hitProxy);
+  disposableClones.push(hitGeo, hitMat);
+
+  const studioHost = new THREE.Group();
+  root.add(studioHost);
+
+  const studioFortressState = attachStudioFortressToGroup(studioHost, variant, {
+    castShadow,
+    clippingPlanes,
+    getPickUserData: () => ({ ...hitProxy.userData }),
+    onReady: ({ flagAnchorPos }) => {
+      fallbackGroup.visible = false;
+      if (flagMesh && flagAnchorPos) {
+        flagMesh.position.copy(flagAnchorPos);
+      }
+    }
+  });
+  return studioFortressState;
+}
+
 /**
  * 1. ПОЛАЯ 5-БАСТИОННАЯ ЗВЁЗДЧАТАЯ КРЕПОСТЬ КАВКАЗСКОЙ ЛИНИИ (Грозная, Внезапная, Темир-Хан-Шура)
  */
@@ -484,13 +527,16 @@ export function createPhotorealImperialFortressInstance({
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
-  root.add(setup(new THREE.Mesh(geos.ImpFortBrick, mat(materials.brick))));
-  root.add(setup(new THREE.Mesh(geos.ImpFortStone, mat(materials.masonry))));
-  root.add(setup(new THREE.Mesh(geos.ImpFortTurf, mat(materials.turf))));
-  root.add(setup(new THREE.Mesh(geos.ImpFortRoof, mat(materials.tinRoof))));
-  root.add(setup(new THREE.Mesh(geos.ImpFortWood, mat(materials.timber))));
-  root.add(setup(new THREE.Mesh(geos.ImpFortIron, mat(materials.castIron))));
-  root.add(setup(new THREE.Mesh(geos.ImpFortWin, mat(materials.warmWindow))));
+  const fallbackGroup = new THREE.Group();
+  root.add(fallbackGroup);
+
+  fallbackGroup.add(setup(new THREE.Mesh(geos.ImpFortBrick, mat(materials.brick))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.ImpFortStone, mat(materials.masonry))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.ImpFortTurf, mat(materials.turf))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.ImpFortRoof, mat(materials.tinRoof))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.ImpFortWood, mat(materials.timber))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.ImpFortIron, mat(materials.castIron))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.ImpFortWin, mat(materials.warmWindow))));
 
   const flagGeo = geos.impFlagTemplate.clone();
   disposableClones.push(flagGeo);
@@ -502,11 +548,20 @@ export function createPhotorealImperialFortressInstance({
   }
   root.add(flagMesh);
 
+  const studioFortressState = attachStudioArchitectureVariant(root, fallbackGroup, 'imperial', {
+    castShadow,
+    clippingPlanes,
+    flagMesh,
+    hitSize: [3.6, 2.2, 3.6],
+    disposableClones
+  });
+
   root.userData.photorealFortressRig = {
     flagMesh,
     baseFlagZ,
     span: 0.50,
-    disposableClones
+    disposableClones,
+    studioFortressState
   };
   return root;
 }
@@ -531,13 +586,26 @@ export function createPhotorealVainakhTowerInstance({
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
-  root.add(setup(new THREE.Mesh(geos.VainakhStone, mat(materials.masonry))));
-  root.add(setup(new THREE.Mesh(geos.VainakhSlate, mat(materials.slateRoof))));
-  root.add(setup(new THREE.Mesh(geos.VainakhWood, mat(materials.timber))));
-  root.add(new THREE.Mesh(geos.VainakhDark, mat(materials.darkLoophole)));
-  root.add(setup(new THREE.Mesh(geos.VainakhFinial, mat(materials.whiteFinial))));
+  const fallbackGroup = new THREE.Group();
+  root.add(fallbackGroup);
 
-  root.userData.photorealFortressRig = { disposableClones };
+  fallbackGroup.add(setup(new THREE.Mesh(geos.VainakhStone, mat(materials.masonry))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.VainakhSlate, mat(materials.slateRoof))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.VainakhWood, mat(materials.timber))));
+  fallbackGroup.add(new THREE.Mesh(geos.VainakhDark, mat(materials.darkLoophole)));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.VainakhFinial, mat(materials.whiteFinial))));
+
+  const studioFortressState = attachStudioArchitectureVariant(root, fallbackGroup, 'tower', {
+    castShadow,
+    clippingPlanes,
+    hitSize: [1.5, 2.9, 1.5],
+    disposableClones
+  });
+
+  root.userData.photorealFortressRig = {
+    disposableClones,
+    studioFortressState
+  };
   return root;
 }
 
@@ -561,13 +629,16 @@ export function createPhotorealImamatCapitalInstance({
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
-  root.add(setup(new THREE.Mesh(geos.CapStone, mat(materials.masonry))));
-  root.add(setup(new THREE.Mesh(geos.CapTurf, mat(materials.turf))));
-  root.add(setup(new THREE.Mesh(geos.CapPlaster, mat(materials.plaster))));
-  root.add(setup(new THREE.Mesh(geos.CapWood, mat(materials.timber))));
-  root.add(setup(new THREE.Mesh(geos.CapRoof, mat(materials.slateRoof))));
-  root.add(setup(new THREE.Mesh(geos.CapGold, mat(materials.goldCrescent))));
-  root.add(setup(new THREE.Mesh(geos.CapWin, mat(materials.warmWindow))));
+  const fallbackGroup = new THREE.Group();
+  root.add(fallbackGroup);
+
+  fallbackGroup.add(setup(new THREE.Mesh(geos.CapStone, mat(materials.masonry))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.CapTurf, mat(materials.turf))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.CapPlaster, mat(materials.plaster))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.CapWood, mat(materials.timber))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.CapRoof, mat(materials.slateRoof))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.CapGold, mat(materials.goldCrescent))));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.CapWin, mat(materials.warmWindow))));
 
   const flagGeo = geos.imamatFlagTemplate.clone();
   disposableClones.push(flagGeo);
@@ -579,11 +650,20 @@ export function createPhotorealImamatCapitalInstance({
   }
   root.add(flagMesh);
 
+  const studioFortressState = attachStudioArchitectureVariant(root, fallbackGroup, 'capital', {
+    castShadow,
+    clippingPlanes,
+    flagMesh,
+    hitSize: [3.6, 2.4, 3.6],
+    disposableClones
+  });
+
   root.userData.photorealFortressRig = {
     flagMesh,
     baseFlagZ,
     span: 0.54,
-    disposableClones
+    disposableClones,
+    studioFortressState
   };
   return root;
 }
@@ -724,6 +804,9 @@ export function updatePhotorealFortressFlags(
   let idx = 0;
   parentGroup.children.forEach((child) => {
     const rig = child.userData?.photorealFortressRig;
+    if (rig?.studioFortressState) {
+      updateStudioFortressState(rig.studioFortressState, { timeOfDay, seasonPhase });
+    }
     if (rig?.flagMesh && rig.baseFlagZ) {
       const fp = rig.flagMesh.geometry.attributes.position;
       const span = rig.span || 0.5;
@@ -740,6 +823,9 @@ export function updatePhotorealFortressFlags(
 
 export function disposePhotorealFortressInstance(rootObj) {
   const rig = rootObj?.userData?.photorealFortressRig;
+  if (rig?.studioFortressState) {
+    disposeStudioFortressState(rig.studioFortressState);
+  }
   if (rig?.disposableClones) {
     rig.disposableClones.forEach((item) => item.dispose());
   }
