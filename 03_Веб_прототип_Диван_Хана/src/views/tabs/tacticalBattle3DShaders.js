@@ -631,19 +631,34 @@ export function applyBattleTerrainPBRShader(
             0.0,
             1.0
           );
+          float wheelRutMask = 0.0;
+          float roadPuddleMask = 0.0;
+          float leafLitterMask = 0.0;
           if (uIsForest > 0.5) {
             float roadZ = sin(wp.x * 0.24) * 2.8 + cos(wp.x * 0.11) * 1.2;
             float roadDist = abs(wp.z - roadZ);
-            earthMask = clamp(smoothstep(2.05, 0.55, roadDist) * smoothstep(24.0, 17.0, abs(wp.x)), 0.0, 1.0);
+            float roadFade = smoothstep(24.0, 17.0, abs(wp.x));
+            earthMask = clamp(smoothstep(2.05, 0.55, roadDist) * roadFade, 0.0, 1.0);
+            wheelRutMask = exp(-pow((roadDist - 0.52) / 0.22, 2.0)) * roadFade;
+            roadPuddleMask = wheelRutMask * smoothstep(0.50, 0.72, bFbm(wp.xz * 0.85 + vec2(2.3, -1.1)));
+            leafLitterMask = smoothstep(2.65, 1.45, roadDist) * (1.0 - smoothstep(1.35, 0.70, roadDist)) * roadFade;
           }
 
           float craterField = smoothstep(0.74, 0.92, bNoise(wp.xz * 2.3 + vec2(4.1, 1.7))) *
                               smoothstep(5.5, 1.8, length(wp.xz - vec2(-2.2, 0.2)));
           mudEarth = mix(mudEarth, vec3(0.11, 0.09, 0.08), craterField * 0.75);
+          if (uIsForest > 0.5) {
+            mudEarth = mix(mudEarth, vec3(0.12, 0.08, 0.05) * (0.85 + 0.28 * microN), wheelRutMask * 0.82);
+            mudEarth = mix(mudEarth, vec3(0.07, 0.09, 0.09), roadPuddleMask * 0.78);
+          }
 
           float cliffMask = smoothstep(0.16, 0.38, slope + (rockPattern - 0.5) * 0.12);
           vec3 screeRubble = mix(cliffCol * 0.86, mudEarth * 0.92, 0.35) * (0.80 + 0.40 * microN);
           col = mix(lushGrass, mudEarth, earthMask * (1.0 - cliffMask * 0.55));
+          if (uIsForest > 0.5) {
+            vec3 leafBed = vec3(0.24, 0.16, 0.08) * (0.85 + 0.30 * microN);
+            col = mix(col, leafBed, leafLitterMask * 0.62 * (1.0 - cliffMask * 0.7));
+          }
           col = mix(col, screeRubble, screeApron * 0.55);
           col = mix(col, cliffCol, cliffMask);
 
@@ -675,13 +690,17 @@ export function applyBattleTerrainPBRShader(
           rRough = mix(0.90, clamp(rockG * 1.06, 0.72, 0.96), rCliff);
           if (uIsForest > 0.5) {
             float roadZ = sin(vBattleWorldPos.x * 0.24) * 2.8 + cos(vBattleWorldPos.x * 0.11) * 1.2;
-            float mudW = smoothstep(2.0, 0.5, abs(vBattleWorldPos.z - roadZ));
+            float roadDistR = abs(vBattleWorldPos.z - roadZ);
+            float mudW = smoothstep(2.0, 0.5, roadDistR);
+            float puddleW = exp(-pow((roadDistR - 0.52) / 0.22, 2.0)) *
+                            smoothstep(0.50, 0.72, bFbm(vBattleWorldPos.xz * 0.85 + vec2(2.3, -1.1)));
             rRough = mix(rRough, 0.54, mudW * 0.78);
+            rRough = mix(rRough, 0.18, puddleW * 0.88);
           }
         } else {
           rRough = mix(0.90, 0.78, rCliff);
         }
-        rRough = clamp(rRough + rMicroVar, 0.50, 0.97);
+        rRough = clamp(rRough + rMicroVar, 0.16, 0.97);
         rRough = mix(rRough, 0.56, wetBand * 0.65);
         roughnessFactor = rRough;`
       )
@@ -744,7 +763,7 @@ export function applyBattleTerrainPBRShader(
       );
   };
   material.customProgramCacheKey = () =>
-    `imamat_battle_pbr_${isAkhulgo ? 'akhulgo' : isSaltyReal ? 'salty' : isGunibReal ? 'gunib' : isForest ? 'forest' : 'gorge'}_${pbrPack ? 'scan' : 'proc'}_v7`;
+    `imamat_battle_pbr_${isAkhulgo ? 'akhulgo' : isSaltyReal ? 'salty' : isGunibReal ? 'gunib' : isForest ? 'forest' : 'gorge'}_${pbrPack ? 'scan' : 'proc'}_v8`;
   return material;
 }
 

@@ -4146,3 +4146,27 @@ test('170. Caucasus 3D Strategic Table canyons, riverbank boulders, steppe meado
     assert.ok(tableCode.includes(sym), `CaucasusTable3DViewport must implement ${sym}`);
   }
 });
+
+test('171. Ichkeria 3D Forest Ambush wheel ruts, rainwater puddles, mossy fallen logs & volumetric sunbeams', () => {
+  const battleShaders = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/tacticalBattle3DShaders.js'),
+    'utf8'
+  );
+  for (const sym of ['wheelRutMask', 'roadPuddleMask', 'leafLitterMask', '_v8']) {
+    assert.ok(battleShaders.includes(sym), `tacticalBattle3DShaders must implement ${sym}`);
+  }
+
+  const forestCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/ForestAmbush3DViewport.jsx'),
+    'utf8'
+  );
+  for (const sym of [
+    'forestRoadPuddles',
+    'forestFallenLogs',
+    'forestSunShafts',
+    'uShaftOpacity',
+    'horizonMat.userData.shaderUniforms.uHazeColor'
+  ]) {
+    assert.ok(forestCode.includes(sym), `ForestAmbush3DViewport must implement ${sym}`);
+  }
+});

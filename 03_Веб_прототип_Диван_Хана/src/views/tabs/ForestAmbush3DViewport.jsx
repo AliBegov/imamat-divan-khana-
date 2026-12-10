@@ -598,7 +598,8 @@ export default function ForestAmbush3DViewport({
         color: '#dce8e6',
         variant: 'forest',
         isForest: true,
-        side: THREE.DoubleSide
+        side: THREE.DoubleSide,
+        fog: false
       })
     );
     const horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);
@@ -664,11 +665,11 @@ export default function ForestAmbush3DViewport({
     const forestRapids = createRiverRapidsAndBoulders({
       points: streamRapidPts,
       pbrPack,
-      boulderScaleMult: 0.72,
-      wakeScaleMult: 0.86,
+      boulderScaleMult: 0.92,
+      wakeScaleMult: 1.04,
       dropletSize: 0.068,
       maxLift: 0.34,
-      sprayPerPoint: 8,
+      sprayPerPoint: 10,
       isMobile: devProfile.isMobileGPU
     });
     scene.add(forestRapids.group);
@@ -694,6 +695,37 @@ export default function ForestAmbush3DViewport({
     }
     corduroyInst.instanceMatrix.needsUpdate = true;
     scene.add(corduroyInst);
+
+    // Зеркальные дождевые лужи в разбитых обозных колеях между бревенчатыми гатями
+    const puddleGeo = trackGeo(new THREE.CircleGeometry(0.46, 12));
+    puddleGeo.rotateX(-Math.PI / 2);
+    const puddleMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: '#2b3938',
+        roughness: 0.08,
+        metalness: 0.34,
+        transparent: true,
+        opacity: 0.74,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3
+      })
+    );
+    const forestRoadPuddles = new THREE.Group();
+    const puddleXs = [-12.6, -10.8, -9.3, -4.4, -2.6, -0.7, 1.2, 6.4, 8.8, 11.4];
+    puddleXs.forEach((px, pIdx) => {
+      const rutSide = pIdx % 2 === 0 ? 0.48 : -0.48;
+      const pz = sampleRoadZ(px) + rutSide;
+      const py = sampleForestY(px, pz) + 0.025;
+      const ang = sampleRoadTangentAngle(px);
+      const puddleMesh = new THREE.Mesh(puddleGeo, puddleMat);
+      puddleMesh.position.set(px, py, pz);
+      puddleMesh.rotation.y = -ang + ((pIdx % 3) - 1) * 0.14;
+      puddleMesh.scale.set(1.38 + (pIdx % 3) * 0.24, 1.0, 0.56 + (pIdx % 2) * 0.14);
+      puddleMesh.receiveShadow = true;
+      forestRoadPuddles.add(puddleMesh);
+    });
+    scene.add(forestRoadPuddles);
 
     // 3. ВЕКОВОЙ ИЧКЕРИЙСКИЙ БУКОВЫЙ И ХВОЙНЫЙ ЛЕС (310 ДЕРЕВЬЕВ + ЗАМШЕЛЫЕ ВАЛУНЫ)
     const beechPositions = [];
@@ -971,14 +1003,73 @@ export default function ForestAmbush3DViewport({
       cragItems: forestCragItems,
       lod: 'forest',
       variantCount: devProfile.isMobile ? 2 : 3,
-      mossAmount: 0.44,
-      wetness: 0.12,
+      mossAmount: 0.56,
+      wetness: 0.14,
       triplanarScale: 0.85,
       castShadow: true,
       receiveShadow: true,
       seasonPhase: latestPropsRef.current.forestWeather === 'snow' ? 'winter' : 'summer'
     });
     scene.add(forestRocksPack.group);
+
+    // Замшелые валежники бука и коряги на лесной подстилке
+    const fallenLogCount = devProfile.isMobile ? 12 : 22;
+    const fallenLogGeo = trackGeo(new THREE.CylinderGeometry(0.072, 0.125, 1.95, 7));
+    fallenLogGeo.rotateZ(Math.PI / 2);
+    const fPos = fallenLogGeo.attributes.position;
+    for (let v = 0; v < fPos.count; v++) {
+      const fx = fPos.getX(v);
+      const fy = fPos.getY(v);
+      fPos.setY(v, fy + Math.sin((fx / 0.98) * Math.PI * 0.5) * 0.04);
+    }
+    fallenLogGeo.computeVertexNormals();
+    const fallenLogMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: '#8f8468',
+        map: pbrPack?.rockDiff || null,
+        normalMap: pbrPack?.rockNor || null,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughness: 0.94,
+        metalness: 0.02
+      })
+    );
+    const forestFallenLogs = new THREE.InstancedMesh(fallenLogGeo, fallenLogMat, fallenLogCount);
+    forestFallenLogs.castShadow = true;
+    forestFallenLogs.receiveShadow = true;
+    const logDummy = new THREE.Object3D();
+    const logXAxis = new THREE.Vector3(1, 0, 0);
+    const logDir = new THREE.Vector3();
+    let placedLogs = 0;
+    for (let i = 0; i < 90 && placedLogs < fallenLogCount; i++) {
+      const s1 = Math.sin(i * 113.7 + 2.3) * 43758.5453;
+      const s2 = Math.sin(i * 257.1 + 5.1) * 24634.6345;
+      const fx = -14.5 + (s1 - Math.floor(s1)) * 29.0;
+      const fz = -11.5 + (s2 - Math.floor(s2)) * 20.5;
+      const rZ = sampleRoadZ(fx);
+      const streamZ = Math.min(worldD * 0.5 - 1.85, rZ + 5.6);
+      if (Math.abs(fz - rZ) < 2.45) continue;
+      if (Math.abs(fz - streamZ) < 1.55) continue;
+      const sc = 0.74 + ((i * 0.37) % 1) * 0.44;
+      const yaw = ((s1 * 3.1) % 1) * Math.PI * 2;
+      const halfL = 0.95 * sc;
+      const dx = Math.cos(yaw) * halfL;
+      const dz = Math.sin(yaw) * halfL;
+      const y1 = sampleForestY(fx - dx, fz - dz);
+      const y2 = sampleForestY(fx + dx, fz + dz);
+      const fyMid = sampleForestY(fx, fz);
+      const yEndsMid = (y1 + y2) * 0.5;
+      if (Math.abs(y2 - y1) > 0.68 || Math.abs(fyMid - yEndsMid) > 0.14) continue;
+      logDir.set(2 * dx, y2 - y1, 2 * dz).normalize();
+      logDummy.position.set(fx, Math.min(fyMid, yEndsMid) - 0.025, fz);
+      logDummy.quaternion.setFromUnitVectors(logXAxis, logDir);
+      logDummy.scale.set(sc, sc * 0.88, sc * 0.88);
+      logDummy.updateMatrix();
+      forestFallenLogs.setMatrixAt(placedLogs, logDummy.matrix);
+      placedLogs += 1;
+    }
+    forestFallenLogs.count = placedLogs;
+    forestFallenLogs.instanceMatrix.needsUpdate = true;
+    scene.add(forestFallenLogs);
 
     // 3.3. МШИСТЫЕ КАМЕННЫЕ ОСЫПИ НА ЛЕСНЫХ ОВРАГАХ И БЕРЕГАХ РУЧЬЯ ИЧКЕРИИ
     const forestScree = scatterMossyScreeTalus({
@@ -1004,6 +1095,67 @@ export default function ForestAmbush3DViewport({
       }
     });
     scene.add(forestScree.mesh);
+
+    // 3.4. Объёмные лучи солнца сквозь просветы в пологе букового леса Ичкерии
+    const sunShaftUniforms = {
+      uTime: { value: 0.0 },
+      uShaftColor: { value: new THREE.Color('#fff2c6') },
+      uShaftOpacity: { value: 0.14 }
+    };
+    const sunShaftMat = trackMat(
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: sunShaftUniforms,
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uShaftColor;
+          uniform float uShaftOpacity;
+          varying vec2 vUv;
+          void main() {
+            float horizBell = pow(max(0.0, sin(vUv.x * 3.14159265)), 2.2);
+            float vertFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
+            float dust = 0.84 + 0.16 * sin(vUv.y * 14.0 - uTime * 0.9 + vUv.x * 6.0);
+            float alpha = horizBell * vertFade * dust * uShaftOpacity;
+            if (alpha < 0.002) discard;
+            gl_FragColor = vec4(uShaftColor, alpha);
+          }
+        `
+      })
+    );
+    const sunShaftGeo = trackGeo(new THREE.PlaneGeometry(2.6, 13.5));
+    const forestSunShafts = new THREE.Group();
+    const shaftSpecs = [
+      { x: -11.4, zOff: -2.2, tiltZ: 0.34, yaw: -0.25, w: 1.05 },
+      { x: -8.6, zOff: -1.8, tiltZ: 0.36, yaw: -0.18, w: 0.95 },
+      { x: -5.2, zOff: -2.6, tiltZ: 0.35, yaw: -0.22, w: 1.15 },
+      { x: -2.4, zOff: -1.6, tiltZ: 0.33, yaw: -0.14, w: 0.90 },
+      { x: 0.4, zOff: -2.4, tiltZ: 0.36, yaw: -0.20, w: 1.20 },
+      { x: 3.1, zOff: -1.7, tiltZ: 0.34, yaw: -0.16, w: 0.95 },
+      { x: 5.8, zOff: -2.8, tiltZ: 0.37, yaw: -0.24, w: 1.10 },
+      { x: 8.6, zOff: -1.9, tiltZ: 0.34, yaw: -0.18, w: 1.00 },
+      { x: 11.2, zOff: -2.5, tiltZ: 0.35, yaw: -0.22, w: 1.15 },
+      { x: 13.4, zOff: -1.8, tiltZ: 0.36, yaw: -0.15, w: 0.92 }
+    ];
+    shaftSpecs.forEach((sh) => {
+      const sz = sampleRoadZ(sh.x) + sh.zOff;
+      const sy = sampleForestY(sh.x, sz);
+      const beam = new THREE.Mesh(sunShaftGeo, sunShaftMat);
+      beam.position.set(sh.x, sy + 4.8, sz);
+      beam.rotation.set(0.18, sh.yaw, sh.tiltZ);
+      beam.scale.set(sh.w, 1.0, 1.0);
+      forestSunShafts.add(beam);
+    });
+    scene.add(forestSunShafts);
 
     // 4. СТРЕЛКОВЫЕ ЦЕПИ ГОРЦЕВ БАЙСУНГУРА НА ОБОИХ ЛЕСНЫХ ГРЕБНЯХ (46 АНАТОМИЧЕСКИХ СТРЕЛКОВ + ЗНАМЯ ИМАМАТА)
     const {
@@ -1853,13 +2005,17 @@ export default function ForestAmbush3DViewport({
       forestImpUniforms.uVolleyPulse.value = Math.max(0, forestImpUniforms.uVolleyPulse.value - dt * 2.4);
       forestMuridUniforms.uChargePulse.value = Math.max(0, forestMuridUniforms.uChargePulse.value - dt * 1.2);
 
-      // Время суток в лесу + синхронизация атмосферного тумана и облачного неба
+      // Время суток в лесу + синхронизация атмосферного тумана, горного горизонта, солнечных лучей и облачного неба
+      sunShaftUniforms.uTime.value = elapsed;
       if (tod === 'sunset') {
         scene.background.set('#9d5b44');
         scene.fog.color.set('#9d5b44');
         scene.fog.density = 0.0092;
         scene.environmentIntensity = 0.45;
         horizonMat.color.set('#dba485');
+        if (horizonMat.userData?.shaderUniforms?.uHazeColor) {
+          horizonMat.userData.shaderUniforms.uHazeColor.value.set('#c66f4e');
+        }
         skyUniforms.uTintColor.value.set('#ffb478');
         skyUniforms.uHorizonColor.value.set('#c66f4e');
         skyUniforms.uNightFactor.value = 0.14;
@@ -1867,6 +2023,8 @@ export default function ForestAmbush3DViewport({
         sunLight.intensity = 2.05;
         sunLight.position.set(-20, 11, 14);
         hemiLight.intensity = 0.68;
+        sunShaftUniforms.uShaftColor.value.set('#ff9c54');
+        sunShaftUniforms.uShaftOpacity.value = fWeather === 'clear' ? 0.21 : 0.055;
         if (bloomPass) bloomPass.strength = 0.28;
       } else if (tod === 'night') {
         scene.background.set('#0c1722');
@@ -1874,6 +2032,9 @@ export default function ForestAmbush3DViewport({
         scene.fog.density = 0.0096;
         scene.environmentIntensity = 0.24;
         horizonMat.color.set('#3e546d');
+        if (horizonMat.userData?.shaderUniforms?.uHazeColor) {
+          horizonMat.userData.shaderUniforms.uHazeColor.value.set('#121d2d');
+        }
         skyUniforms.uTintColor.value.set('#223656');
         skyUniforms.uHorizonColor.value.set('#121d2d');
         skyUniforms.uNightFactor.value = 0.88;
@@ -1881,6 +2042,8 @@ export default function ForestAmbush3DViewport({
         sunLight.intensity = 0.85;
         sunLight.position.set(12, 22, -12);
         hemiLight.intensity = 0.42;
+        sunShaftUniforms.uShaftColor.value.set('#5a88c8');
+        sunShaftUniforms.uShaftOpacity.value = fWeather === 'clear' ? 0.025 : 0.006;
         if (bloomPass) bloomPass.strength = 0.4;
       } else {
         scene.background.set('#86a79e');
@@ -1888,6 +2051,9 @@ export default function ForestAmbush3DViewport({
         scene.fog.density = 0.0076;
         scene.environmentIntensity = 0.58;
         horizonMat.color.set('#dce8e6');
+        if (horizonMat.userData?.shaderUniforms?.uHazeColor) {
+          horizonMat.userData.shaderUniforms.uHazeColor.value.set('#96b7ad');
+        }
         skyUniforms.uTintColor.value.set('#ffffff');
         skyUniforms.uHorizonColor.value.set('#96b7ad');
         skyUniforms.uNightFactor.value = 0.0;
@@ -1895,6 +2061,8 @@ export default function ForestAmbush3DViewport({
         sunLight.intensity = 2.28;
         sunLight.position.set(16, 26, 14);
         hemiLight.intensity = 0.96;
+        sunShaftUniforms.uShaftColor.value.set('#fff2c6');
+        sunShaftUniforms.uShaftOpacity.value = fWeather === 'clear' ? 0.14 : 0.035;
         if (bloomPass) bloomPass.strength = 0.2;
       }
 
