@@ -20,14 +20,45 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Locate web prototype directory
+        id: webdir
+        run: |
+          WEB_DIR="$(ls -d 03_*/ | head -n 1)"
+          WEB_DIR="${WEB_DIR%/}"
+          echo "Web prototype dir: $WEB_DIR"
+          echo "path=$WEB_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies (npm ci)
+        run: npm ci --no-audit --no-fund
+        working-directory: ${{ steps.webdir.outputs.path }}
+
+      - name: Build production bundle (Vite)
+        run: npm run build
+        working-directory: ${{ steps.webdir.outputs.path }}
+
+      - name: Verify studio GLB models are in the bundle
+        run: |
+          ls -la dist/models
+          test -f dist/models/Hero_Shamil_Studio_v2.glb
+          test -f dist/models/Infantry_Murids_Studio_v1.glb
+          touch dist/.nojekyll
+        working-directory: ${{ steps.webdir.outputs.path }}
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload GitHub Pages artifact (docs/)
+
+      - name: Upload GitHub Pages artifact (fresh dist/)
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "docs"
+          path: ${{ steps.webdir.outputs.path }}/dist
 
   deploy:
     environment:
