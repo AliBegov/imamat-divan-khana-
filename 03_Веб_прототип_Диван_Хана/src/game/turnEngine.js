@@ -3,6 +3,7 @@
 // Нулевая зависимость от React/DOM: 100% детерминируемые формулы для игры и unit-тестов.
 // Синхронизировано с C++ UImamatGameInstance / FOrderProbabilityBreakdown.
 // ============================================================================
+import { resolveImperialAiDirective } from './aiGenerals.js';
 
 export function createFreshTurnActionQuota() {
   return {
@@ -758,7 +759,7 @@ export function computeBaseTurnEconomy({
       88,
       Math.round(totalMurtazeksUpkeepPool * 0.011 + lateWarTurnOffset * 4.5)
     );
-    lateWarPowderUpkeep = Math.min(18, 3 + Math.floor(lateWarTurnOffset * 1.4));
+    lateWarPowderUpkeep = Math.min(12, 2 + Math.floor(lateWarTurnOffset * 1.1));
     // Удержание житницы Большой Чечни (Шали без осады) снижает потери зерна от вырубки на 45%
     const rawClearingPenalty = nextTurnNum >= 8 ? Math.min(95, 28 + (nextTurnNum - 7) * 7) : 0;
     const baseClearing = ottomanLogistics.shaliHeld
@@ -941,6 +942,8 @@ export function computeNextNaibatesState({
   resolvedRegionsThisTurn = new Set(),
   aiStrikeTargetId = null,
   scaledStrikePressure = 18,
+  secondaryProbeTargetId = null,
+  secondaryProbePressure = 0,
   aiPowderDrain = -10,
   seasonClimate = { imperialPressureMod: 0 },
   isWinterClimate = false,
@@ -951,33 +954,49 @@ export function computeNextNaibatesState({
   isFamine = false,
   secondFrontReliefPct = 0,
   postCrimeanStrikePctDelta = 0,
+  difficultyWeight = 1.0,
   rng = Math.random
 }) {
   let emergencyPowderSupport = 0;
   let authorityDelta = 0;
   const logs = [];
+  const clampedDiff = Math.max(0.8, Math.min(1.3, difficultyWeight || 1.0));
   const reliefFactor = Math.max(0, Math.min(0.4, (secondFrontReliefPct || 0) / 100));
   const postCrimeanStrikeMult = Math.max(0.75, Math.min(1.2, 1 + (postCrimeanStrikePctDelta || 0) / 100));
   // Поздняя эскалация Кавказской армии на ходах 9–20 (рост группировки со 100 тыс. к 250 тыс. штыков)
   const lateEscalationDrift =
-    nextTurnNum >= 9 ? Math.min(2.4, (nextTurnNum - 8) * 0.24 * postCrimeanStrikeMult) : 0;
+    nextTurnNum >= 9
+      ? Math.min(2.6, (nextTurnNum - 8) * 0.24 * postCrimeanStrikeMult * clampedDiff)
+      : 0;
 
   const nextNaibates = naibates.map((n) => {
     const mod = updatedNaibatesMap[n.id] || {};
     const aiStrikeBonus =
       n.id === aiStrikeTargetId
         ? Math.round(scaledStrikePressure * (1 - reliefFactor) * postCrimeanStrikeMult)
-        : 0;
+        : n.id === secondaryProbeTargetId && secondaryProbePressure > 0
+          ? Math.round(secondaryProbePressure * (1 - reliefFactor) * postCrimeanStrikeMult)
+          : 0;
     const regionalAiPowderDrain = n.id === aiStrikeTargetId ? aiPowderDrain : 0;
     const isResolvedHere = resolvedRegionsThisTurn.has(n.id);
+    const localMurtazekScreen =
+      !n.underSiege &&
+      (n.traits?.iman ?? 0) >= 78 &&
+      (n.gunpowder ?? 0) >= 28 &&
+      (n.murtazeks ?? 0) >= 450 &&
+      !isFamine
+        ? -1.3
+        : 0;
     const passiveDrift =
       !isResolvedHere && n.id !== aiStrikeTargetId
-        ? (rng() * 3.7 -
+        ? ((rng() * 3.7 -
             0.5 +
-            (seasonClimate.imperialPressureMod || 0) * 0.45 +
+            (seasonClimate.imperialPressureMod || 0) * 0.45) *
+            clampedDiff +
             lateEscalationDrift) *
             (1 - reliefFactor * 0.6) +
-          (isFamine ? 2.2 : 0)
+          (isFamine ? 2.2 : 0) +
+          localMurtazekScreen
         : 0;
     const nextPressure = Math.max(
       15,
@@ -1094,25 +1113,34 @@ export function evaluateCampaignClimax({
         (nextTurnNum >= 9 ? POST_CRIMEAN_LEGACIES.historical_missed : null)
       : null;
 
-  if (nextSiegesCount >= 8 || nextAuthTotal <= 20) {
-    return {
-      outcome: 'last_stand',
-      turn: nextTurnNum,
-      victoryScore,
-      postCrimeanLegacyId: legacy?.id || null,
-      postCrimeanLegacyTitleRu: legacy?.titleRu || null,
-      postCrimeanLegacyTitleEn: legacy?.titleEn || null,
-      titleRu: 'Последний рубеж на скале Верхний Гуниб',
-      titleEn: 'The Final Stand on Upper Gunib Plateau',
-      summaryRu:
-        'Кольцо двухсоттысячной Кавказской армии сомкнулось вокруг горных аулов. Подобно 25 августа 1859 года, перед Имамом встаёт выбор между безнадёжным боем последних сотен и почётным миром ради спасения семей горцев.' +
-        (legacy ? ` ${legacy.lastStandEpilogueRu}` : ''),
-      summaryEn:
-        'The ring of the 200,000-strong Caucasus Army has closed around the highland auls. As on August 25, 1859, the Imam faces the fateful choice between a final stand and an honorable peace to spare the mountaineer families.' +
-        (legacy ? ` ${legacy.lastStandEpilogueEn}` : '')
-    };
+  const makeLastStandPayload = () => ({
+    outcome: 'last_stand',
+    turn: nextTurnNum,
+    victoryScore,
+    postCrimeanLegacyId: legacy?.id || null,
+    postCrimeanLegacyTitleRu: legacy?.titleRu || null,
+    postCrimeanLegacyTitleEn: legacy?.titleEn || null,
+    titleRu: 'Последний рубеж на скале Верхний Гуниб',
+    titleEn: 'The Final Stand on Upper Gunib Plateau',
+    summaryRu:
+      'Кольцо двухсоттысячной Кавказской армии сомкнулось вокруг горных аулов. Подобно 25 августа 1859 года, перед Имамом встаёт выбор между безнадёжным боем последних сотен и почётным миром ради спасения семей горцев.' +
+      (legacy ? ` ${legacy.lastStandEpilogueRu}` : ''),
+    summaryEn:
+      'The ring of the 200,000-strong Caucasus Army has closed around the highland auls. As on August 25, 1859, the Imam faces the fateful choice between a final stand and an honorable peace to spare the mountaineer families.' +
+      (legacy ? ` ${legacy.lastStandEpilogueEn}` : '')
+  });
+
+  if (
+    nextSiegesCount >= 8 ||
+    nextAuthTotal <= 20 ||
+    (nextTurnNum >= 14 && (nextSiegesCount >= 5 || victoryScore < 62))
+  ) {
+    return makeLastStandPayload();
   }
-  if (nextSiegesCount <= 1 && nextAuthTotal >= 85 && victoryScore >= 82) {
+  if (
+    (nextSiegesCount <= 1 && nextAuthTotal >= 85 && victoryScore >= 82) ||
+    (nextTurnNum >= 14 && nextSiegesCount <= 2 && nextAuthTotal >= 80 && victoryScore >= 64)
+  ) {
     return {
       outcome: 'triumph',
       turn: nextTurnNum,
@@ -1129,6 +1157,9 @@ export function evaluateCampaignClimax({
         'Expeditionary columns have been driven back across the Terek and Sulak with severed supply lines, Vedeno’s arsenals stand full, and the unity of the Naibs under the Nizam Code has secured the survival of the highland state.' +
         (legacy ? ` ${legacy.triumphEpilogueEn}` : '')
     };
+  }
+  if (nextTurnNum >= 16) {
+    return makeLastStandPayload();
   }
   return null;
 }
@@ -1450,5 +1481,193 @@ export function buildAlQarakhiAarJson({
       allFourBranchesBenchmark: CRIMEAN_MONTE_CARLO_BENCHMARKS_1853_1859
     },
     snapshots: campaignHistoryLog
+  };
+}
+
+/**
+ * Детерминированный аудит кривой сложности и баланса кампании по реальному пошаговому движку
+ * (Story 0.85x / Standard 1.0x / Hard 1.25x для пассивного и активного прохождения до Гуниба).
+ */
+export function runCampaignBalanceAudit({
+  scenarios = [],
+  initialNaibates = [],
+  imperialGenerals = [],
+  maxTurns = 16
+} = {}) {
+  const scen = scenarios.find((s) => s.id === 'camp_1845') || scenarios[0] || {
+    id: 'camp_1845',
+    pressureModifier: 0,
+    initialResources: { gunpowder: 195, provisions: 1420, silver: 680, authority: 86, ottomanSupport: 48 }
+  };
+  const tiers = [
+    { id: 'story', weight: 0.85 },
+    { id: 'standard', weight: 1.0 },
+    { id: 'hard', weight: 1.25 }
+  ];
+  const styles = ['passive', 'active'];
+  const matrix = [];
+
+  for (const tier of tiers) {
+    for (const style of styles) {
+      let naibs = initialNaibates.map((n) => {
+        const p = Math.max(15, Math.min(88, (n.imperialPressure || 50) + (scen.pressureModifier || 0)));
+        return {
+          ...n,
+          imperialPressure: p,
+          underSiege: p >= 80,
+          traits: { ...(n.traits || { iman: 78, courage: 80, pride: 45 }) }
+        };
+      });
+      let powder = scen.initialResources?.gunpowder ?? 195;
+      let provisions = scen.initialResources?.provisions ?? 1420;
+      let silver = scen.initialResources?.silver ?? 680;
+      let auth = scen.initialResources?.authority ?? 86;
+      const ottoman = scen.initialResources?.ottomanSupport ?? 48;
+      let ai = {
+        generalIdx: 0,
+        targetNaibateId: naibs[0]?.id || 'vedeno',
+        turnsUntilStrike: 2,
+        columnStrength: 3800
+      };
+      let climax = null;
+      let lastAudit = { besiegedCount: naibs.filter((n) => n.underSiege).length, victoryScore: 72 };
+      let turn14Powder = powder;
+
+      for (let t = 2; t <= maxTurns; t += 1) {
+        const season =
+          t % 4 === 3
+            ? { powderMod: -4, provisionsMod: -45, imperialPressureMod: -2 }
+            : { powderMod: 0, provisionsMod: 10, imperialPressureMod: 1 };
+        const eco = computeBaseTurnEconomy({
+          nextTurnNum: t,
+          seasonClimate: season,
+          naibates: naibs,
+          ottomanSupport: ottoman,
+          activeScenarioId: scen.id
+        });
+        powder = Math.max(0, powder + eco.powderDelta);
+        provisions = Math.max(0, provisions + eco.provisionsDelta);
+        silver = Math.max(0, silver + eco.silverDelta);
+
+        const updatedMap = {};
+        const resolved = new Set();
+        if (style === 'active') {
+          const hot = [...naibs].sort((a, b) => b.imperialPressure - a.imperialPressure)[0];
+          if (hot && powder >= 16) {
+            powder -= 16;
+            updatedMap[hot.id] = {
+              powderDelta: 12,
+              imperialPressureDelta: -22,
+              clearSiege: true,
+              imanDelta: 3,
+              prideDelta: 0,
+              garrisonDelta: 0,
+              murtazeksDelta: 0
+            };
+            resolved.add(hot.id);
+          }
+        }
+
+        const aiStep = resolveImperialAiDirective({
+          imperialAi: ai,
+          naibates: naibs,
+          imperialGenerals,
+          activeScenarioId: scen.id,
+          nextTurnNum: t,
+          isWinterClimate: eco.isWinterClimate,
+          difficultyWeight: tier.weight
+        });
+        ai = aiStep.nextImperialAi;
+
+        const nStep = computeNextNaibatesState({
+          naibates: naibs,
+          updatedNaibatesMap: updatedMap,
+          resolvedRegionsThisTurn: resolved,
+          aiStrikeTargetId: aiStep.aiStrikeTargetId,
+          scaledStrikePressure: aiStep.scaledStrikePressure,
+          secondaryProbeTargetId: aiStep.secondaryProbeTargetId,
+          secondaryProbePressure: aiStep.secondaryProbePressure,
+          aiPowderDrain: aiStep.aiPowderDrain,
+          seasonClimate: season,
+          isWinterClimate: eco.isWinterClimate,
+          availableCentralPowder: powder,
+          nextTurnNum: t,
+          isFamine: provisions < 250,
+          difficultyWeight: tier.weight,
+          rng: () => 0.5
+        });
+        naibs = nStep.nextNaibates;
+        powder = Math.max(0, powder - nStep.emergencyPowderSupport);
+        auth = Math.max(15, Math.min(100, auth + nStep.authorityDelta));
+
+        const stress = computeLeaderStress({
+          naibates: naibs,
+          ottomanSupport: ottoman,
+          provisions
+        });
+        lastAudit = computeCampaignAudit({
+          naibates: naibs,
+          nizams: style === 'active' ? [{ enacted: true }, { enacted: true }, { enacted: true }] : [],
+          globalImanBonus: style === 'active' ? 6 : 0,
+          totalStress: stress.totalStress
+        });
+        if (t === 14) turn14Powder = powder;
+        if (!climax) {
+          const cl = evaluateCampaignClimax({
+            nextTurnNum: t,
+            nextSiegesCount: lastAudit.besiegedCount,
+            nextAuthTotal: auth,
+            victoryScore: lastAudit.victoryScore
+          });
+          if (cl) {
+            climax = { turn: t, outcome: cl.outcome, victoryScore: lastAudit.victoryScore };
+          }
+        }
+      }
+
+      const avgPressure = Math.round(
+        naibs.reduce((s, n) => s + (n.imperialPressure || 0), 0) / Math.max(1, naibs.length)
+      );
+      matrix.push({
+        difficulty: tier.id,
+        weight: tier.weight,
+        style,
+        climax,
+        finalTurnScore: lastAudit.victoryScore,
+        finalSieges: lastAudit.besiegedCount,
+        avgPressure,
+        finalPowder: powder,
+        turn14Powder,
+        finalAuth: auth
+      });
+    }
+  }
+
+  const activeStory = matrix.find((m) => m.difficulty === 'story' && m.style === 'active');
+  const activeStd = matrix.find((m) => m.difficulty === 'standard' && m.style === 'active');
+  const activeHard = matrix.find((m) => m.difficulty === 'hard' && m.style === 'active');
+  const passiveStd = matrix.find((m) => m.difficulty === 'standard' && m.style === 'passive');
+
+  const difficultyOrderingOk = Boolean(
+    activeStory &&
+      activeStd &&
+      activeHard &&
+      activeHard.avgPressure >= activeStd.avgPressure &&
+      activeStd.avgPressure >= activeStory.avgPressure &&
+      activeStory.finalTurnScore >= activeHard.finalTurnScore
+  );
+  const noLimboOk = matrix.every((m) => Boolean(m.climax));
+  const activePowderOk = Boolean(activeStd && activeStd.turn14Powder > 0);
+  const passiveLosesVsActive = Boolean(
+    passiveStd && activeStd && activeStd.finalTurnScore > passiveStd.finalTurnScore
+  );
+
+  return {
+    matrix,
+    difficultyOrderingOk,
+    noLimboOk,
+    activePowderOk,
+    passiveLosesVsActive,
+    passed: difficultyOrderingOk && noLimboOk && activePowderOk && passiveLosesVsActive
   };
 }

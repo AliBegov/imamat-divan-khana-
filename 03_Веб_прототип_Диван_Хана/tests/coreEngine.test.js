@@ -171,7 +171,8 @@ import {
   getSeasonMixValue,
   refreshFieldUnitsForNewTurn,
   resolveEnvoysForTurn,
-  resolveSeasonPhaseForTurn
+  resolveSeasonPhaseForTurn,
+  runCampaignBalanceAudit
 } from '../src/game/turnEngine.js';
 import {
   rankVulnerableNaibates,
@@ -4509,4 +4510,64 @@ test('176. Spatial battle audio upgrade: canyon slapback echo, air absorption, w
     'utf8'
   );
   assert.ok(tableCode.includes('salvo_launch_3d') && tableCode.includes('blade_clash_3d'));
+});
+
+test('177. Gameplay balance audit: AI anti-saturation, Hard flank probe, difficulty curve, Gunib 4-wave pace & App wiring', () => {
+  // 1. Campaign progression audit across Story (0.85x), Standard (1.0x), and Hard (1.25x)
+  const audit = runCampaignBalanceAudit({
+    scenarios: CAMPAIGN_SCENARIOS,
+    initialNaibates: INITIAL_NAIBATES,
+    imperialGenerals: IMPERIAL_GENERALS,
+    maxTurns: 16
+  });
+  assert.equal(audit.difficultyOrderingOk, true, `Difficulty curve must scale monotonically: ${JSON.stringify(audit.matrix)}`);
+  assert.equal(audit.noLimboOk, true, `Every campaign trajectory must resolve by turn 16: ${JSON.stringify(audit.matrix)}`);
+  assert.equal(audit.activePowderOk, true, 'Active standard player must preserve positive central powder through turn 14');
+  assert.equal(audit.passiveLosesVsActive, true, 'Passive neglect must score lower than active defense');
+  assert.equal(audit.passed, true);
+
+  // 2. AI anti-saturation & low-powder vulnerability targeting
+  const saturatedVsExposed = [
+    { id: 'sat', imperialPressure: 95, underSiege: true, siegeTurns: 3, garrison: 1200, gunpowder: 45 },
+    { id: 'exp', imperialPressure: 68, underSiege: false, siegeTurns: 0, garrison: 1000, gunpowder: 12 }
+  ];
+  const ranked = rankVulnerableNaibates({ naibates: saturatedVsExposed, general: null });
+  assert.equal(ranked[0].id, 'exp', 'AI must avoid hammering a 95% long-besieged sector over an exposed low-powder naibate');
+
+  // 3. Hard difficulty triggers secondary flanking probe outside winter
+  const hardDirective = resolveImperialAiDirective({
+    imperialAi: { generalIdx: 0, targetNaibateId: 'vedeno', turnsUntilStrike: 1, columnStrength: 3800 },
+    naibates: INITIAL_NAIBATES,
+    imperialGenerals: IMPERIAL_GENERALS,
+    nextTurnNum: 4,
+    isWinterClimate: false,
+    difficultyWeight: 1.25
+  });
+  assert.ok(hardDirective.secondaryProbeTargetId, 'Hard AI must schedule a secondary flanking probe outside winter');
+  assert.ok(hardDirective.secondaryProbePressure >= 4);
+
+  // 4. Upper Gunib 1859 cannot be cheesed on wave 2 with 2 boulder drops and scales harder on Hard
+  let stStd = createInitialGunibState({ difficulty: 'standard' });
+  const r1 = executeGunibPlateauAction(stStd, 'rock_avalanche', 'gates');
+  const r2 = executeGunibPlateauAction(r1.nextState, 'rock_avalanche', 'cliff_trail');
+  const vAfter2 = evaluateGunibVictoryStatus(r2.nextState);
+  assert.equal(vAfter2.isVictory, false, 'Two boulder avalanches must not end Upper Gunib in wave 2');
+
+  let stStory = createInitialGunibState({ difficulty: 'story' });
+  let stHard = createInitialGunibState({ difficulty: 'hard' });
+  stStory = executeGunibPlateauAction(stStory, 'rock_avalanche', 'gates').nextState;
+  stHard = executeGunibPlateauAction(stHard, 'rock_avalanche', 'gates').nextState;
+  assert.ok(
+    computeGunibRimIntegrity(stHard) < computeGunibRimIntegrity(stStory),
+    'Untargeted Imperial assault columns must inflict heavier rim damage on Hard than Story'
+  );
+
+  // 5. App.jsx live wiring checks (fresh victoryScore audit, difficultyWeight forwarding, Crimean->Gunib mapping)
+  const appCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/App.jsx'),
+    'utf8'
+  );
+  assert.ok(appCode.includes('nextCampaignAudit'), 'handleNextTurn must evaluate fresh post-turn campaign audit');
+  assert.ok(appCode.includes('secondaryProbeTargetId: aiStep.secondaryProbeTargetId'), 'handleNextTurn must forward Hard flank probe');
+  assert.ok(appCode.includes("crimeanDirective === 'black_sea_corridor'"), 'handleResetGunibBattle must map canonical Crimean directives');
 });

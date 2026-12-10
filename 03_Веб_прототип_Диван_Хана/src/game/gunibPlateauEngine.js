@@ -126,12 +126,14 @@ export function createInitialGunibState({
   extraPowder = 0
 } = {}) {
   const bMod = BRANCH_MODIFIERS[postCrimeanBranch] || BRANCH_MODIFIERS.shali_consolidation;
-  const diffScale = difficulty === 'hard' ? 1.15 : difficulty === 'story' ? 0.85 : 1.0;
+  const diffScale = difficulty === 'hard' ? 1.18 : difficulty === 'story' ? 0.84 : 1.0;
 
   return {
     wave: 1,
     maxWaves: 4,
     actionsTaken: 0,
+    difficulty,
+    diffScale,
     selectedSectorId: 'gates',
     postCrimeanBranch,
     branchLabelRu: bMod.labelRu,
@@ -236,8 +238,8 @@ export function evaluateGunibVictoryStatus(state) {
   const isRepelledVictory =
     state.parleyStatus === 'repelled_storm' ||
     repelledCount >= cols.length ||
-    (state.imperialResolve <= 42 && rimIntegrity >= 55) ||
-    (state.pressureDropAccum >= 24 && rimIntegrity >= 50);
+    (state.wave >= 3 && state.imperialResolve <= 34 && rimIntegrity >= 55) ||
+    (state.wave >= 4 && state.pressureDropAccum >= 30 && rimIntegrity >= 50);
 
   const isBreakout = state.parleyStatus === 'mountain_breakout';
   const isParley = state.parleyStatus === 'honorable_parley';
@@ -355,22 +357,22 @@ export function executeGunibPlateauAction(state, actionType, targetSectorId = nu
     }
     powderUsed = 4;
     canisterUsed = 1;
-    enemyLoss = 260;
+    enemyLoss = 250;
     casualties = 6;
-    pressureDrop = 8;
-    resolveDrop = 12;
+    pressureDrop = 7;
+    resolveDrop = 10;
     moraleDelta = 4;
     soundCue = 'cannon';
     replayKind = 'gunib_canister';
     col.bayonets = Math.max(220, col.bayonets - enemyLoss);
-    col.cohesion = Math.max(12, col.cohesion - 26);
-    col.distance = Math.min(100, col.distance + 24);
+    col.cohesion = Math.max(12, col.cohesion - 24);
+    col.distance = Math.min(100, col.distance + 22);
     if (col.cohesion <= 26 || col.distance >= 95) col.repelled = true;
     nextSectors[sectorId].threat = Math.max(12, nextSectors[sectorId].threat - 24);
     titleRu = `💥 Картечь с уступа — ${sectorMeta.shortRu}`;
     titleEn = `💥 Ledge Canister Salvo — ${sectorMeta.shortEn}`;
-    subtitleRu = `-${enemyLoss} шт. РИ • Колонна отброшена (+24 саж.) • -4п пороха`;
-    subtitleEn = `-${enemyLoss} bayonets • Column thrown back (+24 sazh.) • -4p powder`;
+    subtitleRu = `-${enemyLoss} шт. РИ • Колонна отброшена (+22 саж.) • -4п пороха`;
+    subtitleEn = `-${enemyLoss} bayonets • Column thrown back (+22 sazh.) • -4p powder`;
   } else if (actionType === 'rock_avalanche') {
     if (state.bouldersRemaining <= 0) {
       return {
@@ -381,16 +383,16 @@ export function executeGunibPlateauAction(state, actionType, targetSectorId = nu
     }
     bouldersUsed = 1;
     const isSteep = sectorId === 'gates' || sectorId === 'cliff_trail';
-    enemyLoss = isSteep ? 290 : 190;
+    enemyLoss = isSteep ? 265 : 180;
     casualties = 4;
-    pressureDrop = isSteep ? 9 : 6;
-    resolveDrop = isSteep ? 13 : 9;
+    pressureDrop = isSteep ? 6 : 5;
+    resolveDrop = isSteep ? 9 : 7;
     moraleDelta = 5;
     soundCue = 'camouflet';
     replayKind = 'gunib_avalanche';
     col.bayonets = Math.max(200, col.bayonets - enemyLoss);
-    col.cohesion = Math.max(10, col.cohesion - (isSteep ? 30 : 20));
-    col.distance = Math.min(100, col.distance + (isSteep ? 28 : 18));
+    col.cohesion = Math.max(10, col.cohesion - (isSteep ? 24 : 16));
+    col.distance = Math.min(100, col.distance + (isSteep ? 22 : 15));
     if (col.cohesion <= 26 || col.distance >= 95) col.repelled = true;
     nextSectors[sectorId].threat = Math.max(10, nextSectors[sectorId].threat - 28);
     titleRu = `🪨 Камнепад в теснину — ${sectorMeta.shortRu}`;
@@ -486,16 +488,17 @@ export function executeGunibPlateauAction(state, actionType, targetSectorId = nu
 
   // Ответное продвижение уцелевших штурмовых колонн РИ (если бой не завершён)
   if (parleyStatus === 'none') {
+    const gunibDiffScale = state.diffScale || (state.difficulty === 'hard' ? 1.18 : state.difficulty === 'story' ? 0.84 : 1.0);
     nextColumns = nextColumns.map((c, idx) => {
       if (c.repelled) return c;
       if (idx === primaryColIdx) return c;
-      const stepAdv = 10 + state.wave * 2;
+      const stepAdv = Math.round((10 + state.wave * 2) * gunibDiffScale);
       const nextDist = Math.max(8, c.distance - stepAdv);
       const sec = nextSectors[c.sectorId];
       if (sec) {
-        const dmg = nextDist <= 28 ? 12 : 6;
+        const dmg = Math.round((nextDist <= 28 ? 12 : 6) * gunibDiffScale);
         sec.integrity = Math.max(20, sec.integrity - dmg);
-        sec.threat = Math.min(95, sec.threat + 11);
+        sec.threat = Math.min(95, sec.threat + Math.round(11 * gunibDiffScale));
       }
       return { ...c, distance: nextDist };
     });

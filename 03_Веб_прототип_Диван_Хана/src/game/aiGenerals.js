@@ -16,23 +16,27 @@ export function selectEpochGeneralIdx({
   return 3;
 }
 
+function scoreNaibateVulnerability(n, preferred = []) {
+  const pressure = n.imperialPressure || 0;
+  const satPenalty = pressure >= 88 ? -18 : 0;
+  const prolongedSiegePenalty = n.underSiege && (n.siegeTurns || 0) >= 2 ? -10 : 0;
+  const lowPowderBonus = (n.gunpowder ?? 50) <= 16 ? 9 : 0;
+  return (
+    pressure * 0.65 -
+    (n.garrison || 0) * 0.014 -
+    (n.gunpowder || 0) * 0.16 +
+    (preferred.includes(n.id) ? 18 : 0) +
+    satPenalty +
+    prolongedSiegePenalty +
+    lowPowderBonus
+  );
+}
+
 export function rankVulnerableNaibates({ naibates = [], general = null, excludeNaibateId = null }) {
   const preferred = general?.preferredTargets || [];
   return [...naibates]
     .filter((n) => n && n.id !== excludeNaibateId)
-    .sort((a, b) => {
-      const scoreA =
-        (a.imperialPressure || 0) * 0.65 -
-        (a.garrison || 0) * 0.014 -
-        (a.gunpowder || 0) * 0.16 +
-        (preferred.includes(a.id) ? 18 : 0);
-      const scoreB =
-        (b.imperialPressure || 0) * 0.65 -
-        (b.garrison || 0) * 0.014 -
-        (b.gunpowder || 0) * 0.16 +
-        (preferred.includes(b.id) ? 18 : 0);
-      return scoreB - scoreA;
-    });
+    .sort((a, b) => scoreNaibateVulnerability(b, preferred) - scoreNaibateVulnerability(a, preferred));
 }
 
 // Выбор главной горячей точки карты для мягкого наведения 3D-камеры при смене хода
@@ -79,6 +83,7 @@ export function stepImperialColumnsForTurn({
   isWinterClimate = false,
   difficultyWeight = 1.0,
   nextTurnNum = 2,
+  general = null,
   computePath
 }) {
   const clampedDiff = Math.max(0.8, Math.min(1.3, difficultyWeight || 1.0));
@@ -92,13 +97,8 @@ export function stepImperialColumnsForTurn({
         col.maxBayonets || 4200,
         col.bayonets + Math.round(320 * (difficultyWeight || 1.0))
       );
-      const vulnNaib =
-        [...naibates].sort(
-          (a, b) =>
-            b.imperialPressure * 0.65 -
-            b.garrison * 0.015 -
-            (a.imperialPressure * 0.65 - a.garrison * 0.015)
-        )[0] || naibates[0];
+      const rankedFallback = rankVulnerableNaibates({ naibates, general });
+      const vulnNaib = rankedFallback[0] || naibates[0];
       const freshPath =
         computePath && vulnNaib?.coords
           ? computePath(col.x, col.y, vulnNaib.coords.x, vulnNaib.coords.y)
@@ -266,6 +266,19 @@ export function resolveImperialAiDirective({
       });
     }
 
+    const rankedProbe =
+      clampedDiff >= 1.18 && !isWinterClimate
+        ? rankVulnerableNaibates({
+            naibates,
+            general: activeGen,
+            excludeNaibateId: aiStrikeTargetId
+          })
+        : [];
+    const secondaryProbeTargetId = rankedProbe[0]?.id || null;
+    const secondaryProbePressure = secondaryProbeTargetId
+      ? Math.max(4, Math.round(scaledStrikePressure * 0.35))
+      : 0;
+
     const nextGenIdx = selectEpochGeneralIdx({
       activeScenarioId,
       nextTurnNum,
@@ -283,8 +296,12 @@ export function resolveImperialAiDirective({
       nextGen?.preferredTargets?.[nextTurnNum % (nextGen.preferredTargets.length || 1)] ||
       naibates[0]?.id;
 
+    const storyCalmFactor = clampedDiff <= 0.88 ? 0.92 : 1.0;
+
     return {
       aiStrikeTargetId,
+      secondaryProbeTargetId,
+      secondaryProbePressure,
       scaledStrikePressure,
       aiPowderDrain: activeDocMod.strikePowderDrain,
       activeGen,
@@ -293,7 +310,7 @@ export function resolveImperialAiDirective({
         generalIdx: nextGenIdx,
         targetNaibateId: nextTargetId,
         turnsUntilStrike: isWinterClimate ? 3 : 2,
-        columnStrength: Math.round((3600 + (nextTurnNum % 4) * 650) * clampedDiff),
+        columnStrength: Math.round((3600 + (nextTurnNum % 4) * 650) * clampedDiff * storyCalmFactor),
         scouted: true
       },
       logs
@@ -302,6 +319,8 @@ export function resolveImperialAiDirective({
 
   return {
     aiStrikeTargetId: null,
+    secondaryProbeTargetId: null,
+    secondaryProbePressure: 0,
     scaledStrikePressure,
     aiPowderDrain: activeDocMod.strikePowderDrain,
     activeGen,

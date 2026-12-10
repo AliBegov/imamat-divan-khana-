@@ -7336,6 +7336,7 @@ export default function App() {
       isWinterClimate,
       difficultyWeight: simDifficultyWeight || 1.0,
       nextTurnNum,
+      general: IMPERIAL_GENERALS[imperialAi.generalIdx] || IMPERIAL_GENERALS[0],
       computePath: computeTerrainAwarePath
     });
     liveColumnsRef.current = columnStep.nextColumns;
@@ -7394,6 +7395,8 @@ export default function App() {
       resolvedRegionsThisTurn,
       aiStrikeTargetId: aiStep.aiStrikeTargetId,
       scaledStrikePressure: aiStep.scaledStrikePressure,
+      secondaryProbeTargetId: aiStep.secondaryProbeTargetId,
+      secondaryProbePressure: aiStep.secondaryProbePressure,
       aiPowderDrain: aiStep.aiPowderDrain,
       seasonClimate: nextSeasonClimate,
       isWinterClimate,
@@ -7403,7 +7406,8 @@ export default function App() {
       nextTurnNum,
       isFamine: isFamineThisTurn,
       secondFrontReliefPct: baseEco.ottomanLogistics?.secondFrontReliefPct || 0,
-      postCrimeanStrikePctDelta: baseEco.postCrimeanAftermath?.strikePressurePctDelta || 0
+      postCrimeanStrikePctDelta: baseEco.postCrimeanAftermath?.strikePressurePctDelta || 0,
+      difficultyWeight: simDifficultyWeight || 1.0
     });
     const computedNextNaibates = naibatesStep.nextNaibates;
     const emergencyPowderSupport = naibatesStep.emergencyPowderSupport;
@@ -7467,13 +7471,19 @@ export default function App() {
     const nextRegPowder = finalNextNaibates.reduce((s, n) => s + n.gunpowder, 0);
     const nextGarrisonTotal = finalNextNaibates.reduce((s, n) => s + n.garrison + n.murtazeks, 0);
     const nextSiegesCount = finalNextNaibates.filter((n) => n.underSiege).length;
+    const nextCampaignAudit = computeCampaignAudit({
+      naibates: finalNextNaibates,
+      nizams,
+      globalImanBonus: nizamModifiers.globalImanBonus,
+      totalStress: leaderStressData.totalStress
+    });
 
     // ВОЛНА III (Шаг 3): Проверка исторической кульминации (Триумф Имамата / Последний оплот на Гунибе) с Хода 5+
     const climaxResult = evaluateCampaignClimax({
       nextTurnNum,
       nextSiegesCount,
       nextAuthTotal,
-      victoryScore: campaignAudit.victoryScore,
+      victoryScore: nextCampaignAudit.victoryScore,
       climaxDismissed,
       suppressed: spectatorMode.active || pitchTour.active,
       crimeanDirective
@@ -7502,7 +7512,7 @@ export default function App() {
       provisions: nextProvisionsTotal,
       totalGarrison: nextGarrisonTotal,
       totalStress: leaderStressData.totalStress,
-      victoryScore: campaignAudit.victoryScore,
+      victoryScore: nextCampaignAudit.victoryScore,
       siegesCount: nextSiegesCount,
       eventRu: headlineEventRu,
       eventEn: headlineEventEn
@@ -8850,14 +8860,16 @@ export default function App() {
 
   const handleResetGunibBattle = () => {
     const branchKey =
-      crimeanDirective === 'paris_wait'
-        ? 'paris_neutrality'
-        : crimeanDirective === 'trabzon_channel'
+      crimeanDirective === 'black_sea_corridor'
         ? 'trabzon_arsenal'
-        : crimeanDirective === 'alazani_strike'
+        : crimeanDirective === 'kakheti_tiflis_thrust'
         ? 'alazani_offensive'
-        : 'shali_consolidation';
-    setGunibState(createInitialGunibState({ postCrimeanBranch: branchKey }));
+        : crimeanDirective === 'shali_fortress_rear'
+        ? 'shali_consolidation'
+        : 'paris_neutrality';
+    const gunibDiff =
+      simDifficultyWeight >= 1.15 ? 'hard' : simDifficultyWeight <= 0.9 ? 'story' : 'standard';
+    setGunibState(createInitialGunibState({ postCrimeanBranch: branchKey, difficulty: gunibDiff }));
     setLastGunibEvent(null);
     setTacticalBattleFeed((prev) => prev.filter((e) => e.arena !== 'gunib'));
     setTacticalBattleSession((prev) => ({
@@ -8921,7 +8933,7 @@ export default function App() {
       setGunibState(
         createInitialGunibState({
           postCrimeanBranch: challenge.postCrimeanBranch || 'shali_consolidation',
-          difficulty: challenge.difficulty === 'legendary' ? 'standard' : challenge.difficulty
+          difficulty: challenge.difficulty === 'legendary' ? 'hard' : challenge.difficulty
         })
       );
       setTacticalMode('gunib_plateau');
