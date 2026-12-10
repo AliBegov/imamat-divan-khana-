@@ -2354,7 +2354,7 @@ export default function CaucasusTable3DViewport({
           scale: snap.archSpanScale,
           castShadow: true
         });
-        inst.position.set(snap.wx, Math.max(0.08, snap.waterY - 0.14), snap.wz);
+        inst.position.set(snap.wx, Math.max(0.08, snap.waterY - 0.04), snap.wz);
         inst.rotation.y = snap.bridgeYaw;
         inst.traverse((ch) => {
           if (ch.isMesh) {

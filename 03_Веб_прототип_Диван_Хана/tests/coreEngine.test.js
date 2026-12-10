@@ -32,7 +32,14 @@ import {
   buildHighResBattleHeightfield
 } from '../src/views/tabs/tacticalBattle3DShaders.js';
 import { resolveViewportOverlayCollisions } from '../src/game/vfxMath3D.js';
-import { createPhotorealDistantRidgeMaterial } from '../src/views/map/caucasusPhotorealShaders.js';
+import {
+  CAUCASUS_RIVER_DEFS,
+  buildPhotorealRiverRibbonGeometry,
+  createPhotorealDistantRidgeMaterial,
+  createPhotorealRiverMaterial,
+  samplePhotorealCaucasusWorld,
+  snapBridgeToRiverChannel
+} from '../src/views/map/caucasusPhotorealShaders.js';
 import {
   AKHULGO_CAMERA_PRESETS,
   AKHULGO_TOPO_LABELS,
@@ -4612,5 +4619,106 @@ test('178. Bundle optimization & code-splitting: Vite manualChunks, lazy audio b
     const code = fs.readFileSync(path.join(REPO_ROOT_DIR, rel), 'utf8');
     assert.ok(code.includes('lazy(() => import('), `${rel} must use React.lazy dynamic imports`);
     assert.ok(code.includes('<Suspense'), `${rel} must wrap lazy chunks in Suspense`);
+  }
+});
+
+test('179. Caucasus rivers never dip underground or fade dry at confluences and all 4 bridges clear terrain', () => {
+  const segX = 384;
+  const segZ = 256;
+  const terrainY = new Float32Array((segX + 1) * (segZ + 1));
+  for (let iz = 0; iz <= segZ; iz++) {
+    const my = (iz / segZ) * 460;
+    for (let ix = 0; ix <= segX; ix++) {
+      const mx = (ix / segX) * 700;
+      terrainY[iz * (segX + 1) + ix] = samplePhotorealCaucasusWorld(mx, my).wy;
+    }
+  }
+  const sampleTerrainTri = (mx, my) => {
+    const fx = Math.max(0, Math.min(segX - 1e-4, (mx / 700) * segX));
+    const fz = Math.max(0, Math.min(segZ - 1e-4, (my / 460) * segZ));
+    const ix = Math.floor(fx);
+    const iz = Math.floor(fz);
+    const tx = fx - ix;
+    const tz = fz - iz;
+    const h00 = terrainY[iz * (segX + 1) + ix];
+    const h10 = terrainY[iz * (segX + 1) + ix + 1];
+    const h01 = terrainY[(iz + 1) * (segX + 1) + ix];
+    const h11 = terrainY[(iz + 1) * (segX + 1) + ix + 1];
+    if (tx + tz <= 1) return h00 + tx * (h10 - h00) + tz * (h01 - h00);
+    return h11 + (1 - tx) * (h01 - h11) + (1 - tz) * (h10 - h11);
+  };
+
+  for (const rd of CAUCASUS_RIVER_DEFS) {
+    const samples = 180;
+    const geo = buildPhotorealRiverRibbonGeometry(rd.pts, rd.hw, samples);
+    const pos = geo.attributes.position;
+    let maxStepClimb = 0;
+    for (let i = 0; i <= samples; i++) {
+      for (let c = 1; c <= 3; c++) {
+        const idx = i * 5 + c;
+        const wx = pos.getX(idx);
+        const wy = pos.getY(idx);
+        const wz = pos.getZ(idx);
+        const triY = sampleTerrainTri(wx * 10 + 350, wz * 10 + 230);
+        assert.ok(
+          wy - triY > 0.02,
+          `River ${rd.id} sample ${i} col ${c} clipped terrain (diff=${(wy - triY).toFixed(3)})`
+        );
+      }
+      if (i > 0) {
+        const climb = pos.getY(i * 5 + 2) - pos.getY((i - 1) * 5 + 2);
+        if (climb > maxStepClimb) maxStepClimb = climb;
+      }
+    }
+    assert.ok(
+      maxStepClimb <= 0.025,
+      `River ${rd.id} climbed uphill unexpectedly (maxStepClimb=${maxStepClimb.toFixed(4)})`
+    );
+  }
+
+  const riverMat = createPhotorealRiverMaterial();
+  assert.equal(
+    riverMat.fragmentShader.includes('smoothstep(0.95, 1.0, vProgress)'),
+    false,
+    'River fragment shader must not fade out river mouths into dry land'
+  );
+
+  for (const br of [
+    { id: 'bridge_sunzha_goyta', riverId: 'sunzha', x: 68, y: 99 },
+    { id: 'bridge_chanty_argun', riverId: 'argun', x: 84, y: 162 },
+    { id: 'bridge_salatau_sulak', riverId: 'andi_koisu', x: 395, y: 87 },
+    { id: 'bridge_salty_karakoysu', riverId: 'kara_koisu', x: 512, y: 240 }
+  ]) {
+    const snap = snapBridgeToRiverChannel(br.x, br.y, br.riverId, br.id);
+    const centerTerrY = samplePhotorealCaucasusWorld(snap.mx, snap.my).wy;
+    assert.ok(
+      centerTerrY < snap.waterY - 0.03,
+      `${br.id} lacks open riverbed clearance (centerTerrY=${centerTerrY.toFixed(3)}, waterY=${snap.waterY.toFixed(3)})`
+    );
+    const sy = Math.sin(snap.bridgeYaw);
+    const cy = Math.cos(snap.bridgeYaw);
+    const deckSpan = 1.77 * snap.archSpanScale;
+    const baseY = Math.max(0.08, snap.waterY - 0.04);
+    const deckEndY = baseY + 0.101 * snap.archSpanScale;
+    const deckCrownY = baseY + 0.846 * snap.archSpanScale;
+    let maxBankY = -Infinity;
+    for (const frac of [-1.0, -0.7, 0.7, 1.0]) {
+      const zOff = frac * deckSpan;
+      const bankY = samplePhotorealCaucasusWorld(
+        (snap.wx + sy * zOff) * 10 + 350,
+        (snap.wz + cy * zOff) * 10 + 230
+      ).wy;
+      if (bankY > maxBankY) maxBankY = bankY;
+      if (Math.abs(frac) === 1.0) {
+        assert.ok(
+          Math.abs(bankY - deckEndY) < 0.45,
+          `${br.id} end abutment at frac=${frac} mismatched deckEndY (${bankY.toFixed(3)} vs ${deckEndY.toFixed(3)})`
+        );
+      }
+    }
+    assert.ok(
+      maxBankY < deckCrownY - 0.15,
+      `${br.id} buried by steep bank (${maxBankY.toFixed(3)} vs crown ${deckCrownY.toFixed(3)})`
+    );
   }
 });

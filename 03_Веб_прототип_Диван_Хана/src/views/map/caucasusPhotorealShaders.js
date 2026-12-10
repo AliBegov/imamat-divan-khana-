@@ -96,6 +96,24 @@ export const CAUCASUS_ROAD_DEFS = [
   ]
 ];
 
+const CAUCASUS_BRIDGE_CROSSINGS = [
+  { id: 'bridge_sunzha_goyta', riverId: 'sunzha', x: 68, y: 99 },
+  { id: 'bridge_chanty_argun', riverId: 'argun', x: 84, y: 162 },
+  { id: 'bridge_salatau_sulak', riverId: 'andi_koisu', x: 395, y: 87 },
+  { id: 'bridge_salty_karakoysu', riverId: 'kara_koisu', x: 512, y: 240 }
+];
+
+function smoothstepRange(edge0, edge1, x) {
+  const denom = edge1 - edge0;
+  const t =
+    denom > 1e-6
+      ? Math.max(0.0, Math.min(1.0, (x - edge0) / denom))
+      : x >= edge1
+        ? 1.0
+        : 0.0;
+  return t * t * (3.0 - 2.0 * t);
+}
+
 const SETTLEMENT_ANCHORS = [
   [410, 245, 13.5],
   [255, 155, 12.0],
@@ -220,7 +238,7 @@ function ensureGeomorphicField() {
 
   const denseRivers = CAUCASUS_RIVER_DEFS.map((r) => {
     const densePts = densifyPolyline(r.pts, 110);
-    const maxInfluence = r.hw * 10.0 * 3.1;
+    const maxInfluence = r.hw * 1.26 * 10.0 * 3.15;
     return {
       ...r,
       densePts,
@@ -275,79 +293,84 @@ function ensureGeomorphicField() {
       const gx = Math.min(GRID_W - 1, Math.max(0, Math.round((rx / 700.0) * (GRID_W - 1))));
       const gz = Math.min(GRID_H - 1, Math.max(0, Math.round((ry / 460.0) * (GRID_H - 1))));
       const rawH = cachedHeightGrid[gz * GRID_W + gx];
-      // Деликатное выравнивание дна реального SRTM-каньона без разрушения его естественных стен
-      const depth = ry > 80 ? rv.carveDepth * 0.58 : rv.carveDepth * 0.25;
-      return Math.max(0.05, rawH - depth);
+      // Деликатное выравнивание дна реального SRTM-каньона и уверенное углубление пойм на равнине
+      const depth = ry > 80 ? rv.carveDepth * 0.62 : Math.max(0.095, rv.carveDepth * 0.46);
+      return Math.max(0.045, rawH - depth);
     });
-    // Монотонное сглаживание от истока к устью, чтобы реки никогда не текли «в гору»
+    // Строго невозрастающее сглаживание от истока к устью, чтобы реки никогда не текли «в гору»
     for (let i = 1; i < rv.bedElevs.length; i++) {
-      rv.bedElevs[i] = Math.min(rv.bedElevs[i], rv.bedElevs[i - 1] + 0.015);
+      rv.bedElevs[i] = Math.min(rv.bedElevs[i], rv.bedElevs[i - 1]);
     }
   });
 
-  // Шаг 3: прокладка плоского ложа под водные ленты на дне реальных каньонов Сулака, Койсу и Аргуна
+  // Шаг 3: прокладка плоского ложа под водные ленты на дне реальных каньонов и равнинных слияний
   for (let gz = 0; gz < GRID_H; gz++) {
     const my = (gz / (GRID_H - 1)) * 460.0;
     for (let gx = 0; gx < GRID_W; gx++) {
       const mx = (gx / (GRID_W - 1)) * 700.0;
       const idx = gz * GRID_W + gx;
 
-      let bestRDistSq = 1e9;
-      let bestRiver = denseRivers[0];
-      let bestBedY = cachedHeightGrid[idx];
+      const origH = cachedHeightGrid[idx];
+      let carvedH = origH;
+      let maxRiverMask = 0.0;
+
       for (let r = 0; r < denseRivers.length; r++) {
         const rv = denseRivers[r];
         const b = rv.bounds;
         if (mx < b.minX || mx > b.maxX || my < b.minY || my > b.maxY) continue;
         const pts = rv.densePts;
+        const segPad = rv.hw * 1.26 * 10.0 * 3.15;
+        let rBestDistSq = 1e9;
+        let rBestBedY = origH;
+        let rBestProg = 0.5;
         for (let s = 0; s < pts.length - 1; s++) {
           const ax = pts[s][0];
           const ay = pts[s][1];
           const bx = pts[s + 1][0];
           const by = pts[s + 1][1];
-          // Быстрое отсечение сегмента по AABB (ускоряет генерацию поля высот в ~5 раз!)
           const segMinX = ax < bx ? ax : bx;
           const segMaxX = ax > bx ? ax : bx;
           const segMinY = ay < by ? ay : by;
           const segMaxY = ay > by ? ay : by;
           if (
-            mx < segMinX - 22 ||
-            mx > segMaxX + 22 ||
-            my < segMinY - 22 ||
-            my > segMaxY + 22
+            mx < segMinX - segPad ||
+            mx > segMaxX + segPad ||
+            my < segMinY - segPad ||
+            my > segMaxY + segPad
           ) {
             continue;
           }
           const res = distToSegmentWithClosest(mx, my, ax, ay, bx, by);
-          if (res.dSq < bestRDistSq) {
-            bestRDistSq = res.dSq;
-            bestRiver = rv;
+          if (res.dSq < rBestDistSq) {
+            rBestDistSq = res.dSq;
             const segLen = Math.hypot(bx - ax, by - ay) || 1;
             const u = Math.hypot(res.cx - ax, res.cy - ay) / segLen;
-            bestBedY = rv.bedElevs[s] * (1 - u) + rv.bedElevs[s + 1] * u;
+            rBestBedY = rv.bedElevs[s] * (1 - u) + rv.bedElevs[s + 1] * u;
+            rBestProg = (s + u) / (pts.length - 1);
           }
         }
-      }
+        if (rBestDistSq >= 1e8) continue;
 
-      if (bestRDistSq < 1e8) {
-        const rDist = Math.sqrt(bestRDistSq);
-        const flatChannelHalfW = bestRiver.hw * 10.0 * 1.15;
-        const canyonSlopeHalfW = bestRiver.hw * 10.0 * 2.85;
+        const rDist = Math.sqrt(rBestDistSq);
+        const widthScale = 0.78 + 0.48 * rBestProg;
+        const flatChannelHalfW = rv.hw * widthScale * 10.0 * 1.38;
+        const canyonSlopeHalfW = rv.hw * widthScale * 10.0 * 3.05;
+        const shoreWidth = rv.hw * widthScale * 10.0 * 2.40;
 
         if (rDist < flatChannelHalfW) {
-          cachedHeightGrid[idx] = Math.min(cachedHeightGrid[idx], bestBedY);
+          carvedH = Math.min(carvedH, rBestBedY);
         } else if (rDist < canyonSlopeHalfW) {
-          const u = (rDist - flatChannelHalfW) / (canyonSlopeHalfW - flatChannelHalfW);
-          const smoothWall = u * u * (3.0 - 2.0 * u);
-          const carved = bestBedY * (1.0 - smoothWall) + cachedHeightGrid[idx] * smoothWall;
-          cachedHeightGrid[idx] = Math.min(cachedHeightGrid[idx], carved);
+          const smoothWall = smoothstepRange(flatChannelHalfW, canyonSlopeHalfW, rDist);
+          const localCarved = rBestBedY * (1.0 - smoothWall) + origH * smoothWall;
+          carvedH = Math.min(carvedH, localCarved);
         }
 
-        const shoreWidth = bestRiver.hw * 10.0 * 2.25;
-        cachedRiverMaskGrid[idx] = Math.max(0.0, Math.min(1.0, 1.0 - rDist / shoreWidth));
-      } else {
-        cachedRiverMaskGrid[idx] = 0.0;
+        const localMask = Math.max(0.0, Math.min(1.0, 1.0 - rDist / shoreWidth));
+        if (localMask > maxRiverMask) maxRiverMask = localMask;
       }
+
+      cachedHeightGrid[idx] = carvedH;
+      cachedRiverMaskGrid[idx] = maxRiverMask;
 
       // Расстояние до горной тропы / военного тракта (с AABB-отсечением)
       let bestRoadDistSq = 1e9;
@@ -380,6 +403,90 @@ function ensureGeomorphicField() {
     }
   }
 
+  // Шаг 3.5: расчистка подмостовых русел и профилирование береговых устоев на всех 4 переправах
+  for (let b = 0; b < CAUCASUS_BRIDGE_CROSSINGS.length; b++) {
+    const br = CAUCASUS_BRIDGE_CROSSINGS[b];
+    const rv = denseRivers.find((r) => r.id === br.riverId);
+    if (!rv) continue;
+    const pts = rv.densePts;
+    let bestIdx = 4;
+    let bestDistSq = Infinity;
+    for (let i = 4; i <= pts.length - 5; i++) {
+      const dx = pts[i][0] - br.x;
+      const dy = pts[i][1] - br.y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestIdx = i;
+      }
+    }
+    const cx = pts[bestIdx][0];
+    const cy = pts[bestIdx][1];
+    const pPrev = pts[Math.max(0, bestIdx - 2)];
+    const pNext = pts[Math.min(pts.length - 1, bestIdx + 2)];
+    const tLen = Math.hypot(pNext[0] - pPrev[0], pNext[1] - pPrev[1]) || 1.0;
+    const tx = (pNext[0] - pPrev[0]) / tLen;
+    const ty = (pNext[1] - pPrev[1]) / tLen;
+    const nx = -ty;
+    const ny = tx;
+
+    const prog = bestIdx / (pts.length - 1);
+    const widthScale = 0.78 + 0.48 * prog;
+    const riverHalfW_map = rv.hw * widthScale * 10.0 * 1.26;
+    const archSpanScale = Math.max(1.08, Math.min(1.52, (riverHalfW_map * 0.2) / 1.12));
+    const bridgeHalfSpan_map = 1.77 * archSpanScale * 10.0;
+
+    const bedY = rv.bedElevs[bestIdx];
+    const waterEstY = bedY + 0.095;
+    const landingY = Math.max(bedY + 0.06, waterEstY - 0.04 + 0.101 * archSpanScale);
+
+    const pad = bridgeHalfSpan_map + 24.0;
+    const minGx = Math.max(0, Math.floor(((cx - pad) / 700.0) * (GRID_W - 1)));
+    const maxGx = Math.min(GRID_W - 1, Math.ceil(((cx + pad) / 700.0) * (GRID_W - 1)));
+    const minGz = Math.max(0, Math.floor(((cy - pad) / 460.0) * (GRID_H - 1)));
+    const maxGz = Math.min(GRID_H - 1, Math.ceil(((cy + pad) / 460.0) * (GRID_H - 1)));
+
+    for (let gz = minGz; gz <= maxGz; gz++) {
+      const my = (gz / (GRID_H - 1)) * 460.0;
+      for (let gx = minGx; gx <= maxGx; gx++) {
+        const mx = (gx / (GRID_W - 1)) * 700.0;
+        const idx = gz * GRID_W + gx;
+        const alongFlow = Math.abs((mx - cx) * tx + (my - cy) * ty);
+        const alongDeck = Math.abs((mx - cx) * nx + (my - cy) * ny);
+
+        if (alongDeck <= riverHalfW_map * 1.32 && alongFlow <= 18.0) {
+          const wF = alongFlow <= 8.5 ? 1.0 : 1.0 - smoothstepRange(8.5, 18.0, alongFlow);
+          const wD =
+            alongDeck <= riverHalfW_map * 1.05
+              ? 1.0
+              : 1.0 - smoothstepRange(riverHalfW_map * 1.05, riverHalfW_map * 1.32, alongDeck);
+          const target = bedY * (wF * wD) + cachedHeightGrid[idx] * (1.0 - wF * wD);
+          cachedHeightGrid[idx] = Math.min(cachedHeightGrid[idx], target);
+        } else if (
+          alongDeck > riverHalfW_map * 1.15 &&
+          alongDeck <= bridgeHalfSpan_map + 18.0 &&
+          alongFlow <= 22.0
+        ) {
+          const rampDenom = Math.max(2.0, bridgeHalfSpan_map * 0.78 - riverHalfW_map * 1.15);
+          const rampT = Math.max(0.0, Math.min(1.0, (alongDeck - riverHalfW_map * 1.15) / rampDenom));
+          const shelfY = bedY + (landingY - bedY) * (rampT * rampT * (3.0 - 2.0 * rampT));
+          const wF = alongFlow <= 6.5 ? 1.0 : 1.0 - smoothstepRange(6.5, 22.0, alongFlow);
+          const wD =
+            alongDeck <= bridgeHalfSpan_map * 1.08
+              ? 1.0
+              : 1.0 - smoothstepRange(bridgeHalfSpan_map * 1.08, bridgeHalfSpan_map + 18.0, alongDeck);
+          const w = wF * wD;
+          if (cachedHeightGrid[idx] > shelfY) {
+            cachedHeightGrid[idx] = cachedHeightGrid[idx] * (1.0 - w * 0.96) + shelfY * (w * 0.96);
+          } else if (alongDeck >= bridgeHalfSpan_map * 0.72 && cachedRiverMaskGrid[idx] < 0.28) {
+            const wRaise = w * 0.88;
+            cachedHeightGrid[idx] = cachedHeightGrid[idx] * (1.0 - wRaise) + shelfY * wRaise;
+          }
+        }
+      }
+    }
+  }
+
   // Шаг 4: деликатное выравнивание малых площадок под цитадели наибств (сохраняя обрывы плато Хунзаха и Гуниба!)
   const padHeights = SETTLEMENT_ANCHORS.map(([ax, ay]) => {
     const gx = Math.round((ax / 700.0) * (GRID_W - 1));
@@ -401,7 +508,7 @@ function ensureGeomorphicField() {
       for (let gx = minGx; gx <= maxGx; gx++) {
         const mx = (gx / (GRID_W - 1)) * 700.0;
         const idx = gz * GRID_W + gx;
-        if (cachedRiverMaskGrid[idx] > 0.56) continue;
+        if (cachedRiverMaskGrid[idx] > 0.28) continue;
         const dist = Math.hypot(mx - ax, my - ay);
         if (dist < rad) {
           const t = 1.0 - dist / rad;
@@ -484,6 +591,56 @@ export function samplePhotorealCaucasusWorld(mx, my) {
   };
 }
 
+function computeRiverSurfaceSamples(pts, halfWidth, samples) {
+  const up = new THREE.Vector3(0, 1, 0);
+  const tangent = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const rawSurfY = new Float32Array(samples + 1);
+  const hCenters = new Float32Array(samples + 1);
+
+  for (let i = 0; i <= samples; i++) {
+    const p = pts[i];
+    if (i < samples) {
+      tangent.subVectors(pts[i + 1], p).normalize();
+    }
+    side.crossVectors(tangent, up).normalize();
+    const widthScale = 0.78 + 0.48 * (i / samples);
+    const hwScale = halfWidth * widthScale;
+    const hwProbe1 = hwScale * 0.65;
+    const hwProbe2 = hwScale * 1.02;
+    const hCenter = sampleGridBilinear(cachedHeightGrid, p.x * 10 + 350, p.z * 10 + 230);
+    const hL1 = sampleGridBilinear(
+      cachedHeightGrid,
+      (p.x - side.x * hwProbe1) * 10 + 350,
+      (p.z - side.z * hwProbe1) * 10 + 230
+    );
+    const hR1 = sampleGridBilinear(
+      cachedHeightGrid,
+      (p.x + side.x * hwProbe1) * 10 + 350,
+      (p.z + side.z * hwProbe1) * 10 + 230
+    );
+    const hL2 = sampleGridBilinear(
+      cachedHeightGrid,
+      (p.x - side.x * hwProbe2) * 10 + 350,
+      (p.z - side.z * hwProbe2) * 10 + 230
+    );
+    const hR2 = sampleGridBilinear(
+      cachedHeightGrid,
+      (p.x + side.x * hwProbe2) * 10 + 350,
+      (p.z + side.z * hwProbe2) * 10 + 230
+    );
+    hCenters[i] = hCenter;
+    rawSurfY[i] =
+      Math.min(hCenter + 0.20, Math.max(hCenter, Math.max(Math.max(hL1, hR1), Math.max(hL2, hR2)))) + 0.095;
+  }
+
+  for (let i = 1; i <= samples; i++) {
+    rawSurfY[i] = Math.max(hCenters[i] + 0.065, Math.min(rawSurfY[i], rawSurfY[i - 1] + 0.002));
+  }
+
+  return { rawSurfY, hCenters };
+}
+
 /**
  * Построение высокодетальной 3D-ленты горной реки (144 сегмента),
  * гарантированно лежащей поверх плоского ложа каньона без перекрытия берегами.
@@ -508,29 +665,7 @@ export function buildPhotorealRiverRibbonGeometry(controlPts, halfWidth = 0.46, 
   const tangent = new THREE.Vector3();
   const side = new THREE.Vector3();
 
-  // Вычисляем сглаженную водную поверхность поверх прорезанного тальвега
-  const rawSurfY = new Float32Array(samples + 1);
-  for (let i = 0; i <= samples; i++) {
-    const p = pts[i];
-    if (i < samples) {
-      tangent.subVectors(pts[i + 1], p).normalize();
-    }
-    side.crossVectors(tangent, up).normalize();
-    const widthScale = 0.78 + 0.48 * (i / samples);
-    const hwProbe = halfWidth * widthScale * 0.65;
-    const hCenter = sampleGridBilinear(cachedHeightGrid, p.x * 10 + 350, p.z * 10 + 230);
-    const hLeft = sampleGridBilinear(
-      cachedHeightGrid,
-      (p.x - side.x * hwProbe) * 10 + 350,
-      (p.z - side.z * hwProbe) * 10 + 230
-    );
-    const hRight = sampleGridBilinear(
-      cachedHeightGrid,
-      (p.x + side.x * hwProbe) * 10 + 350,
-      (p.z + side.z * hwProbe) * 10 + 230
-    );
-    rawSurfY[i] = Math.min(hCenter + 0.16, Math.max(hCenter, Math.max(hLeft, hRight))) + 0.085;
-  }
+  const { rawSurfY, hCenters } = computeRiverSurfaceSamples(pts, halfWidth, samples);
 
   let arcLen = 0.0;
   for (let i = 0; i <= samples; i++) {
@@ -547,7 +682,7 @@ export function buildPhotorealRiverRibbonGeometry(controlPts, halfWidth = 0.46, 
 
     const prevY = rawSurfY[Math.max(0, i - 1)];
     const nextY = rawSurfY[Math.min(samples, i + 1)];
-    const surfY = rawSurfY[i] * 0.5 + (prevY + nextY) * 0.25;
+    const surfY = Math.max(hCenters[i] + 0.065, rawSurfY[i] * 0.5 + (prevY + nextY) * 0.25);
     const prog = i / samples;
     // Горные верховья и крутые перепады теснин дают выраженные бурлящие пороги
     const headwaterTurbulence = 0.24 * Math.max(0.0, 1.0 - prog * 1.15);
@@ -560,11 +695,19 @@ export function buildPhotorealRiverRibbonGeometry(controlPts, halfWidth = 0.46, 
     for (let c = 0; c < crossVerts; c++) {
       const u = uCols[c];
       const lat = (u - 0.5) * 2.0; // -1 .. +1
-      const archCrown = (1.0 - lat * lat) * 0.024 - (c === 0 || c === crossVerts - 1 ? 0.025 : 0.0);
+      const archCrown = (1.0 - lat * lat) * 0.020;
+      const vx = p.x + side.x * (hw * lat);
+      const vz = p.z + side.z * (hw * lat);
+      const vertTerrY = sampleGridBilinear(cachedHeightGrid, vx * 10 + 350, vz * 10 + 230);
+      const vy =
+        c === 0 || c === crossVerts - 1
+          ? Math.max(surfY - 0.004, Math.min(surfY + 0.035, vertTerrY + 0.012))
+          : Math.max(surfY + archCrown, vertTerrY + 0.045);
+
       const idx = i * crossVerts + c;
-      positions[idx * 3] = p.x + side.x * (hw * lat);
-      positions[idx * 3 + 1] = surfY + archCrown;
-      positions[idx * 3 + 2] = p.z + side.z * (hw * lat);
+      positions[idx * 3] = vx;
+      positions[idx * 3 + 1] = vy;
+      positions[idx * 3 + 2] = vz;
 
       uvs[idx * 2] = u;
       uvs[idx * 2 + 1] = vCoord;
@@ -614,18 +757,7 @@ export function sampleCaucasusRiverRapidPoints(riverDefs = CAUCASUS_RIVER_DEFS, 
       })
     );
     const pts = curve.getPoints(samples);
-    const rawSurfY = new Float32Array(samples + 1);
-    for (let i = 0; i <= samples; i++) {
-      const p = pts[i];
-      if (i < samples) tangent.subVectors(pts[i + 1], p).normalize();
-      side.crossVectors(tangent, up).normalize();
-      const widthScale = 0.78 + 0.48 * (i / samples);
-      const hwProbe = rd.hw * widthScale * 0.65;
-      const hC = sampleGridBilinear(cachedHeightGrid, p.x * 10 + 350, p.z * 10 + 230);
-      const hL = sampleGridBilinear(cachedHeightGrid, (p.x - side.x * hwProbe) * 10 + 350, (p.z - side.z * hwProbe) * 10 + 230);
-      const hR = sampleGridBilinear(cachedHeightGrid, (p.x + side.x * hwProbe) * 10 + 350, (p.z + side.z * hwProbe) * 10 + 230);
-      rawSurfY[i] = Math.min(hC + 0.16, Math.max(hC, Math.max(hL, hR))) + 0.085;
-    }
+    const { rawSurfY, hCenters } = computeRiverSurfaceSamples(pts, rd.hw, samples);
 
     const isCanyonRiver = rd.id === 'argun' || rd.id.includes('koisu');
     let i = 6;
@@ -640,7 +772,7 @@ export function sampleCaucasusRiverRapidPoints(riverDefs = CAUCASUS_RIVER_DEFS, 
       side.crossVectors(tangent, up).normalize();
       const prevY = rawSurfY[Math.max(0, i - 1)];
       const nextY = rawSurfY[Math.min(samples, i + 1)];
-      const surfY = rawSurfY[i] * 0.5 + (prevY + nextY) * 0.25;
+      const surfY = Math.max(hCenters[i] + 0.065, rawSurfY[i] * 0.5 + (prevY + nextY) * 0.25);
       const horizStep = Math.max(0.05, Math.hypot(pNext.x - pPrev.x, pNext.z - pPrev.z));
       // Точный угол продольного уклона русла (чтобы пенные шлейфы всегда лежали строго в плоскости воды!)
       const slopePitch = -Math.atan2(nextY - prevY, horizStep);
@@ -741,25 +873,10 @@ export function snapBridgeToRiverChannel(mx, my, preferredRiverId = null, bridge
 
       const prog = i / samples;
       const widthScale = 0.78 + 0.48 * prog;
-      const hwProbe = rd.hw * widthScale * 0.65;
-      const sampleSurfAt = (idx) => {
-        const pt = pts[idx];
-        const hC = sampleGridBilinear(cachedHeightGrid, pt.x * 10 + 350, pt.z * 10 + 230);
-        const hL = sampleGridBilinear(
-          cachedHeightGrid,
-          (pt.x - side.x * hwProbe) * 10 + 350,
-          (pt.z - side.z * hwProbe) * 10 + 230
-        );
-        const hR = sampleGridBilinear(
-          cachedHeightGrid,
-          (pt.x + side.x * hwProbe) * 10 + 350,
-          (pt.z + side.z * hwProbe) * 10 + 230
-        );
-        return Math.min(hC + 0.16, Math.max(hC, Math.max(hL, hR))) + 0.085;
-      };
-      const waterY =
-        sampleSurfAt(i) * 0.5 +
-        (sampleSurfAt(Math.max(0, i - 1)) + sampleSurfAt(Math.min(samples, i + 1))) * 0.25;
+      const { rawSurfY, hCenters } = computeRiverSurfaceSamples(pts, rd.hw, samples);
+      const prevY = rawSurfY[Math.max(0, i - 1)];
+      const nextY = rawSurfY[Math.min(samples, i + 1)];
+      const waterY = Math.max(hCenters[i] + 0.065, rawSurfY[i] * 0.5 + (prevY + nextY) * 0.25);
 
       // Локальная ось +X моста — просвет арки (вдоль течения), локальная ось +Z — полотно моста (поперёк реки от берега к берегу!)
       const bridgeYaw = Math.atan2(-tangent.z, tangent.x);
@@ -1653,7 +1770,7 @@ export function createPhotorealRiverMaterial({ pbrPack = null } = {}) {
 
       void main() {
         float bankDist = min(vUv.x, 1.0 - vUv.x) * 2.0;
-        float endFade = smoothstep(0.0, 0.05, vProgress) * (1.0 - smoothstep(0.95, 1.0, vProgress));
+        float endFade = smoothstep(0.0, 0.018, vProgress) * (1.0 - smoothstep(0.992, 1.0, vProgress));
         float bankAlpha = smoothstep(0.0, 0.22, bankDist) * endFade;
         if (bankAlpha < 0.02) discard;
 

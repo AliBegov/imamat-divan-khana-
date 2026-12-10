@@ -62,8 +62,8 @@ export const DAGESTAN_SRTM_RIVER_DEFS = [
         47.3
       ],
       [
-        168.1,
-        6.0
+        162.8,
+        12.6
       ]
     ]
   },
@@ -241,8 +241,8 @@ export const DAGESTAN_SRTM_RIVER_DEFS = [
         14.9
       ],
       [
-        158.7,
-        7.0
+        158.2,
+        12.8
       ]
     ]
   },
@@ -481,7 +481,7 @@ export const DAGESTAN_SRTM_RIVER_DEFS = [
       ],
       [
         375.7,
-        9.3
+        10.2
       ]
     ]
   },
