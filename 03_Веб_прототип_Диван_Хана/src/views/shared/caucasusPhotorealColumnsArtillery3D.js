@@ -28,6 +28,11 @@ import {
   updateStudioInfantryState,
   disposeStudioInfantryState
 } from './caucasusStudioInfantry3D.js';
+import {
+  attachStudioConvoyToGroup,
+  updateStudioConvoyState,
+  disposeStudioConvoyState
+} from './caucasusStudioConvoy3D.js';
 
 let cachedArmyResources = null;
 
@@ -930,12 +935,32 @@ export function createPhotorealSupplyWagonInstance({
 
   attachContactShadow(root, geos, shadowMat, 1.15, includeDraftHorse ? 2.55 : 1.55, includeDraftHorse ? 0.25 : -0.18);
 
+  const fallbackGroup = new THREE.Group();
+  root.add(fallbackGroup);
+
+  const studioHost = new THREE.Group();
+  root.add(studioHost);
+
+  const hitProxyGeo = new THREE.BoxGeometry(1.15, 1.25, includeDraftHorse ? 2.65 : 1.55);
+  const hitProxyMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    colorWrite: false
+  });
+  disposableClones.push(hitProxyGeo, hitProxyMat);
+  const hitProxy = new THREE.Mesh(hitProxyGeo, hitProxyMat);
+  hitProxy.position.set(0, 0.62, includeDraftHorse ? 0.25 : -0.18);
+  hitProxy.castShadow = false;
+  hitProxy.receiveShadow = false;
+  root.add(hitProxy);
+
   // Кузов фургона, оковка, парусиновый свод на 5 обручах, бочки/ящики груза и ездовой на козлах
-  root.add(setup(new THREE.Mesh(geos.WagonWood, woodMat)));
-  root.add(setup(new THREE.Mesh(geos.WagonIron, ironMat)));
-  root.add(setup(new THREE.Mesh(geos.WagonCanvasTilt, canvasMat)));
-  root.add(setup(new THREE.Mesh(geos.WagonCargo, woodMat)));
-  root.add(setup(new THREE.Mesh(geos.WagonCoachmanArms, coatMat)));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.WagonWood, woodMat)));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.WagonIron, ironMat)));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.WagonCanvasTilt, canvasMat)));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.WagonCargo, woodMat)));
+  fallbackGroup.add(setup(new THREE.Mesh(geos.WagonCoachmanArms, coatMat)));
 
   // Скульптурный ездовой на козлах (русский обозник в шинели и фуражке ИЛИ горец в папахе и черкеске!)
   const driverGrp = new THREE.Group();
@@ -952,7 +977,7 @@ export function createPhotorealSupplyWagonInstance({
     driverGrp.add(setup(new THREE.Mesh(geos.RusMustacheEyes, hairMat)));
     driverGrp.add(setup(new THREE.Mesh(geos.RusOfficerCap, greenMat)));
   }
-  root.add(driverGrp);
+  fallbackGroup.add(driverGrp);
 
   // 4 спицованных колеса фургона (передние R=0.23 на z=+0.26, задние R=0.30 на z=-0.58)
   const wheels = [];
@@ -961,21 +986,21 @@ export function createPhotorealSupplyWagonInstance({
     wf.position.set(sgn * 0.38, 0.23, 0.26);
     wf.add(setup(new THREE.Mesh(geos.WagonWheelFrontWood, woodMat)));
     wf.add(setup(new THREE.Mesh(geos.WagonWheelFrontIron, ironMat)));
-    root.add(wf);
+    fallbackGroup.add(wf);
     wheels.push({ group: wf, speedMul: 1.30 });
 
     const wr = new THREE.Group();
     wr.position.set(sgn * 0.39, 0.30, -0.58);
     wr.add(setup(new THREE.Mesh(geos.WagonWheelRearWood, woodMat)));
     wr.add(setup(new THREE.Mesh(geos.WagonWheelRearIron, ironMat)));
-    root.add(wr);
+    fallbackGroup.add(wr);
     wheels.push({ group: wr, speedMul: 1.0 });
   }
 
   let draftHorse = null;
   if (includeDraftHorse) {
     const horseGrp = new THREE.Group();
-    root.add(horseGrp);
+    fallbackGroup.add(horseGrp);
     horseGrp.add(setup(new THREE.Mesh(geos.DraftHorseBody, bayMat)));
     horseGrp.add(setup(new THREE.Mesh(geos.DraftHorseCollar, leatherMat)));
 
@@ -1005,8 +1030,25 @@ export function createPhotorealSupplyWagonInstance({
     draftHorse = { neckPivot, tailPivot, legFL, legFR, legBL, legBR };
   }
 
+  const studioConvoyState = attachStudioConvoyToGroup(
+    studioHost,
+    isImamat ? 'imamat' : 'imperial',
+    {
+      castShadow,
+      clippingPlanes,
+      includeDraftHorse,
+      getPickUserData: () => (root.children[0]?.userData?.kind ? root.children[0].userData : null),
+      onReady: () => {
+        fallbackGroup.visible = false;
+      }
+    }
+  );
+
   root.userData.photorealCorpsRig = {
     kind: 'wagon',
+    fallbackGroup,
+    studioHost,
+    studioConvoyState,
     wheels,
     draftHorse,
     wheelSpin: 0,
@@ -1213,6 +1255,10 @@ export function updatePhotorealCorpsAsset(
       }
     }
   } else if (rig.kind === 'wagon') {
+    if (rig.studioConvoyState?.ready) {
+      updateStudioConvoyState(rig.studioConvoyState, { dt, elapsed, phase, moving });
+      return;
+    }
     if (moving) {
       rig.wheelSpin += dt * 5.0;
     }
@@ -1250,6 +1296,9 @@ export function disposePhotorealCorpsInstance(rootObj) {
   }
   if (rig?.studioInfantryState) {
     disposeStudioInfantryState(rig.studioInfantryState);
+  }
+  if (rig?.studioConvoyState) {
+    disposeStudioConvoyState(rig.studioConvoyState);
   }
   if (rig?.disposableClones) {
     rig.disposableClones.forEach((item) => item.dispose());

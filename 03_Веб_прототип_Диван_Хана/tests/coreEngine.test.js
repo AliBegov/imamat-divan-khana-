@@ -10,6 +10,12 @@ import {
   createHeroWalnutGeometrySet
 } from '../src/views/shared/caucasusHeroTrees3D.js';
 import {
+  STUDIO_CONVOY_URLS,
+  attachStudioConvoyToGroup,
+  updateStudioConvoyState,
+  disposeStudioConvoyState
+} from '../src/views/shared/caucasusStudioConvoy3D.js';
+import {
   AKHULGO_REAL_GEODATA,
   decodeAkhulgoRealDem,
   sampleAkhulgoRiverDist
@@ -4168,5 +4174,41 @@ test('171. Ichkeria 3D Forest Ambush wheel ruts, rainwater puddles, mossy fallen
     'horizonMat.userData.shaderUniforms.uHazeColor'
   ]) {
     assert.ok(forestCode.includes(sym), `ForestAmbush3DViewport must implement ${sym}`);
+  }
+});
+
+test('172. Studio Convoy GLB integration (Imperial biscuit wagons & Imamat mountain arba with twin draft horses)', () => {
+  assert.equal(STUDIO_CONVOY_URLS.imperial, './models/Convoy_Wagon_Imperial_Studio_v1.glb');
+  assert.equal(STUDIO_CONVOY_URLS.imamat, './models/Convoy_Wagon_Imamat_Studio_v1.glb');
+  assert.equal(STUDIO_CONVOY_URLS.murid, './models/Convoy_Wagon_Imamat_Studio_v1.glb');
+
+  for (const rel of [
+    'public/models/Convoy_Wagon_Imperial_Studio_v1.glb',
+    'public/models/Convoy_Wagon_Imamat_Studio_v1.glb'
+  ]) {
+    const absPath = path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана', rel);
+    assert.ok(fs.existsSync(absPath), `Missing studio convoy GLB: ${rel}`);
+    assert.ok(fs.statSync(absPath).size > 1_000_000, `Studio convoy GLB too small: ${rel}`);
+  }
+
+  // Node safety check: attach/update/dispose must cleanly no-op without window
+  const dummyState = attachStudioConvoyToGroup({}, 'imperial');
+  assert.equal(dummyState.ready, false);
+  updateStudioConvoyState(dummyState, { dt: 0.016, elapsed: 1.0, moving: true });
+  disposeStudioConvoyState(dummyState);
+  assert.equal(dummyState.disposed, true);
+
+  const sharedCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/shared/caucasusPhotorealColumnsArtillery3D.js'),
+    'utf8'
+  );
+  for (const sym of [
+    'attachStudioConvoyToGroup',
+    'updateStudioConvoyState',
+    'disposeStudioConvoyState',
+    'studioConvoyState',
+    'fallbackGroup.visible = false'
+  ]) {
+    assert.ok(sharedCode.includes(sym), `caucasusPhotorealColumnsArtillery3D must wire ${sym}`);
   }
 });
