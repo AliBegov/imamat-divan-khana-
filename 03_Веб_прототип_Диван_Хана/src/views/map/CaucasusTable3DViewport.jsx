@@ -4881,10 +4881,10 @@ export default function CaucasusTable3DViewport({
           )}
         </div>
 
-        {/* Центр горизонта: живой прогноз приказа при наведении на 3D-рельеф, колонну, обоз или аул (никогда не перекрывает нижние панели) */}
+        {/* Строка под верхним HUD: живой прогноз приказа при наведении на 3D-рельеф, колонну, обоз или аул (без обрезания текста) */}
         {hoverPreview && !cameraMenuOpen && (
           <div
-            className={`hidden md:flex items-center gap-2 px-3 py-1 rounded-lg backdrop-blur-md border shadow-xl text-[10.5px] max-w-[54%] ${
+            className={`absolute top-11 left-1/2 -translate-x-1/2 z-10 hidden md:flex items-center gap-2 px-3 py-1 rounded-lg backdrop-blur-md border shadow-xl text-[10.5px] max-w-[min(92%,680px)] whitespace-nowrap hud-3d-pill ${
               hoverPreview.tone === 'enemy'
                 ? 'bg-rose-950/92 border-rose-400/75 text-rose-100'
                 : hoverPreview.tone === 'convoy' || hoverPreview.tone === 'march_far'
@@ -4893,13 +4893,13 @@ export default function CaucasusTable3DViewport({
             }`}
           >
             <span className="text-xs shrink-0">{hoverPreview.icon}</span>
-            <span className="font-serif font-bold truncate">
+            <span className="font-serif font-bold">
               {t(hoverPreview.titleRu, hoverPreview.titleEn)}
             </span>
-            <span className="text-stone-300 font-mono text-[9.5px] hidden lg:inline truncate">
+            <span className="text-stone-300 font-mono text-[9.5px] hidden lg:inline">
               • {t(hoverPreview.detailRu, hoverPreview.detailEn)}
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-black/45 border border-white/15 text-[9.5px] font-mono font-bold shrink-0">
+            <span className="px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-[9.5px] font-mono font-bold shrink-0">
               {t(hoverPreview.actionRu, hoverPreview.actionEn)}
             </span>
           </div>

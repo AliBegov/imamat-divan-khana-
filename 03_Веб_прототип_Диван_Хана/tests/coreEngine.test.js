@@ -28,7 +28,10 @@ import {
   decodeAkhulgoRealDem,
   sampleAkhulgoRiverDist
 } from '../src/data/akhulgoRealGeoData.js';
-import { buildHighResBattleHeightfield } from '../src/views/tabs/tacticalBattle3DShaders.js';
+import {
+  buildHighResBattleHeightfield
+} from '../src/views/tabs/tacticalBattle3DShaders.js';
+import { resolveViewportOverlayCollisions } from '../src/game/vfxMath3D.js';
 import { createPhotorealDistantRidgeMaterial } from '../src/views/map/caucasusPhotorealShaders.js';
 import {
   AKHULGO_CAMERA_PRESETS,
@@ -4356,4 +4359,56 @@ test('174. Studio Caucasus Architecture & Fortifications GLB integration (Tower,
     assert.ok(code.includes('attachStudioFortressToGroup'), `${rel} must integrate studio mosque GLB`);
     assert.ok(code.includes('mosqueFallbackGrp.visible = false'), `${rel} must hide fallback on studio load`);
   }
+});
+
+test('175. UI/UX tactical polish: 2D overlay collision solver, 1-5 battle hotkeys, non-blocking toast & readable cards', () => {
+  // Overlapping clustered labels must separate cleanly inside safe viewport bounds
+  const clustered = [
+    { id: 'a', x: 420, y: 210, text: 'Берёзовая роща Радде', height: 28 },
+    { id: 'b', x: 424, y: 212, text: 'Старый Гуниб и Мечеть', height: 28 },
+    { id: 'c', x: 428, y: 214, text: 'Беседка Шамиля', height: 28 }
+  ];
+  const resolved = resolveViewportOverlayCollisions(clustered, {
+    width: 900,
+    height: 460,
+    minX: 72,
+    maxX: 828,
+    minY: 48,
+    maxY: 400,
+    gapX: 12,
+    gapY: 6
+  });
+  assert.equal(resolved.length, 3);
+  for (let i = 0; i < resolved.length; i++) {
+    assert.ok(resolved[i].y >= 48 && resolved[i].y <= 400, 'Resolved overlay Y must stay inside safe bounds');
+    for (let j = i + 1; j < resolved.length; j++) {
+      const dy = Math.abs(resolved[i].y - resolved[j].y);
+      const dx = Math.abs(resolved[i].x - resolved[j].x);
+      assert.ok(dy >= 28 || dx >= 140, `Expected separated boxes, got dx=${dx}, dy=${dy}`);
+    }
+  }
+
+  const gameHudCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/hud/GameHUD.jsx'),
+    'utf8'
+  );
+  assert.ok(gameHudCode.includes('top-[88px] right-4'), 'ToastBanner must use non-blocking top-right placement');
+  assert.ok(gameHudCode.includes('pointer-events-none'), 'ToastBanner outer wrapper must not block canvas clicks');
+  assert.ok(gameHudCode.includes('e.defaultPrevented'), 'useGameHotkeys must respect defaultPrevented from SiegeTab 1-5 hotkeys');
+
+  const cssCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/index.css'),
+    'utf8'
+  );
+  for (const cls of ['.tactical-order-card', '.hud-kbd', '.hud-3d-pill']) {
+    assert.ok(cssCode.includes(cls), `index.css must define ${cls}`);
+  }
+
+  const siegeTabCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/tabs/SiegeTab.jsx'),
+    'utf8'
+  );
+  assert.ok(siegeTabCode.includes('onOrderHotkey'), 'SiegeTab must register 1-5 order hotkeys');
+  assert.ok(siegeTabCode.includes('tactical-order-card'), 'SiegeTab must apply .tactical-order-card');
+  assert.ok(siegeTabCode.includes('hud-kbd'), 'SiegeTab must render .hud-kbd badges');
 });

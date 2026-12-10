@@ -18,6 +18,7 @@ import {
   resolveBattleCalloutSpec,
   resolveDioramaHudBadges,
   resolveReplayCameraFocus,
+  resolveViewportOverlayCollisions,
   stepDioramaCameraGlide,
   stepFloatingCallouts
 } from '../../game/vfxMath3D.js';
@@ -2328,8 +2329,16 @@ export default function ForestAmbush3DViewport({
               });
             }
           }
-          hadVisibleCallouts = nextCallouts.length > 0;
-          setProjectedCallouts(nextCallouts);
+          const resolvedCallouts = resolveViewportOverlayCollisions(
+            nextCallouts.map((item) => ({
+              ...item,
+              text: `${item.titleRu} ${item.detailRu}`,
+              height: 46
+            })),
+            { width: w, height: h, minX: 96, maxX: w - 96, minY: 50, maxY: h - 68, gapX: 14, gapY: 8 }
+          );
+          hadVisibleCallouts = resolvedCallouts.length > 0;
+          setProjectedCallouts(resolvedCallouts);
         }
       }
 
@@ -2422,7 +2431,7 @@ export default function ForestAmbush3DViewport({
   return (
     <div
       className={`relative w-full overflow-hidden select-none transition-all duration-300 ${
-        tallCinema ? 'h-[480px] sm:h-[640px]' : 'h-[350px] sm:h-[450px]'
+        tallCinema ? 'h-[480px] sm:h-[640px]' : 'h-[330px] sm:h-[405px]'
       } max-h-[74dvh] lg:max-h-none`}
     >
       <div ref={mountRef} className="w-full h-full" />
@@ -2438,7 +2447,7 @@ export default function ForestAmbush3DViewport({
               opacity: co.opacity,
               transform: 'translate(-50%, -100%)'
             }}
-            className={`absolute px-2.5 py-1 rounded-lg border backdrop-blur-md shadow-xl text-center whitespace-nowrap ${
+            className={`hud-3d-pill absolute px-2.5 py-1 rounded-lg border backdrop-blur-md text-center whitespace-nowrap ${
               co.tone === 'gold'
                 ? 'bg-amber-950/92 border-amber-400 text-amber-100 ring-1 ring-amber-400/50'
                 : co.tone === 'emerald'

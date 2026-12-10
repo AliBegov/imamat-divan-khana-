@@ -18,6 +18,7 @@ import {
   resolveBattleCalloutSpec,
   resolveDioramaHudBadges,
   resolveReplayCameraFocus,
+  resolveViewportOverlayCollisions,
   stepDioramaCameraGlide,
   stepFloatingCallouts
 } from '../../game/vfxMath3D.js';
@@ -3657,8 +3658,16 @@ export default function GorgeCutaway3DViewport({
             });
           }
         }
-        hadVisibleCallouts = nextProjected.length > 0;
-        setProjectedCallouts(nextProjected);
+        const resolvedCallouts = resolveViewportOverlayCollisions(
+          nextProjected.map((item) => ({
+            ...item,
+            text: `${item.titleRu} ${item.detailRu}`,
+            height: 46
+          })),
+          { width: cw, height: ch, minX: 96, maxX: cw - 96, minY: 54, maxY: ch - 68, gapX: 14, gapY: 8 }
+        );
+        hadVisibleCallouts = resolvedCallouts.length > 0;
+        setProjectedCallouts(resolvedCallouts);
       }
 
       // Проекция историко-геодезических ориентиров 1:1 (Ахульго 1839 и Салты 1847, с анти-наложением)
@@ -3673,8 +3682,7 @@ export default function GorgeCutaway3DViewport({
         } else {
           const cw = dom.clientWidth || width;
           const ch = dom.clientHeight || height;
-          const placed = [];
-          const sigParts = [];
+          const rawPlaced = [];
           const activeTopoList = isAkhulgoReal ? AKHULGO_TOPO_LABELS : SALTY_TOPO_LABELS;
           for (let li = 0; li < activeTopoList.length; li++) {
             const lb = activeTopoList[li];
@@ -3685,21 +3693,21 @@ export default function GorgeCutaway3DViewport({
                 : sampleHeightAt(lb.wx, lb.wz) + lb.yOff;
             topoProjVec.set(lb.wx, wy, lb.wz).project(camera);
             if (topoProjVec.z >= 1.0 || Math.abs(topoProjVec.x) > 0.94 || Math.abs(topoProjVec.y) > 0.9) continue;
-            let sx = Math.max(68, Math.min(cw - 68, (topoProjVec.x * 0.5 + 0.5) * cw));
-            let sy = Math.max(44, Math.min(ch - 56, (-topoProjVec.y * 0.5 + 0.5) * ch));
-            // Небольшой анти-коллизионный сдвиг по вертикали, если два ориентира сошлись в одном ракурсе
-            for (let pj = 0; pj < placed.length; pj++) {
-              const pr = placed[pj];
-              if (Math.abs(sx - pr.x) < 116 && Math.abs(sy - pr.y) < 24) {
-                sy = Math.max(44, pr.y - 24);
-              }
-            }
-            const rx = Math.round(sx);
-            const ry = Math.round(sy);
-            placed.push({ id: lb.id, ru: lb.ru, en: lb.en, tone: lb.tone, x: rx, y: ry });
-            sigParts.push(`${lb.id}:${rx},${ry}`);
+            const sx = Math.max(72, Math.min(cw - 72, (topoProjVec.x * 0.5 + 0.5) * cw));
+            const sy = Math.max(48, Math.min(ch - 60, (-topoProjVec.y * 0.5 + 0.5) * ch));
+            rawPlaced.push({ id: lb.id, ru: lb.ru, en: lb.en, tone: lb.tone, text: lb.ru, x: sx, y: sy, height: 28 });
           }
-          const sig = sigParts.join('|');
+          const placed = resolveViewportOverlayCollisions(rawPlaced, {
+            width: cw,
+            height: ch,
+            minX: 72,
+            maxX: cw - 72,
+            minY: 48,
+            maxY: ch - 60,
+            gapX: 12,
+            gapY: 6
+          });
+          const sig = placed.map((p) => `${p.id}:${p.x},${p.y}`).join('|');
           if (sig !== lastTopoSig) {
             lastTopoSig = sig;
             setProjectedTopoLabels(placed);
@@ -3898,7 +3906,7 @@ export default function GorgeCutaway3DViewport({
                     top: `${lb.y}px`,
                     transform: 'translate(-50%, -100%)'
                   }}
-                  className={`absolute px-1.5 py-0.5 rounded-md border backdrop-blur-sm text-[9.5px] font-serif font-bold whitespace-nowrap shadow-md ${
+                  className={`hud-3d-pill absolute px-2 py-0.5 rounded-md border backdrop-blur-md text-[10px] font-serif font-bold whitespace-nowrap ${
                     lb.tone === 'gold'
                       ? 'bg-amber-950/82 border-amber-400/70 text-amber-100'
                       : lb.tone === 'imamat'
@@ -3929,7 +3937,7 @@ export default function GorgeCutaway3DViewport({
               opacity: co.opacity,
               transform: 'translate(-50%, -100%)'
             }}
-            className={`absolute px-2.5 py-1 rounded-lg border backdrop-blur-md shadow-xl text-center whitespace-nowrap ${
+            className={`hud-3d-pill absolute px-2.5 py-1 rounded-lg border backdrop-blur-md text-center whitespace-nowrap ${
               co.tone === 'gold'
                 ? 'bg-amber-950/92 border-amber-400 text-amber-100 ring-1 ring-amber-400/50'
                 : co.tone === 'emerald'

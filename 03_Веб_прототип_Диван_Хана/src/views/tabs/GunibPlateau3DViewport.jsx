@@ -18,6 +18,7 @@ import {
 import { GUNIB_SECTORS } from '../../game/gunibPlateauEngine.js';
 import {
   resolveReplayCameraFocus,
+  resolveViewportOverlayCollisions,
   stepDioramaCameraGlide,
   stepFloatingCallouts
 } from '../../game/vfxMath3D.js';
@@ -2053,27 +2054,27 @@ export default function GunibPlateau3DViewport({
         } else {
           const cw = renderer.domElement.clientWidth || initW;
           const ch = renderer.domElement.clientHeight || initH;
-          const placed = [];
-          const sigParts = [];
+          const rawPlaced = [];
           for (let li = 0; li < GUNIB_TOPO_LABELS.length; li++) {
             const lb = GUNIB_TOPO_LABELS[li];
             const wy = sampleGunibY(lb.wx, lb.wz) + lb.yOff;
             topoProjTmp.set(lb.wx, wy, lb.wz).project(camera);
             if (topoProjTmp.z >= 1.0 || Math.abs(topoProjTmp.x) > 0.94 || Math.abs(topoProjTmp.y) > 0.9) continue;
             const sx = Math.max(72, Math.min(cw - 72, (topoProjTmp.x * 0.5 + 0.5) * cw));
-            let sy = Math.max(54, Math.min(ch - 58, (-topoProjTmp.y * 0.5 + 0.5) * ch));
-            for (let pj = 0; pj < placed.length; pj++) {
-              const pr = placed[pj];
-              if (Math.abs(sx - pr.x) < 120 && Math.abs(sy - pr.y) < 24) {
-                sy = Math.max(54, pr.y - 24);
-              }
-            }
-            const rx = Math.round(sx);
-            const ry = Math.round(sy);
-            placed.push({ id: lb.id, ru: lb.ru, en: lb.en, tone: lb.tone, x: rx, y: ry });
-            sigParts.push(`${lb.id}:${rx},${ry}`);
+            const sy = Math.max(48, Math.min(ch - 58, (-topoProjTmp.y * 0.5 + 0.5) * ch));
+            rawPlaced.push({ id: lb.id, ru: lb.ru, en: lb.en, tone: lb.tone, text: lb.ru, x: sx, y: sy, height: 28 });
           }
-          const sig = sigParts.join('|');
+          const placed = resolveViewportOverlayCollisions(rawPlaced, {
+            width: cw,
+            height: ch,
+            minX: 72,
+            maxX: cw - 72,
+            minY: 48,
+            maxY: ch - 58,
+            gapX: 12,
+            gapY: 6
+          });
+          const sig = placed.map((p) => `${p.id}:${p.x},${p.y}`).join('|');
           if (sig !== lastTopoSig) {
             lastTopoSig = sig;
             setProjectedTopoLabels(placed);
@@ -2178,7 +2179,7 @@ export default function GunibPlateau3DViewport({
   return (
     <div
       className={`relative w-full rounded-xl overflow-hidden border border-amber-500/45 bg-[#120f0d] shadow-2xl select-none transition-all ${
-        tallCinema ? 'h-[560px] sm:h-[640px]' : 'h-[400px] sm:h-[470px]'
+        tallCinema ? 'h-[560px] sm:h-[640px]' : 'h-[340px] sm:h-[390px]'
       }`}
     >
       {/* 3D WebGL2 Canvas Mount */}
@@ -2195,7 +2196,7 @@ export default function GunibPlateau3DViewport({
                 top: `${lb.y}px`,
                 transform: 'translate(-50%, -100%)'
               }}
-              className={`absolute px-1.5 py-0.5 rounded-md border backdrop-blur-sm text-[9.5px] font-serif font-bold whitespace-nowrap shadow-md ${
+              className={`hud-3d-pill absolute px-2 py-0.5 rounded-md border backdrop-blur-md text-[10px] font-serif font-bold whitespace-nowrap ${
                 lb.tone === 'gold'
                   ? 'bg-amber-950/82 border-amber-400/70 text-amber-100'
                   : lb.tone === 'imamat'

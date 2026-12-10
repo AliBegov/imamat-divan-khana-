@@ -118,6 +118,46 @@ export default function SiegeTab({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [battleOptionsOpen]);
 
+  // Итерация #45: быстрые клавиши 1–5 для мгновенного отдания боевых приказов во всех 3D-аренах
+  useEffect(() => {
+    const onOrderHotkey = (ev) => {
+      if (debriefState) return;
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const tag = (ev.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
+      const numIdx = Number(ev.key);
+      if (!Number.isInteger(numIdx) || numIdx < 1 || numIdx > 5) return;
+
+      if (tacticalMode === 'gunib_plateau') {
+        const map = ['plateau_canister', 'rock_avalanche', 'fog_sniper_screen', 'kindjal_countercharge', 'parley_or_breakout'];
+        const actionId = map[numIdx - 1];
+        if (actionId && handleGunibAction) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          handleGunibAction(actionId);
+        }
+      } else if (tacticalMode === 'forest_spline') {
+        const map = ['fell_beeches', 'crossfire', 'dagger_charge', 'convoy_strike'];
+        const actionId = map[numIdx - 1];
+        if (actionId && handleSplineAmbushAction) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          handleSplineAmbushAction(actionId);
+        }
+      } else {
+        const map = ['camouflet', 'repair_blindage', 'sharpshooters', 'night_sortie', 'convoy_strike'];
+        const actionId = map[numIdx - 1];
+        if (actionId && handleTacticalAction) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          handleTacticalAction(actionId);
+        }
+      }
+    };
+    window.addEventListener('keydown', onOrderHotkey, true);
+    return () => window.removeEventListener('keydown', onOrderHotkey, true);
+  }, [tacticalMode, debriefState, handleGunibAction, handleSplineAmbushAction, handleTacticalAction]);
+
   const isEnemySupplyCut = Boolean(
     convoyStruckInBattle ||
       activeTacticalEncounter?.supplyCut ||
@@ -1277,19 +1317,24 @@ export default function SiegeTab({
                 </div>
 
                 {/* Правая панель управления обороной аула */}
-                <div className="lg:col-span-4 hud-walnut-bezel bg-[#14110e] border border-amber-500/35 rounded-xl p-3.5 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-2">
-                    <h3 className="text-sm font-bold font-serif text-amber-300 uppercase">
+                <div className="lg:col-span-4 hud-walnut-bezel bg-[#14110e] border border-amber-500/35 rounded-xl p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-1.5">
+                    <h3 className="text-xs sm:text-sm font-bold font-serif text-amber-300 uppercase">
                       {t(
                         'Приказы коменданта гарнизона',
                         'Garrison Commandant Orders'
                       )}
                     </h3>
-                    {turnActionQuota && (
-                      <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10.5px] hud-num font-bold text-amber-300">
-                        ⚔️ {t('Манёвры:', 'Moves:')} {turnActionQuota.tacticalMovesUsed}/{turnActionQuota.maxTacticalMovesPerTurn}
+                    <div className="flex items-center gap-1.5">
+                      <span className="hidden sm:inline-flex items-center gap-1 text-[9.5px] font-mono text-stone-400">
+                        <kbd className="hud-kbd">1–5</kbd>
                       </span>
-                    )}
+                      {turnActionQuota && (
+                        <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10.5px] hud-num font-bold text-amber-300">
+                          ⚔️ {t('Манёвры:', 'Moves:')} {turnActionQuota.tacticalMovesUsed}/{turnActionQuota.maxTacticalMovesPerTurn}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Интерактивное распределение резерва муртазеков по секторам аула */}
@@ -1342,15 +1387,21 @@ export default function SiegeTab({
                     </div>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <button
                       onClick={() => handleTacticalAction('camouflet')}
-                      className="w-full text-left p-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-xs cursor-pointer transition"
+                      className="tactical-order-card w-full text-left p-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-xs cursor-pointer"
                     >
-                      <div className="font-bold text-amber-300">
-                        {t('1. Взорвать встречный подземный камуфлет', '1. Detonate Subterranean Camouflet Counter-Mine')}
+                      <div className="flex items-center justify-between gap-1.5 font-bold text-amber-300">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <kbd className="hud-kbd">1</kbd>
+                          <span className="truncate">{t('Взорвать встречный подземный камуфлет', 'Detonate Camouflet Counter-Mine')}</span>
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-500/40 text-[9.5px] font-mono text-amber-200 shrink-0">
+                          💥 {t('Сапа РИ', 'Mine Cut')}
+                        </span>
                       </div>
-                      <div className="text-[11px] text-stone-300">
+                      <div className="text-[10.5px] text-stone-300 mt-0.5 leading-snug">
                         {t(
                           'Обрушить минную галерею сапёров по сигналу медного таза с водой',
                           'Collapse the sapper mine gallery guided by the water-filled copper basin'
@@ -1360,12 +1411,18 @@ export default function SiegeTab({
 
                     <button
                       onClick={() => handleTacticalAction('repair_blindage')}
-                      className="w-full text-left p-2.5 rounded-lg bg-[#171b22] hover:bg-stone-800 border border-stone-700 text-xs cursor-pointer transition"
+                      className="tactical-order-card w-full text-left p-2 rounded-lg bg-[#171b22] hover:bg-stone-800 border border-stone-700 hover:border-emerald-500/45 text-xs cursor-pointer"
                     >
-                      <div className="font-bold text-emerald-300">
-                        {t('2. Укрепить бревенчатые накаты блиндажей', '2. Reinforce Timber Log Blindages')}
+                      <div className="flex items-center justify-between gap-1.5 font-bold text-emerald-300">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <kbd className="hud-kbd">2</kbd>
+                          <span className="truncate">{t('Укрепить бревенчатые накаты блиндажей', 'Reinforce Timber Blindages')}</span>
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/40 text-[9.5px] font-mono text-emerald-200 shrink-0">
+                          🛡️ {t('+Броня', '+Cover')}
+                        </span>
                       </div>
-                      <div className="text-[11px] text-stone-400">
+                      <div className="text-[10.5px] text-stone-400 mt-0.5 leading-snug">
                         {t(
                           'Добавить слой дубовых брёвен и земли против навесных мортирных бомб',
                           'Add a layer of oak logs and earth against plunging mortar shells'
@@ -1375,12 +1432,18 @@ export default function SiegeTab({
 
                     <button
                       onClick={() => handleTacticalAction('sharpshooters')}
-                      className="w-full text-left p-2.5 rounded-lg bg-[#171b22] hover:bg-stone-800 border border-stone-700 text-xs cursor-pointer transition"
+                      className="tactical-order-card w-full text-left p-2 rounded-lg bg-[#171b22] hover:bg-stone-800 border border-stone-700 hover:border-sky-500/45 text-xs cursor-pointer"
                     >
-                      <div className="font-bold text-sky-300">
-                        {t('3. Залп штуцерников по прислуге батарей', '3. Rifled Musket Volley at Battery Crews')}
+                      <div className="flex items-center justify-between gap-1.5 font-bold text-sky-300">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <kbd className="hud-kbd">3</kbd>
+                          <span className="truncate">{t('Залп штуцерников по прислуге батарей', 'Rifled Volley at Battery Crews')}</span>
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-sky-950/80 border border-sky-500/40 text-[9.5px] font-mono text-sky-200 shrink-0">
+                          🎯 {t('-газыри', '-gazyrs')}
+                        </span>
                       </div>
-                      <div className="text-[11px] text-stone-400">
+                      <div className="text-[10.5px] text-stone-400 mt-0.5 leading-snug">
                         {t(
                           'Прицельный огонь с верхнего яруса саклей по амбразурам русских пушек',
                           'Aimed fire from upper-tier saklyas into Imperial gun embrasures'
@@ -1390,12 +1453,18 @@ export default function SiegeTab({
 
                     <button
                       onClick={() => handleTacticalAction('night_sortie')}
-                      className="w-full text-left p-2.5 rounded-lg bg-[#171b22] hover:bg-stone-800 border border-stone-700 text-xs cursor-pointer transition"
+                      className="tactical-order-card w-full text-left p-2 rounded-lg bg-[#171b22] hover:bg-stone-800 border border-stone-700 hover:border-rose-500/45 text-xs cursor-pointer"
                     >
-                      <div className="font-bold text-red-300">
-                        {t('4. Ночная вылазка с кинжалами в сапу', '4. Night Dagger Sortie into Sap Trenches')}
+                      <div className="flex items-center justify-between gap-1.5 font-bold text-red-300">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <kbd className="hud-kbd">4</kbd>
+                          <span className="truncate">{t('Ночная вылазка с кинжалами в сапу', 'Night Dagger Sortie into Sap')}</span>
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-rose-950/80 border border-rose-500/40 text-[9.5px] font-mono text-rose-200 shrink-0">
+                          ⚔️ {t('Ближ. бой', 'Melee')}
+                        </span>
                       </div>
-                      <div className="text-[11px] text-stone-400">
+                      <div className="text-[10.5px] text-stone-400 mt-0.5 leading-snug">
                         {t(
                           'Внезапный удар мюридов по передовым траншеям и заклёпка орудий',
                           'Surprise Murid raid into forward trenches to spike enemy guns'
@@ -1405,12 +1474,18 @@ export default function SiegeTab({
 
                     <button
                       onClick={() => handleTacticalAction('convoy_strike')}
-                      className="w-full text-left p-2.5 rounded-lg bg-orange-950/45 hover:bg-orange-900/50 border border-orange-500/50 text-xs cursor-pointer transition"
+                      className="tactical-order-card w-full text-left p-2 rounded-lg bg-orange-950/45 hover:bg-orange-900/50 border border-orange-500/50 text-xs cursor-pointer"
                     >
-                      <div className="font-bold text-orange-300">
-                        🥖 {t('5. Удар по сухарному и пороховому обозу РИ', '5. Raid Imperial Biscuit & Powder Convoy')}
+                      <div className="flex items-center justify-between gap-1.5 font-bold text-orange-300">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <kbd className="hud-kbd">5</kbd>
+                          <span className="truncate">🥖 {t('Удар по сухарному и пороховому обозу РИ', 'Raid Biscuit & Powder Convoy')}</span>
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-orange-950/90 border border-orange-400/45 text-[9.5px] font-mono text-orange-200 shrink-0">
+                          💰 {t('+Трофеи', '+Spoils')}
+                        </span>
                       </div>
-                      <div className="text-[11px] text-stone-300">
+                      <div className="text-[10.5px] text-stone-300 mt-0.5 leading-snug">
                         {t(
                           'Сжечь тыловые фургоны, захватить порох/казну и отрезать снабжение колонны на 3D-карте',
                           'Torch rear wagons, capture powder/silver, and sever column supply on the 3D map'
@@ -1419,7 +1494,7 @@ export default function SiegeTab({
                     </button>
                   </div>
 
-                  <div className="bg-[#0b0d11] border border-stone-800 rounded-lg p-3 max-h-48 overflow-y-auto space-y-2 text-xs font-mono">
+                  <div className="bg-[#0b0d11] border border-stone-800 rounded-lg p-2.5 max-h-36 overflow-y-auto space-y-1.5 text-[11px] font-mono">
                     {siegeState.battleLog.map((entry, idx) => (
                       <div key={idx} className="text-stone-300 border-b border-stone-800/70 pb-1.5">
                         {typeof entry === 'string'
@@ -1685,15 +1760,21 @@ export default function SiegeTab({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
                   <button
                     onClick={() => handleSplineAmbushAction('fell_beeches')}
-                    className="p-3 rounded-xl bg-[#171b22] hover:bg-emerald-500/15 border border-stone-800 hover:border-emerald-500/50 text-left text-xs cursor-pointer transition"
+                    className="tactical-order-card p-2.5 rounded-xl bg-[#171b22] hover:bg-emerald-500/15 border border-stone-800 hover:border-emerald-500/50 text-left text-xs cursor-pointer"
                   >
-                    <div className="font-bold text-emerald-300">
-                      {t('1. Рубить буковый завал поперёк тропы', '1. Fell Beech Abatis Across Trail')}
+                    <div className="flex items-center justify-between gap-1.5 font-bold text-emerald-300">
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <kbd className="hud-kbd">1</kbd>
+                        <span className="truncate">{t('Рубить буковый завал', 'Fell Beech Abatis')}</span>
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-950/85 border border-emerald-500/40 text-[9.5px] font-mono text-emerald-200 shrink-0">
+                        🌲 {t('+Скрытн.', '+Stealth')}
+                      </span>
                     </div>
-                    <div className="text-[11px] text-stone-400 mt-1">
+                    <div className="text-[10.5px] text-stone-400 mt-1">
                       {t(
                         `Разорвать колонну и усилить скрытность на участке #${selectedSplineIdx + 1}`,
                         `Sever the column and boost stealth at Sector #${selectedSplineIdx + 1}`
@@ -1703,12 +1784,18 @@ export default function SiegeTab({
 
                   <button
                     onClick={() => handleSplineAmbushAction('crossfire')}
-                    className="p-3 rounded-xl bg-[#171b22] hover:bg-amber-500/15 border border-stone-800 hover:border-amber-500/50 text-left text-xs cursor-pointer transition"
+                    className="tactical-order-card p-2.5 rounded-xl bg-[#171b22] hover:bg-amber-500/15 border border-stone-800 hover:border-amber-500/50 text-left text-xs cursor-pointer"
                   >
-                    <div className="font-bold text-amber-300">
-                      {t('2. Перекрёстный залп штуцеров (-3 газ.)', '2. Crossfire Rifled Volley (-3 gaz.)')}
+                    <div className="flex items-center justify-between gap-1.5 font-bold text-amber-300">
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <kbd className="hud-kbd">2</kbd>
+                        <span className="truncate">{t('Перекрёстный залп', 'Crossfire Volley')}</span>
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-amber-950/85 border border-amber-500/40 text-[9.5px] font-mono text-amber-200 shrink-0">
+                        -3 {t('газ.', 'gaz.')}
+                      </span>
                     </div>
-                    <div className="text-[11px] text-stone-400 mt-1">
+                    <div className="text-[10.5px] text-stone-400 mt-1">
                       {t(
                         'Огонь с высоты и из чащи (бонус внезапности при скрытности ≥60%)',
                         'Fire from height & canopy (ambush shock bonus at stealth ≥60%)'
@@ -1718,12 +1805,18 @@ export default function SiegeTab({
 
                   <button
                     onClick={() => handleSplineAmbushAction('dagger_charge')}
-                    className="p-3 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-left text-xs cursor-pointer transition"
+                    className="tactical-order-card p-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-left text-xs cursor-pointer"
                   >
-                    <div className="font-bold text-red-300">
-                      {t('3. Кинжальная атака во фланг колонны', '3. Flank Dagger Charge into Column')}
+                    <div className="flex items-center justify-between gap-1.5 font-bold text-red-300">
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <kbd className="hud-kbd">3</kbd>
+                        <span className="truncate">{t('Кинжальная атака', 'Flank Dagger Charge')}</span>
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-rose-950/85 border border-rose-400/45 text-[9.5px] font-mono text-rose-200 shrink-0">
+                        ⚔️ +25%
+                      </span>
                     </div>
-                    <div className="text-[11px] text-stone-300 mt-1">
+                    <div className="text-[10.5px] text-stone-300 mt-1">
                       {t(
                         'Сломить строй и захватить орудия (бонус +25% при пустых газырях)',
                         'Break formation and seize guns (+25% bonus when gazyrs depleted)'
@@ -1733,12 +1826,18 @@ export default function SiegeTab({
 
                   <button
                     onClick={() => handleSplineAmbushAction('convoy_strike')}
-                    className="p-3 rounded-xl bg-orange-950/50 hover:bg-orange-900/55 border border-orange-500/55 text-left text-xs cursor-pointer transition"
+                    className="tactical-order-card p-2.5 rounded-xl bg-orange-950/50 hover:bg-orange-900/55 border border-orange-500/55 text-left text-xs cursor-pointer"
                   >
-                    <div className="font-bold text-orange-300">
-                      🥖 {t('4. Удар по сухарному и пороховому обозу', '4. Strike Biscuit & Powder Convoy')}
+                    <div className="flex items-center justify-between gap-1.5 font-bold text-orange-300">
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <kbd className="hud-kbd">4</kbd>
+                        <span className="truncate">🥖 {t('Удар по обозу', 'Strike Convoy')}</span>
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-orange-950/90 border border-orange-400/45 text-[9.5px] font-mono text-orange-200 shrink-0">
+                        💰 {t('+Трофеи', '+Spoils')}
+                      </span>
                     </div>
-                    <div className="text-[11px] text-stone-200 mt-1">
+                    <div className="text-[10.5px] text-stone-200 mt-1">
                       {t(
                         'Разгромить фургоны у завала: макс. трофеи пороха/казны и отрез снабжения на 3D-карте',
                         'Smash wagons at the abatis: max powder/silver spoils & sever supply on the 3D map'
@@ -1909,15 +2008,21 @@ export default function SiegeTab({
                   <button
                     type="button"
                     onClick={() => handleGunibAction?.('plateau_canister')}
-                    className="p-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-left cursor-pointer transition"
+                    className="tactical-order-card p-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-left cursor-pointer"
                   >
-                    <div className="font-bold text-amber-300">
-                      💥 {t('1. Картечь с уступа', '1. Ledge Canister')}
+                    <div className="flex items-center justify-between gap-1 font-bold text-amber-300">
+                      <span className="flex items-center gap-1 min-w-0">
+                        <kbd className="hud-kbd">1</kbd>
+                        <span className="truncate">💥 {t('Картечь с уступа', 'Ledge Canister')}</span>
+                      </span>
+                      <span className="px-1 py-0.5 rounded bg-amber-950/85 border border-amber-500/40 text-[9px] font-mono text-amber-200 shrink-0">
+                        -4п
+                      </span>
                     </div>
                     <div className="text-[10.5px] text-stone-300 mt-1 leading-snug">
                       {t(
-                        `Залп батареи (-4п пороха, осталось ${gunibState.canisterSalvosRemaining})`,
-                        `Battery salvo (-4p powder, ${gunibState.canisterSalvosRemaining} left)`
+                        `Залп батареи (осталось ${gunibState.canisterSalvosRemaining})`,
+                        `Battery salvo (${gunibState.canisterSalvosRemaining} left)`
                       )}
                     </div>
                   </button>
@@ -1925,15 +2030,21 @@ export default function SiegeTab({
                   <button
                     type="button"
                     onClick={() => handleGunibAction?.('rock_avalanche')}
-                    className="p-2.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/50 text-left cursor-pointer transition"
+                    className="tactical-order-card p-2.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/50 text-left cursor-pointer"
                   >
-                    <div className="font-bold text-orange-300">
-                      🪨 {t('2. Камнепад в теснину', '2. Rock Avalanche')}
+                    <div className="flex items-center justify-between gap-1 font-bold text-orange-300">
+                      <span className="flex items-center gap-1 min-w-0">
+                        <kbd className="hud-kbd">2</kbd>
+                        <span className="truncate">🪨 {t('Камнепад в теснину', 'Rock Avalanche')}</span>
+                      </span>
+                      <span className="px-1 py-0.5 rounded bg-orange-950/85 border border-orange-500/40 text-[9px] font-mono text-orange-200 shrink-0">
+                        0п
+                      </span>
                     </div>
                     <div className="text-[10.5px] text-stone-300 mt-1 leading-snug">
                       {t(
-                        `0 пороха! Смести лестницы со скалы (${gunibState.bouldersRemaining} завалов)`,
-                        `0 powder! Sweep ladders off cliff (${gunibState.bouldersRemaining} piles)`
+                        `Смести лестницы со скалы (${gunibState.bouldersRemaining} завалов)`,
+                        `Sweep ladders off cliff (${gunibState.bouldersRemaining} piles)`
                       )}
                     </div>
                   </button>
@@ -1941,15 +2052,21 @@ export default function SiegeTab({
                   <button
                     type="button"
                     onClick={() => handleGunibAction?.('fog_sniper_screen')}
-                    className="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-left cursor-pointer transition"
+                    className="tactical-order-card p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-left cursor-pointer"
                   >
-                    <div className="font-bold text-emerald-300">
-                      🎯 {t('3. Штуцеры в тумане', '3. Mist Rifle Screen')}
+                    <div className="flex items-center justify-between gap-1 font-bold text-emerald-300">
+                      <span className="flex items-center gap-1 min-w-0">
+                        <kbd className="hud-kbd">3</kbd>
+                        <span className="truncate">🎯 {t('Штуцеры в тумане', 'Mist Rifle Screen')}</span>
+                      </span>
+                      <span className="px-1 py-0.5 rounded bg-emerald-950/85 border border-emerald-500/40 text-[9px] font-mono text-emerald-200 shrink-0">
+                        -2 г.
+                      </span>
                     </div>
                     <div className="text-[10.5px] text-stone-300 mt-1 leading-snug">
                       {t(
-                        'Точный огонь сквозь облака (-2 газыря, дух +5%, +4% рубежа)',
-                        'Aimed fire through cloud mist (-2 gazyrs, morale +5%, +4% rim)'
+                        'Точный огонь сквозь облака (дух +5%, +4% рубежа)',
+                        'Aimed fire through cloud mist (morale +5%, +4% rim)'
                       )}
                     </div>
                   </button>
@@ -1957,15 +2074,21 @@ export default function SiegeTab({
                   <button
                     type="button"
                     onClick={() => handleGunibAction?.('kindjal_countercharge')}
-                    className="p-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/45 text-left cursor-pointer transition"
+                    className="tactical-order-card p-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/45 text-left cursor-pointer"
                   >
-                    <div className="font-bold text-rose-300">
-                      ⚔️ {t('4. Кинжальный контрудар', '4. Kindjal Charge')}
+                    <div className="flex items-center justify-between gap-1 font-bold text-rose-300">
+                      <span className="flex items-center gap-1 min-w-0">
+                        <kbd className="hud-kbd">4</kbd>
+                        <span className="truncate">⚔️ {t('Кинжальный контрудар', 'Kindjal Charge')}</span>
+                      </span>
+                      <span className="px-1 py-0.5 rounded bg-rose-950/85 border border-rose-500/40 text-[9px] font-mono text-rose-200 shrink-0">
+                        +6%
+                      </span>
                     </div>
                     <div className="text-[10.5px] text-stone-300 mt-1 leading-snug">
                       {t(
-                        'Сброс штурмующих с гребня без расхода пороха (дух +6%)',
-                        'Hurl stormers off the crest without powder (morale +6%)'
+                        'Сброс штурмующих с гребня без расхода пороха',
+                        'Hurl stormers off the crest without powder'
                       )}
                     </div>
                   </button>
@@ -1973,10 +2096,16 @@ export default function SiegeTab({
                   <button
                     type="button"
                     onClick={() => handleGunibAction?.('parley_or_breakout')}
-                    className="p-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/55 text-left cursor-pointer transition"
+                    className="tactical-order-card p-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/55 text-left cursor-pointer"
                   >
-                    <div className="font-bold text-indigo-200">
-                      📜 {t('5. Берёзовая роща', '5. Birch Grove Fate')}
+                    <div className="flex items-center justify-between gap-1 font-bold text-indigo-200">
+                      <span className="flex items-center gap-1 min-w-0">
+                        <kbd className="hud-kbd">5</kbd>
+                        <span className="truncate">📜 {t('Берёзовая роща', 'Birch Grove Fate')}</span>
+                      </span>
+                      <span className="px-1 py-0.5 rounded bg-indigo-950/85 border border-indigo-400/40 text-[9px] font-mono text-indigo-200 shrink-0">
+                        👑 {t('Финал', 'End')}
+                      </span>
                     </div>
                     <div className="text-[10.5px] text-stone-300 mt-1 leading-snug">
                       {t(

@@ -1193,3 +1193,89 @@ export function buildTacticalDebriefSummary({
     readinessHintEn
   };
 }
+
+/**
+ * Детерминированный 2D-решатель коллизий для подписей ориентиров и всплывающих боевых сводок
+ * поверх 3D-сцены: гарантирует отсутствие перекрытий и удерживает плашки в безопасных границах.
+ */
+export function resolveViewportOverlayCollisions(
+  items,
+  {
+    width = 900,
+    height = 500,
+    minX = 68,
+    maxX = width - 68,
+    minY = 44,
+    maxY = height - 56,
+    gapX = 10,
+    gapY = 6,
+    maxPasses = 6
+  } = {}
+) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const loX = Math.min(minX, maxX);
+  const hiX = Math.max(minX, maxX);
+  const loY = Math.min(minY, maxY);
+  const hiY = Math.max(minY, maxY);
+
+  const nodes = items.map((item, idx) => {
+    const labelStr = String(item.text || item.ru || item.title || '');
+    const boxW = Number.isFinite(item.width)
+      ? item.width
+      : Math.max(118, Math.min(248, labelStr.length * 7.2 + 28));
+    const boxH = Number.isFinite(item.height) ? item.height : 28;
+    return {
+      ...item,
+      _w: boxW,
+      _h: boxH,
+      _prio: Number.isFinite(item.priority) ? item.priority : idx,
+      _x: Math.max(loX, Math.min(hiX, Number(item.x) || loX)),
+      _y: Math.max(loY, Math.min(hiY, Number(item.y) || loY))
+    };
+  });
+
+  for (let pass = 0; pass < maxPasses; pass++) {
+    let moved = false;
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        const reqX = (a._w + b._w) * 0.5 + gapX;
+        const reqY = (a._h + b._h) * 0.5 + gapY;
+        const dx = b._x - a._x;
+        const dy = b._y - a._y;
+        const ovX = reqX - Math.abs(dx);
+        const ovY = reqY - Math.abs(dy);
+        if (ovX > 0 && ovY > 0) {
+          moved = true;
+          const mover = a._prio <= b._prio ? b : a;
+          const anchor = mover === b ? a : b;
+          const prefUp = mover._y <= anchor._y;
+          const tryUpY = anchor._y - reqY;
+          const tryDownY = anchor._y + reqY;
+          if ((prefUp && tryUpY >= loY) || (!prefUp && tryDownY > hiY && tryUpY >= loY)) {
+            mover._y = tryUpY;
+          } else if (tryDownY <= hiY) {
+            mover._y = tryDownY;
+          } else {
+            const nudgeDir = mover._x >= anchor._x ? 1 : -1;
+            const nextX = mover._x + nudgeDir * Math.min(48, ovX + gapX);
+            if (nextX >= loX && nextX <= hiX) {
+              mover._x = nextX;
+            } else {
+              mover._x = Math.max(loX, Math.min(hiX, mover._x - nudgeDir * Math.min(48, ovX + gapX)));
+            }
+            mover._y = Math.max(loY, Math.min(hiY, mover._y));
+          }
+        }
+      }
+    }
+    if (!moved) break;
+  }
+
+  return nodes.map(({ _w, _h, _prio, _x, _y, ...rest }) => ({
+    ...rest,
+    x: Math.round(_x),
+    y: Math.round(_y)
+  }));
+}

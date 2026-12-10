@@ -713,14 +713,14 @@ export function TurnTransitionOverlay({ turn, dateLabel, deltas, suppressed = fa
 export function ToastBanner({ text, onClose, t }) {
   if (!text) return null;
   return (
-    <div className="fixed bottom-4 left-4 z-[75] max-w-[500px] w-[calc(100vw-2rem)]" role="status" aria-live="polite">
-      <div key={text} className="hud-toast flex items-start gap-3 px-4 py-2.5">
-        <span className="text-lg leading-none mt-0.5">📜</span>
+    <div className="fixed top-[88px] right-4 z-[75] max-w-[440px] w-[calc(100vw-2rem)] pointer-events-none" role="status" aria-live="polite">
+      <div key={text} className="hud-toast pointer-events-auto flex items-start gap-2.5 px-3.5 py-2.5">
+        <span className="text-base leading-none mt-0.5">📜</span>
         <span className="flex-1 text-[12px] text-amber-100 leading-snug">{text}</span>
         <button
           onClick={onClose}
           aria-label={t('Закрыть уведомление', 'Dismiss')}
-          className="text-amber-300 hover:text-white font-bold cursor-pointer"
+          className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-md text-amber-300 hover:text-white hover:bg-amber-500/20 font-bold cursor-pointer"
         >
           ✕
         </button>
@@ -1219,7 +1219,7 @@ export function useGameHotkeys({ enabled, onEndTurn, onTab, onEscape }) {
         handlersRef.current.onEscape();
         return;
       }
-      if (!enabled || e.ctrlKey || e.metaKey || e.altKey || isInteractiveTarget(e.target)) return;
+      if (e.defaultPrevented || !enabled || e.ctrlKey || e.metaKey || e.altKey || isInteractiveTarget(e.target)) return;
       if (e.key === 'Enter') {
         e.preventDefault();
         handlersRef.current.onEndTurn();
