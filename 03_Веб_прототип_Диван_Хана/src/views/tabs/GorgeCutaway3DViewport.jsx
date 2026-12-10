@@ -1875,6 +1875,7 @@ export default function GorgeCutaway3DViewport({
       // Всадники-наибы и отряды мюридов строго на ровных вершинах Старого и Нового Ахульго (без постановки на вертикальные обрывы!)
       [
         { key: 'hero_baysungur', x: akhLayout.oldPos.x - 0.35, z: akhLayout.oldPos.z + 0.55, scale: 0.56, rotY: 0.45 },
+        { key: 'hero_shamil', x: akhLayout.newPos.x - 0.35, z: akhLayout.newPos.z + 0.55, scale: 0.58, rotY: 0.15 },
         { key: 'hero_hadji_murat', x: akhLayout.newPos.x + 0.35, z: akhLayout.newPos.z + 0.65, scale: 0.56, rotY: -0.3 }
       ].forEach((hCfg) => {
         const hy = sampleHeightAt(hCfg.x, hCfg.z);
@@ -1965,6 +1966,7 @@ export default function GorgeCutaway3DViewport({
       // 4) Всадники-наибы и отряды мюридов на террасах аула Салты
       [
         { key: 'hero_baysungur', x: akhLayout.oldPos.x - 0.95, z: akhLayout.oldPos.z + 1.45, scale: 0.62, rotY: 0.58 },
+        { key: 'hero_shamil', x: akhLayout.oldPos.x - 0.65, z: akhLayout.oldPos.z + 1.15, scale: 0.64, rotY: 0.48 },
         { key: 'hero_hadji_murat', x: akhLayout.newPos.x - 0.35, z: akhLayout.newPos.z + 1.35, scale: 0.62, rotY: 0.42 }
       ].forEach((hCfg) => {
         const hy = sampleHeightAt(hCfg.x, hCfg.z);
@@ -2025,6 +2027,7 @@ export default function GorgeCutaway3DViewport({
 
       [
         { key: 'hero_baysungur', x: -6.75, z: 3.65, scale: 0.72, rotY: 0.65 },
+        { key: 'hero_shamil', x: -5.85, z: 3.72, scale: 0.74, rotY: 0.52 },
         { key: 'hero_hadji_murat', x: -5.05, z: 3.85, scale: 0.72, rotY: 0.42 }
       ].forEach((hCfg) => {
         const hy = sampleHeightAt(hCfg.x, hCfg.z);

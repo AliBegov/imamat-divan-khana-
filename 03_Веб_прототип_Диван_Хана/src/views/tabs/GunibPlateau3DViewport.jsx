@@ -48,6 +48,11 @@ import {
   disposePhotorealFortressInstance
 } from '../shared/caucasusPhotorealFortresses3D.js';
 import {
+  createPhotorealCavalryInstance,
+  updatePhotorealCavalry,
+  disposePhotorealCavalryInstance
+} from '../shared/caucasusPhotorealCavalry3D.js';
+import {
   createHearthSmokeSystem,
   createOrnateBannerMesh,
   createSeasonalAtmosphereDriftSystem,
@@ -871,6 +876,22 @@ export default function GunibPlateau3DViewport({
       gunibCannons.push(gun);
     });
 
+    // 3c-bis. Имам Шамиль и сотник муртазеков у Беседки Шамиля на плато Гуниб
+    const gunibHeroes = [];
+    [
+      { key: 'hero_shamil', x: besX - 1.35, z: besZ + 1.25, scale: 0.78, rotY: 0.42, phase: 0.3 },
+      { key: 'hero_murtazek', x: besX + 1.45, z: besZ + 1.05, scale: 0.74, rotY: -0.25, phase: 1.9 }
+    ].forEach((hCfg) => {
+      const heroMount = createPhotorealCavalryInstance(hCfg.key, {
+        scale: hCfg.scale,
+        castShadow: true
+      });
+      heroMount.position.set(hCfg.x, sampleGunibY(hCfg.x, hCfg.z) + 0.02, hCfg.z);
+      heroMount.rotation.y = hCfg.rotY;
+      landmarkGroup.add(heroMount);
+      gunibHeroes.push({ mesh: heroMount, phase: hCfg.phase });
+    });
+
     // 3d. Озеленение реального плато Верхний Гуниб (2352 м): сосново-кедровый пояс и знаменитая Берёзовая роща Радде
     const birchX = GUNIB_LM.birch_grove.wx;
     const birchZ = GUNIB_LM.birch_grove.wz;
@@ -1638,6 +1659,9 @@ export default function GunibPlateau3DViewport({
         updatePhotorealGoldenEagle(eg.obj, elapsed, idx === 0 ? sunDirTmp : null);
       });
       updateOrnateBanners(banners, elapsed, 1.15);
+      gunibHeroes.forEach((h) =>
+        updatePhotorealCavalry(h.mesh, { elapsed, dt, phase: h.phase, moving: false })
+      );
       gunibHeroForest.update(elapsed, { windStrength: 0.032, sunDir: sunLight.position });
       gunibOuterForest.update(elapsed, { windStrength: 0.022, sunDir: sunLight.position });
       gunibUndergrowthPack.update(elapsed, { windStrength: 0.028, sunDir: sunLight.position });
@@ -1753,6 +1777,7 @@ export default function GunibPlateau3DViewport({
       disposePhotorealFortressInstance(gunibTower);
       disposePhotorealFortressInstance(mayakTower);
       gunibCannons.forEach((g) => disposePhotorealCorpsInstance(g));
+      gunibHeroes.forEach((h) => disposePhotorealCavalryInstance(h.mesh));
       muridSquads.forEach((s) => disposePhotorealCorpsInstance(s));
       Object.values(columnMeshes).forEach((e) => disposePhotorealCorpsInstance(e.impCol));
       birchCrownMat.userData?.customDepthMaterial?.dispose?.();

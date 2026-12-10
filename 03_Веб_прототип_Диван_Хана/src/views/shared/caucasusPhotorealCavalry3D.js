@@ -24,6 +24,12 @@ import {
   CAVALRY_RIG_MESHES,
   CAVALRY_RIG_B64
 } from '../../data/cavalrySculptedRigData.js';
+import {
+  STUDIO_HERO_URLS,
+  attachStudioHeroToGroup,
+  updateStudioHeroState,
+  disposeStudioHeroState
+} from './caucasusStudioHeroes3D.js';
 
 let cachedRigResources = null;
 
@@ -730,6 +736,7 @@ export function createPhotorealCavalryInstance(
     variantKey === 'hero_hadji_murat' || variantKey === 'hero_baysungur'
       ? variantKey
       : 'cavalry_naib';
+  const studioKey = STUDIO_HERO_URLS[variantKey] ? variantKey : 'cavalry_naib';
   const isHadji = normKey === 'hero_hadji_murat';
   const isBay = normKey === 'hero_baysungur';
 
@@ -758,8 +765,28 @@ export function createPhotorealCavalryInstance(
   const slopeGroup = new THREE.Group();
   root.add(slopeGroup);
 
+  const fallbackGroup = new THREE.Group();
+  slopeGroup.add(fallbackGroup);
+
+  const studioHost = new THREE.Group();
+  slopeGroup.add(studioHost);
+
+  const hitProxyGeo = new THREE.CylinderGeometry(0.55, 0.55, 2.35, 8);
+  const hitProxyMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    colorWrite: false
+  });
+  disposableClones.push(hitProxyGeo, hitProxyMat);
+  const hitProxy = new THREE.Mesh(hitProxyGeo, hitProxyMat);
+  hitProxy.position.y = 1.15;
+  hitProxy.castShadow = false;
+  hitProxy.receiveShadow = false;
+  slopeGroup.add(hitProxy);
+
   const { bones, boneMap, restPos, skeleton } = createCavalrySkeleton();
-  slopeGroup.add(bones[0]);
+  fallbackGroup.add(bones[0]);
 
   const addSkinnedPart = (meshName, mat, doubleCast = true) => {
     const geo = geos[meshName];
@@ -770,7 +797,7 @@ export function createPhotorealCavalryInstance(
     sm.receiveShadow = true;
     sm.frustumCulled = false;
     sm.bind(skeleton);
-    slopeGroup.add(sm);
+    fallbackGroup.add(sm);
     return sm;
   };
 
@@ -819,7 +846,7 @@ export function createPhotorealCavalryInstance(
     const mesh = new THREE.Mesh(geo, matWithClip(res.materials.reinLeather));
     mesh.frustumCulled = false;
     mesh.castShadow = false;
-    slopeGroup.add(mesh);
+    fallbackGroup.add(mesh);
     return mesh;
   };
   const reinL = createDynamicRein();
@@ -869,9 +896,21 @@ export function createPhotorealCavalryInstance(
   const bitLocalR = new THREE.Vector3(-0.056, 1.535 - 1.84, 1.005 - 0.76);
   const handLocal = new THREE.Vector3(0.078 - 0.262, 1.552 - 1.648, 0.295 - 0.088);
 
+  const studioHeroState = attachStudioHeroToGroup(studioHost, studioKey, {
+    castShadow,
+    clippingPlanes,
+    getPickUserData: () => (contactShadow.userData?.kind ? contactShadow.userData : null),
+    onReady: () => {
+      fallbackGroup.visible = false;
+    }
+  });
+
   root.userData.photorealCavalryRig = {
-    variantKey: normKey,
+    variantKey: studioKey,
     slopeGroup,
+    fallbackGroup,
+    studioHost,
+    studioHeroState,
     contactShadow,
     bones,
     boneMap,
@@ -914,18 +953,23 @@ function updateDynamicReinMesh(reinMesh, pStart, pEnd, segs, sagAmt) {
 
 export function updatePhotorealCavalry(
   rootObj,
-  { elapsed = 0, phase = 0, moving = false, selected = false, slopePitch = 0, slopeRoll = 0 } = {}
+  { dt = null, elapsed = 0, phase = 0, moving = false, selected = false, slopePitch = 0, slopeRoll = 0 } = {}
 ) {
   const rig = rootObj?.userData?.photorealCavalryRig;
   if (!rig) return;
-
-  const b = rig.boneMap;
-  const rp = rig.restPos;
 
   rig.slopeGroup.rotation.x = slopePitch;
   rig.slopeGroup.rotation.z = slopeRoll;
   rig.contactShadow.rotation.x = slopePitch;
   rig.contactShadow.rotation.z = slopeRoll;
+
+  if (rig.studioHeroState?.ready) {
+    updateStudioHeroState(rig.studioHeroState, { dt, elapsed, phase, moving });
+    return;
+  }
+
+  const b = rig.boneMap;
+  const rp = rig.restPos;
 
   if (moving) {
     const g = elapsed * 11.8 + phase;
@@ -1063,6 +1107,9 @@ export function updatePhotorealCavalry(
 export function disposePhotorealCavalryInstance(rootObj) {
   const rig = rootObj?.userData?.photorealCavalryRig;
   if (!rig) return;
+  if (rig.studioHeroState) {
+    disposeStudioHeroState(rig.studioHeroState);
+  }
   if (rig.skeleton && typeof rig.skeleton.dispose === 'function') {
     rig.skeleton.dispose();
   }

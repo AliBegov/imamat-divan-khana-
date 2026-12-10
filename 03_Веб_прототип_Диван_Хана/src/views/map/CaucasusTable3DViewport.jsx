@@ -49,6 +49,7 @@ import {
 } from '../shared/caucasusPhotorealEagles3D.js';
 import {
   createPhotorealCavalryInstance,
+  updatePhotorealCavalry,
   disposePhotorealCavalryInstance
 } from '../shared/caucasusPhotorealCavalry3D.js';
 import {
@@ -1881,6 +1882,8 @@ export default function CaucasusTable3DViewport({
     const staticDisposableMats = [];
     const resolvedBeaconPositions = new Map();
     const unitRegistry = new Map();
+    const ceremonialCapitalHeroes = [];
+    let lastCapitalHeroKey = '';
     const columnRegistry = new Map();
     const sharedUnitRingGeo = new THREE.RingGeometry(1.04, 1.2, 36);
     const sharedLegendOuterRingGeo = new THREE.RingGeometry(1.42, 1.58, 40);
@@ -3021,11 +3024,19 @@ export default function CaucasusTable3DViewport({
 
         (p.liveFieldUnits || []).forEach((u, idx) => {
           seenUnitIds.add(u.id);
-          const isHero = u.id === 'unit_hadji_murat' || u.id === 'unit_baysungur';
+          const isHero =
+            u.id === 'unit_hadji_murat' ||
+            u.id === 'unit_baysungur' ||
+            u.id === 'unit_shamil' ||
+            u.modelKey === 'hero_shamil';
           const isCannon = u.id === 'unit_talkhig_artillery';
           const isWagon = u.id === 'unit_powder_caravan';
           const key =
-            u.id === 'unit_hadji_murat'
+            u.id === 'unit_shamil' || u.modelKey === 'hero_shamil'
+              ? 'hero_shamil'
+              : u.id === 'unit_murtazek' || u.modelKey === 'hero_murtazek'
+              ? 'hero_murtazek'
+              : u.id === 'unit_hadji_murat'
               ? 'hero_hadji_murat'
               : u.id === 'unit_baysungur'
               ? 'hero_baysungur'
@@ -3037,7 +3048,11 @@ export default function CaucasusTable3DViewport({
 
           const targetW = mapToWorld(u.x, u.y);
           const isCavalryKey =
-            key === 'hero_hadji_murat' || key === 'hero_baysungur' || key === 'cavalry_naib';
+            key === 'hero_shamil' ||
+            key === 'hero_hadji_murat' ||
+            key === 'hero_baysungur' ||
+            key === 'hero_murtazek' ||
+            key === 'cavalry_naib';
           const isPhotorealCorpsKey = key === 'unicorn_cannon' || key === 'supply_wagon';
           let ent = unitRegistry.get(u.id);
           if (!ent) {
@@ -3297,6 +3312,37 @@ export default function CaucasusTable3DViewport({
             unitRegistry.delete(id);
             registryChanged = true;
           }
+        });
+
+        const activeCapId = p.capitalNaibateId || 'vedeno';
+        const activeCapNaib = (p.naibates || []).find((n) => n.id === activeCapId && n.coords);
+        const capHeroSig = activeCapNaib ? `${activeCapId}:${activeCapNaib.coords.x},${activeCapNaib.coords.y}` : '';
+        if (capHeroSig !== lastCapitalHeroKey) {
+          lastCapitalHeroKey = capHeroSig;
+          while (ceremonialCapitalHeroes.length > 0) {
+            const oldH = ceremonialCapitalHeroes.pop();
+            mobileLayer.remove(oldH.mesh);
+            disposePhotorealCavalryInstance(oldH.mesh);
+          }
+          if (activeCapNaib) {
+            [
+              { key: 'hero_shamil', dx: 15, dy: 14, rotY: -0.35, scale: 0.96, phase: 0.2 },
+              { key: 'hero_murtazek', dx: -16, dy: 13, rotY: 0.28, scale: 0.90, phase: 1.7 }
+            ].forEach((cfg) => {
+              const cw = mapToWorld(activeCapNaib.coords.x + cfg.dx, activeCapNaib.coords.y + cfg.dy);
+              const mesh = createPhotorealCavalryInstance(cfg.key, {
+                scale: cfg.scale,
+                castShadow: true
+              });
+              mesh.position.set(cw.wx, cw.wy + 0.01, cw.wz);
+              mesh.rotation.y = cfg.rotY;
+              mobileLayer.add(mesh);
+              ceremonialCapitalHeroes.push({ mesh, phase: cfg.phase });
+            });
+          }
+        }
+        ceremonialCapitalHeroes.forEach((h) => {
+          updatePhotorealCavalry(h.mesh, { elapsed, dt, phase: h.phase, moving: false });
         });
 
         const activeRibbonKeys = new Set();
@@ -4269,6 +4315,8 @@ export default function CaucasusTable3DViewport({
           disposePhotorealCorpsInstance(ent.inner);
         }
       });
+      ceremonialCapitalHeroes.forEach((h) => disposePhotorealCavalryInstance(h.mesh));
+      ceremonialCapitalHeroes.length = 0;
       columnRegistry.forEach((cent) => {
         disposePhotorealCorpsInstance(cent.colRoot);
         disposePhotorealCorpsInstance(cent.convoyRoot);
