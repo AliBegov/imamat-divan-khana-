@@ -4054,7 +4054,7 @@ test('167. Photoreal terrain PBR micro-relief, talus scree, and 360° Caucasus h
     'utf8'
   );
   assert.ok(tableShaders.includes('export function createPhotorealDistantRidgeMaterial'));
-  assert.ok(tableShaders.includes('imamat_dagestan_real_srtm_terrain_v10'));
+  assert.ok(/imamat_dagestan_real_srtm_terrain_v1\d/.test(tableShaders));
 
   for (const rel of [
     'src/views/map/CaucasusTable3DViewport.jsx',
@@ -4113,5 +4113,36 @@ test('169. Upper Gunib (1859) limestone rim buttresses, serpentine cobblestone r
     'horizonMat.userData.shaderUniforms.uHazeColor'
   ]) {
     assert.ok(gunibCode.includes(sym), `GunibPlateau3DViewport must implement ${sym}`);
+  }
+});
+
+test('170. Caucasus 3D Strategic Table canyons, riverbank boulders, steppe meadow tufts, military tracks & crisp 360 Greater Caucasus horizon', () => {
+  const matTableNoFog = createPhotorealDistantRidgeMaterial({
+    color: '#e4effa',
+    variant: 'table',
+    fog: false
+  });
+  assert.equal(matTableNoFog.fog, false);
+  assert.ok(matTableNoFog.userData?.shaderUniforms?.uPeakContrast?.value > 1.0);
+
+  const tableShaders = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/map/caucasusPhotorealShaders.js'),
+    'utf8'
+  );
+  assert.ok(tableShaders.includes('imamat_dagestan_real_srtm_terrain_v11'));
+  assert.ok(tableShaders.includes('trailShoulder') && tableShaders.includes('dryShingle'));
+
+  const tableCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/views/map/CaucasusTable3DViewport.jsx'),
+    'utf8'
+  );
+  for (const sym of [
+    'maxTableCanyonCrags',
+    'maxTableBankBoulders',
+    'tableCragItems',
+    'ridgeMat.userData.shaderUniforms.uHazeColor',
+    'minY: 0.26'
+  ]) {
+    assert.ok(tableCode.includes(sym), `CaucasusTable3DViewport must implement ${sym}`);
   }
 });

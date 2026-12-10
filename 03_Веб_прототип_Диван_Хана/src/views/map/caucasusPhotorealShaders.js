@@ -988,7 +988,7 @@ export function createPhotorealCaucasusTerrainMaterial({ summerMap, bumpMap, pbr
         // Высокогорный сланцевый Дагестан и Богосский/Главный хребты (> 2350 м)
         float highShaleZone = smoothstep(0.54, 0.72, elevNorm);
 
-        vec3 steppeCol = mix(vec3(0.28, 0.27, 0.14), vec3(0.40, 0.34, 0.18), macroN * 0.65 + detailN * 0.35);
+        vec3 steppeCol = mix(vec3(0.24, 0.26, 0.12), vec3(0.42, 0.35, 0.17), macroN * 0.55 + detailN * 0.45) * (0.90 + 0.20 * fineN);
         vec3 forestFloor = mix(vec3(0.07, 0.15, 0.05), vec3(0.14, 0.24, 0.08), midN * 0.6 + detailN * 0.4);
         vec3 alpineMeadow = mix(vec3(0.13, 0.22, 0.08), vec3(0.24, 0.30, 0.13), macroN);
         // Солнечные охристо-оливковые субальпийские пастбища Хунзаха, Гуниба и Андалала
@@ -1073,15 +1073,22 @@ export function createPhotorealCaucasusTerrainMaterial({ summerMap, bumpMap, pbr
         vec3 surfaceCol = mix(groundedVeg, screeCol, screeMask * 0.52);
         surfaceCol = mix(surfaceCol, cliffRock, cliffMask);
 
-        // 3. Исторические горные тропы и военные тракты (CC0 лесная грязь + камни)
-        vec3 trailCol = mix(vec3(0.30, 0.23, 0.15), photoMud * 1.18, uHasPbr * 0.72);
-        float activeRoad = roadMask * (1.0 - riverMask * 0.88) * (1.0 - smoothstep(0.34, 0.54, slope));
-        surfaceCol = mix(surfaceCol, trailCol, activeRoad * 0.64);
+        // 3. Исторические горные тропы и военные тракты (CC0 лесная грязь + камни и колея)
+        vec3 trailShoulder = mix(vec3(0.36, 0.29, 0.20), photoMud * 1.32, uHasPbr * 0.68);
+        vec3 trailRut = mix(vec3(0.22, 0.16, 0.10), photoMud * 0.92, uHasPbr * 0.72);
+        float roadShoulder = smoothstep(0.18, 0.55, roadMask);
+        float roadCore = smoothstep(0.58, 0.92, roadMask);
+        vec3 trailCol = mix(trailShoulder, trailRut, roadCore);
+        float activeRoad = roadShoulder * (1.0 - riverMask * 0.88) * (1.0 - smoothstep(0.34, 0.54, slope));
+        surfaceCol = mix(surfaceCol, trailCol, activeRoad * 0.78);
 
         // 4. Мокрая речная галька, сланцевые берега и валуны вдоль Койсу, Сулака, Аргуна, Сунжи и Терека
-        vec3 wetBankCol = mix(vec3(0.13, 0.15, 0.16), photoRock * vec3(0.44, 0.47, 0.49), uHasPbr * 0.74);
-        wetBankCol *= (0.86 + 0.26 * fineN);
-        surfaceCol = mix(surfaceCol, wetBankCol, riverMask * 0.78);
+        vec3 dryShingle = mix(vec3(0.26, 0.25, 0.22), photoRock * 0.68, uHasPbr * 0.72);
+        vec3 wetBankCol = mix(vec3(0.10, 0.12, 0.13), photoRock * vec3(0.38, 0.41, 0.44), uHasPbr * 0.76);
+        float bankTerrace = smoothstep(0.12, 0.50, riverMask);
+        float bankEdge = smoothstep(0.45, 0.92, riverMask);
+        vec3 bankCol = mix(dryShingle, wetBankCol, bankEdge) * (0.86 + 0.26 * fineN);
+        surfaceCol = mix(surfaceCol, bankCol, bankTerrace * 0.84);
 
         // 5. Каспийское море и золотистая береговая коса у Тарков (реальный SRTM <= 0 м)
         if (caspianBeach > 0.01) {
@@ -1114,8 +1121,8 @@ export function createPhotorealCaucasusTerrainMaterial({ summerMap, bumpMap, pbr
         surfaceCol = mix(surfaceCol, snowCol, snowMask);
 
         // 7. Истинное топографическое затенение каньонов (Сулакский каньон и теснины Койсу) + тени облаков
-        float canyonAO = mix(0.68, 1.05, smoothstep(0.18, 0.78, tpi));
-        float creviceAO = mix(0.78, 1.0, smoothstep(0.18, 0.56, crag));
+        float canyonAO = mix(0.56, 1.09, smoothstep(0.16, 0.78, tpi));
+        float creviceAO = mix(0.70, 1.0, smoothstep(0.18, 0.58, crag));
         float cloudNoise = cFbm(wp.xz * 0.052 + vec2(uTime * 0.011, uTime * 0.005));
         float cloudShadow = mix(1.0 - uCloudShadowStrength, 1.0, smoothstep(0.38, 0.68, cloudNoise));
 
@@ -1190,7 +1197,7 @@ export function createPhotorealCaucasusTerrainMaterial({ summerMap, bumpMap, pbr
       );
   };
 
-  material.customProgramCacheKey = () => 'imamat_dagestan_real_srtm_terrain_v10';
+  material.customProgramCacheKey = () => 'imamat_dagestan_real_srtm_terrain_v11';
   return material;
 }
 
@@ -1457,7 +1464,7 @@ export function createPhotorealDistantRidgeMaterial({
 } = {}) {
   const uniforms = {
     uIsForest: { value: isForest ? 1.0 : 0.0 },
-    uPeakContrast: { value: variant === 'gunib' ? 1.22 : 1.0 },
+    uPeakContrast: { value: variant === 'gunib' ? 1.22 : variant === 'table' ? 1.18 : 1.0 },
     uHazeColor: { value: new THREE.Color(isForest ? '#9dbdb4' : variant === 'gunib' ? '#c8d6e4' : '#b2cce0') }
   };
 
@@ -1540,7 +1547,7 @@ export function createPhotorealDistantRidgeMaterial({
         float ridgeDetail = drFbm(circleCoord * 13.0 + vec2(0.0, h * 3.8));
         float slopeDiff = drFbm((circleCoord + vec2(0.025, -0.025)) * 9.0 + vec2(0.0, h * 2.2))
                         - drFbm((circleCoord - vec2(0.025, -0.025)) * 9.0 + vec2(0.0, h * 2.2));
-        float facet = clamp(0.5 + slopeDiff * 3.8, 0.0, 1.0);
+        float facet = clamp(0.5 + slopeDiff * (uIsForest > 0.5 ? 3.8 : 4.6), 0.0, 1.0);
         float couloir = smoothstep(0.45, 0.82, 1.0 - abs(drNoise(vec2(ang * 14.0 + h * 1.4, h * 4.5)) * 2.0 - 1.0));
 
         vec3 baseCol = uIsForest > 0.5

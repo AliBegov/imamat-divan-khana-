@@ -605,15 +605,15 @@ export default function CaucasusTable3DViewport({
       const rz = rPos.getZ(i);
       const ang = Math.atan2(rz, rx);
       // На юге (положительный Z) высится стена Главного хребта, на севере — плавная дымка степи
-      const southWeight = 0.42 + 0.58 * Math.max(0, Math.sin(ang));
+      const southWeight = 0.32 + 0.78 * Math.max(0, Math.sin(ang));
       const jagged =
-        (Math.abs(Math.sin(ang * 7.0 + 0.4)) * 0.46 +
-          Math.abs(Math.cos(ang * 17.0 + 1.3)) * 0.31 +
-          Math.abs(Math.sin(ang * 33.0 - 0.8)) * 0.16 +
-          0.32) *
+        (Math.pow(1.0 - Math.abs(Math.sin(ang * 6.0 + 0.4)), 1.55) * 0.52 +
+          Math.pow(1.0 - Math.abs(Math.cos(ang * 15.0 + 1.1)), 1.5) * 0.34 +
+          Math.abs(Math.sin(ang * 31.0 - 0.8)) * 0.14 +
+          0.26) *
         southWeight;
       const normY = (ry + 21) / 42;
-      const finalY = -3.0 + normY * (4.2 + jagged * 21.0);
+      const finalY = -3.0 + normY * (4.2 + jagged * 22.0);
       rPos.setY(i, finalY);
       if (normY > 0.62 && southWeight > 0.52) {
         rcTmp.set('#e2ecf5');
@@ -629,11 +629,12 @@ export default function CaucasusTable3DViewport({
     ridgeGeo.setAttribute('color', new THREE.BufferAttribute(rColors, 3));
     ridgeGeo.computeVertexNormals();
     const ridgeMat = createPhotorealDistantRidgeMaterial({
-      color: '#d8e6f2',
+      color: '#e4effa',
       variant: 'table',
       side: THREE.BackSide,
       transparent: true,
-      opacity: 0.94
+      opacity: 0.96,
+      fog: false
     });
     const distantRidgeMesh = new THREE.Mesh(ridgeGeo, ridgeMat);
     scene.add(distantRidgeMesh);
@@ -1168,6 +1169,7 @@ export default function CaucasusTable3DViewport({
     // Скульптурные кавказские колотые известняковые скалы и валуны (Triplanar PBR + островковой мох + зимний снег!)
     const tableOutcropItems = [];
     const tableBoulderItems = [];
+    const tableCragItems = [];
     boulderPositions.forEach((bp, idx) => {
       const entry = {
         x: bp.wx,
@@ -1184,9 +1186,88 @@ export default function CaucasusTable3DViewport({
       if (idx % 2 === 0 || bp.wy > 4.2) tableOutcropItems.push(entry);
       else tableBoulderItems.push(entry);
     });
+    const tableClearingWorld = settlementClearings.map(([mx, my]) => mapToWorld(mx, my));
+    const maxTableCanyonCrags = devProfile.isMobile ? 52 : 108;
+    const maxTableBankBoulders = devProfile.isMobile ? 28 : 56;
+    let tableCanyonCragsCount = 0;
+    let tableBankBouldersCount = 0;
+    for (let gz = -16.0; gz <= 20.5; gz += 2.2) {
+      for (let gx = -31.0; gx <= 31.0; gx += 2.2) {
+        const seed = Math.abs(Math.sin(gx * 12.9898 + gz * 78.233) * 43758.5453);
+        const frac = seed - Math.floor(seed);
+        const jx = gx + (frac - 0.5) * 1.1;
+        const jz = gz + (((seed * 1.73) % 1) - 0.5) * 1.1;
+        const wProbe = mapToWorld(jx * 10 + 350, jz * 10 + 230);
+        let nearTown = false;
+        for (let t = 0; t < tableClearingWorld.length; t++) {
+          if (Math.hypot(jx - tableClearingWorld[t].wx, jz - tableClearingWorld[t].wz) < 2.3) {
+            nearTown = true;
+            break;
+          }
+        }
+        if (nearTown) continue;
+
+        const hx =
+          (mapToWorld((jx + 0.6) * 10 + 350, jz * 10 + 230).wy -
+            mapToWorld((jx - 0.6) * 10 + 350, jz * 10 + 230).wy) /
+          1.2;
+        const hz =
+          (mapToWorld(jx * 10 + 350, (jz + 0.6) * 10 + 230).wy -
+            mapToWorld(jx * 10 + 350, (jz - 0.6) * 10 + 230).wy) /
+          1.2;
+        const grad = Math.hypot(hx, hz);
+
+        if (
+          tableCanyonCragsCount < maxTableCanyonCrags &&
+          jz > -11.5 &&
+          grad >= 0.34 &&
+          wProbe.wy >= 1.25 &&
+          wProbe.wy <= 6.8 &&
+          wProbe.riverMask < 0.35
+        ) {
+          tableCanyonCragsCount += 1;
+          const entry = {
+            x: jx,
+            y: wProbe.wy - 0.24,
+            z: jz,
+            scaleX: 0.85 + frac * 0.60,
+            scaleY: 0.65 + ((seed * 2.13) % 1) * 0.53,
+            scaleZ: 0.75 + ((seed * 3.07) % 1) * 0.50,
+            rotX: 0.08,
+            rotY: Math.atan2(hx, hz) + (frac - 0.5) * 0.45,
+            rotZ: 0.05,
+            tintSeed: tableCanyonCragsCount + 90
+          };
+          if (tableCanyonCragsCount % 2 === 0) tableOutcropItems.push(entry);
+          else tableCragItems.push(entry);
+        } else if (
+          tableBankBouldersCount < maxTableBankBoulders &&
+          wProbe.riverMask >= 0.26 &&
+          wProbe.riverMask <= 0.68 &&
+          wProbe.wy >= 0.16 &&
+          wProbe.wy <= 4.5
+        ) {
+          tableBankBouldersCount += 1;
+          const bSc = 0.24 + frac * 0.28;
+          tableBoulderItems.push({
+            x: jx,
+            y: wProbe.wy - 0.10,
+            z: jz,
+            scaleX: bSc * 1.15,
+            scaleY: bSc * 0.78,
+            scaleZ: bSc * 1.02,
+            rotX: 0.04,
+            rotY: frac * Math.PI * 2,
+            rotZ: 0.04,
+            tintSeed: tableBankBouldersCount + 190
+          });
+        }
+      }
+    }
     const heroRocksPack = createCaucasusHeroRocksPack({
       outcropItems: tableOutcropItems,
       boulderItems: tableBoulderItems,
+      cragItems: tableCragItems,
       lod: 'table',
       variantCount: devProfile.isMobile ? 2 : 3,
       mossAmount: 0.30,
@@ -1272,9 +1353,9 @@ export default function CaucasusTable3DViewport({
     const tableMeadow = scatterGrassMeadow({
       sampleHeightAt: (wx, wz) => mapToWorld(wx * 10 + 350, wz * 10 + 230).wy,
       halfW: 32.5,
-      halfD: 20.5,
-      count: 11000,
-      minY: 1.05,
+      halfD: 21.5,
+      count: 14500,
+      minY: 0.26,
       maxY: 2.65,
       maxGradient: 0.42,
       scaleMin: 0.24,
@@ -1285,7 +1366,9 @@ export default function CaucasusTable3DViewport({
       windStrength: 0.75,
       isMobile: devProfile.isMobileGPU,
       exclude: (wx, wz) => {
-        if (wz < -11.5) return true;
+        if (wz < -21.5) return true;
+        const wProbe = mapToWorld(wx * 10 + 350, wz * 10 + 230);
+        if (wProbe.riverMask > 0.22 || wProbe.roadMask > 0.32) return true;
         for (let i = 0; i < tableSettlementW.length; i++) {
           const sw = tableSettlementW[i];
           if (Math.hypot(wx - sw.wx, wz - sw.wz) < 2.2) return true;
@@ -3864,6 +3947,9 @@ export default function CaucasusTable3DViewport({
         scene.fog.color.set('#7a4b3a');
         scene.fog.density = 0.0029;
         ridgeMat.color.set('#d99b78');
+        if (ridgeMat.userData?.shaderUniforms?.uHazeColor) {
+          ridgeMat.userData.shaderUniforms.uHazeColor.value.set('#e69453');
+        }
         surroundUniforms.uTint.value.set('#f5b88e');
         mistMat.color.set('#f5cba7');
         mistMat.opacity = 0.19;
@@ -3895,6 +3981,9 @@ export default function CaucasusTable3DViewport({
         scene.fog.color.set('#0f1d30');
         scene.fog.density = 0.0034;
         ridgeMat.color.set('#476282');
+        if (ridgeMat.userData?.shaderUniforms?.uHazeColor) {
+          ridgeMat.userData.shaderUniforms.uHazeColor.value.set('#1d3352');
+        }
         surroundUniforms.uTint.value.set('#3b597d');
         mistMat.color.set('#7aa2c9');
         mistMat.opacity = 0.14;
@@ -3925,7 +4014,10 @@ export default function CaucasusTable3DViewport({
         skyUniforms.nightStarMix.value = 0.0;
         scene.fog.color.set('#a8c5de');
         scene.fog.density = 0.0022;
-        ridgeMat.color.set('#d8e6f2');
+        ridgeMat.color.set('#e4effa');
+        if (ridgeMat.userData?.shaderUniforms?.uHazeColor) {
+          ridgeMat.userData.shaderUniforms.uHazeColor.value.set('#c5dced');
+        }
         surroundUniforms.uTint.value.set('#ffffff');
         mistMat.color.set('#b8d2e8');
         mistMat.opacity = 0.11;
