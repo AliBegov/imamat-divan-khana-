@@ -1,7 +1,7 @@
 // Вкладка «MapTab» — вынесено из App.jsx; все значения состояния и обработчики приходят через props
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from 'react';
 import AltitudeSkyLayer from '../map/AltitudeSkyLayer.jsx';
-import CaucasusTable3DViewport from '../map/CaucasusTable3DViewport.jsx';
+const CaucasusTable3DViewport = lazy(() => import('../map/CaucasusTable3DViewport.jsx'));
 import { IMAMAT_RELICS_CATALOG, getNaibLoyaltyMemory } from '../../data/imamatRelics.js';
 import { HERO_STORY_ARCS } from '../../data/heroArcs.js';
 import { HISTORICAL_EPISODES } from '../../data/historicalEpisodes.js';
@@ -2877,6 +2877,13 @@ function MapTab({
                   />
                 )}
                 {real3DTableMode ? (
+                  <Suspense
+                    fallback={
+                      <div className="h-[520px] sm:h-[620px] w-full flex items-center justify-center bg-[#0d1219] text-amber-200/85 text-xs font-serif tracking-wider">
+                        🗺️ {t('Загрузка 3D-стола Кавказа…', 'Loading 3D Caucasus Table…')}
+                      </div>
+                    }
+                  >
                   <CaucasusTable3DViewport
                     attachedPowder={attachedPowder}
                     naibates={naibates}
@@ -2941,6 +2948,7 @@ function MapTab({
                     }
                     t={t}
                   />
+                  </Suspense>
                 ) : (
                 <>
                 {/* Чеканные латунные угловые накладки и градусная сетка штабного стола XIX в. (pointer-events-none, 0 влияния на проекцию клика) */}

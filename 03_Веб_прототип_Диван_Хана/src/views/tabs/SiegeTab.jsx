@@ -1,5 +1,5 @@
 // Вкладка «SiegeTab» — вынесено из App.jsx; все значения состояния и обработчики приходят через props
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { resolveMediaAsset } from '../../data/embeddedMediaAssets.js';
 import {
@@ -9,10 +9,10 @@ import {
 } from '../hud/PeriodIcons.jsx';
 import { playHistoricalSound } from '../../game/audio.js';
 import { TACTICAL_STANCES } from '../../game/tacticalBattleEngine.js';
-import GorgeCutaway3DViewport from './GorgeCutaway3DViewport.jsx';
-import ForestAmbush3DViewport from './ForestAmbush3DViewport.jsx';
-import GunibPlateau3DViewport from './GunibPlateau3DViewport.jsx';
-import TacticalDebriefModal from '../modals/TacticalDebriefModal.jsx';
+const GorgeCutaway3DViewport = lazy(() => import('./GorgeCutaway3DViewport.jsx'));
+const ForestAmbush3DViewport = lazy(() => import('./ForestAmbush3DViewport.jsx'));
+const GunibPlateau3DViewport = lazy(() => import('./GunibPlateau3DViewport.jsx'));
+const TacticalDebriefModal = lazy(() => import('../modals/TacticalDebriefModal.jsx'));
 import {
   computeGunibRimIntegrity,
   evaluateGunibVictoryStatus,
@@ -710,6 +710,13 @@ export default function SiegeTab({
                         <span className="hud-brass-corner tr" />
                         <span className="hud-brass-corner bl" />
                         <span className="hud-brass-corner br" />
+                        <Suspense
+                          fallback={
+                            <div className="h-[360px] sm:h-[420px] w-full flex items-center justify-center bg-[#0a1220] text-amber-200/80 text-xs font-serif tracking-wider">
+                              🏔️ {t('Загрузка 3D-разреза ущелья…', 'Loading 3D Gorge Cutaway…')}
+                            </div>
+                          }
+                        >
                         <GorgeCutaway3DViewport
                           cam3D={cam3D}
                           setCam3D={setCam3D}
@@ -732,6 +739,7 @@ export default function SiegeTab({
                           onPointerMoveFallback={handleCanvasPointerMove}
                           onPointerUpFallback={handleCanvasPointerUp}
                         />
+                        </Suspense>
                         {active3DTerrain && (
                           <div className="absolute top-2.5 left-2.5 bg-[#120f0c]/88 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-[11px] pointer-events-none">
                             <div className="font-serif font-bold text-amber-200">
@@ -1579,6 +1587,13 @@ export default function SiegeTab({
 
                 <div className="rounded-xl overflow-hidden border border-emerald-500/40 bg-[#0b120d] shadow-2xl relative">
                   {forest3DMode ? (
+                    <Suspense
+                      fallback={
+                        <div className="h-[330px] sm:h-[405px] w-full flex items-center justify-center bg-[#0b120d] text-emerald-200/80 text-xs font-serif tracking-wider">
+                          🌲 {t('Загрузка 3D-лесной засады Ичкерии…', 'Loading 3D Ichkeria Forest Ambush…')}
+                        </div>
+                      }
+                    >
                     <ForestAmbush3DViewport
                       splineSegments={splineSegments}
                       splineEchelons={splineEchelons}
@@ -1593,6 +1608,7 @@ export default function SiegeTab({
                       stealthPct={forestStealthPct}
                       t={t}
                     />
+                    </Suspense>
                   ) : (
                   <svg viewBox="0 0 800 285" className="w-full h-auto block select-none">
                     <defs>
@@ -1928,6 +1944,13 @@ export default function SiegeTab({
                 </div>
 
                 {/* Аппаратное 3D WebGL2 окно Верхнегунибского плато */}
+                <Suspense
+                  fallback={
+                    <div className="h-[340px] sm:h-[390px] w-full rounded-xl border border-amber-500/35 flex items-center justify-center bg-[#0e1118] text-amber-200/80 text-xs font-serif tracking-wider">
+                      ⛰️ {t('Загрузка 3D-плато Верхний Гуниб…', 'Loading 3D Upper Gunib Plateau…')}
+                    </div>
+                  }
+                >
                 <GunibPlateau3DViewport
                   gunibState={gunibState}
                   selectedSectorId={gunibState.selectedSectorId}
@@ -1939,6 +1962,7 @@ export default function SiegeTab({
                   onTogglePause={setTacticalPaused ? () => setTacticalPaused((p) => !p) : undefined}
                   t={t}
                 />
+                </Suspense>
 
                 {/* 4 тактических сектора периметра плато + телеметрия 3 колонн Барятинского */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
@@ -2147,6 +2171,7 @@ export default function SiegeTab({
             )}
 
             {debriefState && (
+              <Suspense fallback={null}>
               <TacticalDebriefModal
                 summary={debriefState.summary}
                 activeChallenge={activeChallenge}
@@ -2168,6 +2193,7 @@ export default function SiegeTab({
                   }
                 }}
               />
+              </Suspense>
             )}
           </div>
   );

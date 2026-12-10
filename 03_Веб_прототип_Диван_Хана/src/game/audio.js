@@ -12,19 +12,66 @@ import {
   normalizeAudioMixerConfig,
   resolveAdaptiveMusicState
 } from './adaptiveAudioEngine.js';
-import {
-  EMBEDDED_AMBIENCE_LOOPS,
-  EMBEDDED_SCORE_LOOPS,
-  resolveNatureSceneMix
-} from '../data/embeddedAmbienceAndScoreAssets.js';
-import { EMBEDDED_SFX_BANK, selectStudioSfxTake } from '../data/embeddedSfxAssets.js';
 import { computeSpatialWeatherAudioProfile } from './vfxMath3D.js';
 
-const ALL_STUDIO_AUDIO_BANK = {
-  ...EMBEDDED_SFX_BANK,
-  ...EMBEDDED_AMBIENCE_LOOPS,
-  ...EMBEDDED_SCORE_LOOPS
-};
+// Ленивая подгрузка 1.75 МБ студийного аудиобанка (CC0) по первому жесту пользователя — не блокирует старт страницы!
+let loadedSfxMod = null;
+let loadedAmbienceMod = null;
+let allStudioAudioBank = null;
+let audioBankLoadPromise = null;
+
+function ensureAudioBankLoaded() {
+  if (allStudioAudioBank) {
+    return Promise.resolve({
+      bank: allStudioAudioBank,
+      sfxMod: loadedSfxMod,
+      ambienceMod: loadedAmbienceMod
+    });
+  }
+  if (!audioBankLoadPromise) {
+    audioBankLoadPromise = Promise.all([
+      import('../data/embeddedSfxAssets.js'),
+      import('../data/embeddedAmbienceAndScoreAssets.js')
+    ])
+      .then(([sfxMod, ambienceMod]) => {
+        loadedSfxMod = sfxMod;
+        loadedAmbienceMod = ambienceMod;
+        allStudioAudioBank = {
+          ...sfxMod.EMBEDDED_SFX_BANK,
+          ...ambienceMod.EMBEDDED_AMBIENCE_LOOPS,
+          ...ambienceMod.EMBEDDED_SCORE_LOOPS
+        };
+        if (lastAmbientState.enabled && sharedCtx && sharedCtx.state === 'running') {
+          try {
+            syncCaucasianAmbient(lastAmbientState);
+          } catch {
+            // Игнорируем
+          }
+        }
+        return { bank: allStudioAudioBank, sfxMod, ambienceMod };
+      })
+      .catch(() => ({ bank: {}, sfxMod: null, ambienceMod: null }));
+  }
+  return audioBankLoadPromise;
+}
+
+function resolveNatureSceneMixLazy(params) {
+  if (loadedAmbienceMod && typeof loadedAmbienceMod.resolveNatureSceneMix === 'function') {
+    return loadedAmbienceMod.resolveNatureSceneMix(params);
+  }
+  ensureAudioBankLoaded();
+  return {
+    isOutdoor: true,
+    windGain: 0.16,
+    windLowpassHz: 4200,
+    blizzardGain: 0.0,
+    rainGain: 0.0,
+    rainLowpassHz: 7200,
+    riverGain: 0.15,
+    streamGain: 0.1,
+    hearthGain: 0.0
+  };
+}
 
 let sharedCtx = null;
 let sharedMasterOut = null;
@@ -101,7 +148,7 @@ function resetSfxCacheIfContextChanged(ctx) {
 }
 
 function requestDecodedStudioSample(ctx, sampleKey) {
-  if (!ctx || !sampleKey || !ALL_STUDIO_AUDIO_BANK[sampleKey]) return Promise.resolve(null);
+  if (!ctx || !sampleKey) return Promise.resolve(null);
   resetSfxCacheIfContextChanged(ctx);
   if (decodedSfxCache.has(sampleKey)) {
     return Promise.resolve(decodedSfxCache.get(sampleKey));
@@ -109,39 +156,46 @@ function requestDecodedStudioSample(ctx, sampleKey) {
   if (pendingSfxDecodes.has(sampleKey)) {
     return pendingSfxDecodes.get(sampleKey);
   }
-  const p = new Promise((resolve) => {
-    try {
-      const arrayBuf = decodeBase64DataUriToArrayBuffer(ALL_STUDIO_AUDIO_BANK[sampleKey]);
-      const maybePromise = ctx.decodeAudioData(
-        arrayBuf,
-        (audioBuf) => {
-          decodedSfxCache.set(sampleKey, audioBuf);
-          pendingSfxDecodes.delete(sampleKey);
-          resolve(audioBuf);
-        },
-        () => {
-          pendingSfxDecodes.delete(sampleKey);
-          resolve(null);
-        }
-      );
-      if (maybePromise && typeof maybePromise.then === 'function') {
-        maybePromise
-          .then((audioBuf) => {
-            if (audioBuf && !decodedSfxCache.has(sampleKey)) {
-              decodedSfxCache.set(sampleKey, audioBuf);
-              pendingSfxDecodes.delete(sampleKey);
-              resolve(audioBuf);
-            }
-          })
-          .catch(() => {
+  const p = ensureAudioBankLoaded().then(({ bank }) => {
+    const dataUri = bank?.[sampleKey];
+    if (!dataUri || !ctx || ctx.state === 'closed') {
+      pendingSfxDecodes.delete(sampleKey);
+      return null;
+    }
+    return new Promise((resolve) => {
+      try {
+        const arrayBuf = decodeBase64DataUriToArrayBuffer(dataUri);
+        const maybePromise = ctx.decodeAudioData(
+          arrayBuf,
+          (audioBuf) => {
+            decodedSfxCache.set(sampleKey, audioBuf);
+            pendingSfxDecodes.delete(sampleKey);
+            resolve(audioBuf);
+          },
+          () => {
             pendingSfxDecodes.delete(sampleKey);
             resolve(null);
-          });
+          }
+        );
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          maybePromise
+            .then((audioBuf) => {
+              if (audioBuf && !decodedSfxCache.has(sampleKey)) {
+                decodedSfxCache.set(sampleKey, audioBuf);
+                pendingSfxDecodes.delete(sampleKey);
+                resolve(audioBuf);
+              }
+            })
+            .catch(() => {
+              pendingSfxDecodes.delete(sampleKey);
+              resolve(null);
+            });
+        }
+      } catch {
+        pendingSfxDecodes.delete(sampleKey);
+        resolve(null);
       }
-    } catch {
-      pendingSfxDecodes.delete(sampleKey);
-      resolve(null);
-    }
+    });
   });
   pendingSfxDecodes.set(sampleKey, p);
   return p;
@@ -184,18 +238,26 @@ export const preloadStudioSfxBank = (ctxOverride = null) => {
     return Promise.all([...pendingSfxDecodes.values()]).then(() => decodedSfxCache.size);
   }
   bankPreloadStartedForCtx = ctx;
-  const allKeys = Object.keys(ALL_STUDIO_AUDIO_BANK);
-  return Promise.all(allKeys.map((k) => requestDecodedStudioSample(ctx, k))).then(() => decodedSfxCache.size);
+  return ensureAudioBankLoaded().then(({ bank }) => {
+    const allKeys = Object.keys(bank || {});
+    return Promise.all(allKeys.map((k) => requestDecodedStudioSample(ctx, k))).then(() => decodedSfxCache.size);
+  });
 };
 
-export const getStudioSfxBankStatus = () => ({
-  total: Object.keys(ALL_STUDIO_AUDIO_BANK).length,
-  sfxTotal: Object.keys(EMBEDDED_SFX_BANK).length,
-  ambienceTotal: Object.keys(EMBEDDED_AMBIENCE_LOOPS).length,
-  scoreTotal: Object.keys(EMBEDDED_SCORE_LOOPS).length,
-  decoded: decodedSfxCache.size,
-  ready: decodedSfxCache.size >= Object.keys(ALL_STUDIO_AUDIO_BANK).length
-});
+export const getStudioSfxBankStatus = () => {
+  const sfxTotal = loadedSfxMod ? Object.keys(loadedSfxMod.EMBEDDED_SFX_BANK).length : 24;
+  const ambienceTotal = loadedAmbienceMod ? Object.keys(loadedAmbienceMod.EMBEDDED_AMBIENCE_LOOPS).length : 6;
+  const scoreTotal = loadedAmbienceMod ? Object.keys(loadedAmbienceMod.EMBEDDED_SCORE_LOOPS).length : 3;
+  const total = allStudioAudioBank ? Object.keys(allStudioAudioBank).length : sfxTotal + ambienceTotal + scoreTotal;
+  return {
+    total,
+    sfxTotal,
+    ambienceTotal,
+    scoreTotal,
+    decoded: decodedSfxCache.size,
+    ready: decodedSfxCache.size >= total && total > 0
+  };
+};
 
 function duckScoreForImpact(ctx, durationSec = 0.65) {
   if (!adaptiveMusicRig || adaptiveMusicRig.ctx !== ctx || !adaptiveMusicRig.musicDuckGain) return;
@@ -240,7 +302,22 @@ function playStudioSample2D(
   masterVol,
   { delay = 0, gainMult = 1.0, rateMult = 1.0, stereoPan = 0, environment = 'gorge', lowpassHz = 0 } = {}
 ) {
-  const take = selectStudioSfxTake(cueId, sfxRoundRobinCursor);
+  if (!loadedSfxMod) {
+    ensureAudioBankLoaded().then(({ sfxMod }) => {
+      if (sfxMod && ctx && ctx.state === 'running') {
+        playStudioSample2D(ctx, out, cueId, masterVol, {
+          delay,
+          gainMult,
+          rateMult,
+          stereoPan,
+          environment,
+          lowpassHz
+        });
+      }
+    });
+    return true;
+  }
+  const take = loadedSfxMod.selectStudioSfxTake(cueId, sfxRoundRobinCursor);
   if (!take) return false;
 
   const scheduleBuffer = (audioBuf) => {
@@ -333,7 +410,21 @@ function playStudioSampleIntoPanner(
   cueId,
   { delay = 0, gainMult = 1.0, rateMult = 1.0, lowpassHz = 0, onDuration = null } = {}
 ) {
-  const take = selectStudioSfxTake(cueId, sfxRoundRobinCursor);
+  if (!loadedSfxMod) {
+    ensureAudioBankLoaded().then(({ sfxMod }) => {
+      if (sfxMod && ctx && ctx.state === 'running') {
+        playStudioSampleIntoPanner(ctx, panner, cueId, {
+          delay,
+          gainMult,
+          rateMult,
+          lowpassHz,
+          onDuration
+        });
+      }
+    });
+    return true;
+  }
+  const take = loadedSfxMod.selectStudioSfxTake(cueId, sfxRoundRobinCursor);
   if (!take) return false;
 
   const scheduleBuffer = (audioBuf) => {
@@ -657,7 +748,7 @@ export const syncCaucasianAmbient = ({
     const rig = ensureAmbientRig(bus.ctx, bus.out);
     const now = bus.ctx.currentTime;
     const vol = Math.max(0.0, Math.min(1.5, masterVolume * ambientVolume));
-    const mix = resolveNatureSceneMix({ activeTab, seasonPhase, weatherMode, hasStorm });
+    const mix = resolveNatureSceneMixLazy({ activeTab, seasonPhase, weatherMode, hasStorm });
 
     // Если активна 3D-сцена (spatialRig уже играет 3D-реку, ветер и осадки), не дублируем уличные слои!
     const outdoorScale = mix.isOutdoor && spatialBattleActive ? 0.0 : 0.72 * vol;
@@ -1189,7 +1280,7 @@ export const updateSpatialBattleScape = ({
       weatherMode,
       mode
     });
-    const sceneMix = resolveNatureSceneMix({
+    const sceneMix = resolveNatureSceneMixLazy({
       mode3D: mode,
       seasonPhase,
       weatherMode

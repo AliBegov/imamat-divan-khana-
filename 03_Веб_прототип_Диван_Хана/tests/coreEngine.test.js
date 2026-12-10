@@ -4571,3 +4571,46 @@ test('177. Gameplay balance audit: AI anti-saturation, Hard flank probe, difficu
   assert.ok(appCode.includes('secondaryProbeTargetId: aiStep.secondaryProbeTargetId'), 'handleNextTurn must forward Hard flank probe');
   assert.ok(appCode.includes("crimeanDirective === 'black_sea_corridor'"), 'handleResetGunibBattle must map canonical Crimean directives');
 });
+
+test('178. Bundle optimization & code-splitting: Vite manualChunks, lazy audio bank & React.lazy viewports/tabs/modals', () => {
+  const viteCfg = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/vite.config.js'),
+    'utf8'
+  );
+  for (const chunkName of [
+    'manualChunks',
+    'vendor-react',
+    'vendor-three',
+    'vendor-icons',
+    'assets-audio-bank',
+    'assets-media-portraits',
+    'assets-3d-sculpted',
+    'data-campaign'
+  ]) {
+    assert.ok(viteCfg.includes(chunkName), `vite.config.js must define chunk ${chunkName}`);
+  }
+
+  const audioCode = fs.readFileSync(
+    path.join(REPO_ROOT_DIR, '03_Веб_прототип_Диван_Хана/src/game/audio.js'),
+    'utf8'
+  );
+  assert.ok(audioCode.includes('ensureAudioBankLoaded'), 'audio.js must lazy-load studio audio bank');
+  assert.ok(audioCode.includes("import('../data/embeddedSfxAssets.js')"), 'audio.js must dynamically import embeddedSfxAssets');
+  assert.ok(audioCode.includes("import('../data/embeddedAmbienceAndScoreAssets.js')"), 'audio.js must dynamically import embeddedAmbienceAndScoreAssets');
+  assert.equal(
+    /^import\s+.*embeddedSfxAssets/m.test(audioCode),
+    false,
+    'audio.js must not statically import embeddedSfxAssets on boot'
+  );
+
+  for (const rel of [
+    '03_Веб_прототип_Диван_Хана/src/App.jsx',
+    '03_Веб_прототип_Диван_Хана/src/views/tabs/MapTab.jsx',
+    '03_Веб_прототип_Диван_Хана/src/views/tabs/SiegeTab.jsx',
+    '03_Веб_прототип_Диван_Хана/src/views/tabs/Tactical3DTab.jsx'
+  ]) {
+    const code = fs.readFileSync(path.join(REPO_ROOT_DIR, rel), 'utf8');
+    assert.ok(code.includes('lazy(() => import('), `${rel} must use React.lazy dynamic imports`);
+    assert.ok(code.includes('<Suspense'), `${rel} must wrap lazy chunks in Suspense`);
+  }
+});

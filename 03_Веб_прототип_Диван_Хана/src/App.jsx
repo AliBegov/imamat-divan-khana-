@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   Compass,
   Scale,
@@ -181,25 +181,25 @@ import {
   evaluateNextFestDemoProgress,
   tagDemoSaveForFullVersionCarryOver
 } from './game/nextFestDemoEngine.js';
-import NextFestDemoOutroModal from './views/modals/NextFestDemoOutroModal.jsx';
+const NextFestDemoOutroModal = lazy(() => import('./views/modals/NextFestDemoOutroModal.jsx'));
 import {
   HISTORICAL_EPISODES,
   createInitialEpisodesState,
   getInitialEpisodeIdForScenario
 } from './data/historicalEpisodes.js';
-import GlossaryModal from './views/modals/GlossaryModal.jsx';
-import TelemetryModal from './views/modals/TelemetryModal.jsx';
-import AchievementsModal from './views/modals/AchievementsModal.jsx';
-import AudioMixerModal from './views/modals/AudioMixerModal.jsx';
-import ModBuilderModal from './views/modals/ModBuilderModal.jsx';
-import ReplayModal from './views/modals/ReplayModal.jsx';
-import FieldManualModal from './views/modals/FieldManualModal.jsx';
-import TrailerPrevizModal from './views/modals/TrailerPrevizModal.jsx';
-import MuseumCodexModal from './views/modals/MuseumCodexModal.jsx';
-import DispatchesModal from './views/modals/DispatchesModal.jsx';
-import ReleaseHubModal from './views/modals/ReleaseHubModal.jsx';
-import PlaytestFeedbackModal from './views/modals/PlaytestFeedbackModal.jsx';
-import HistoricalChallengesModal from './views/modals/HistoricalChallengesModal.jsx';
+const GlossaryModal = lazy(() => import('./views/modals/GlossaryModal.jsx'));
+const TelemetryModal = lazy(() => import('./views/modals/TelemetryModal.jsx'));
+const AchievementsModal = lazy(() => import('./views/modals/AchievementsModal.jsx'));
+const AudioMixerModal = lazy(() => import('./views/modals/AudioMixerModal.jsx'));
+const ModBuilderModal = lazy(() => import('./views/modals/ModBuilderModal.jsx'));
+const ReplayModal = lazy(() => import('./views/modals/ReplayModal.jsx'));
+const FieldManualModal = lazy(() => import('./views/modals/FieldManualModal.jsx'));
+const TrailerPrevizModal = lazy(() => import('./views/modals/TrailerPrevizModal.jsx'));
+const MuseumCodexModal = lazy(() => import('./views/modals/MuseumCodexModal.jsx'));
+const DispatchesModal = lazy(() => import('./views/modals/DispatchesModal.jsx'));
+const ReleaseHubModal = lazy(() => import('./views/modals/ReleaseHubModal.jsx'));
+const PlaytestFeedbackModal = lazy(() => import('./views/modals/PlaytestFeedbackModal.jsx'));
+const HistoricalChallengesModal = lazy(() => import('./views/modals/HistoricalChallengesModal.jsx'));
 import {
   createInitialGunibState,
   evaluateGunibVictoryStatus,
@@ -213,16 +213,16 @@ import {
   saveChallengeMedal
 } from './game/historicalChallenges.js';
 import MapTab from './views/tabs/MapTab.jsx';
-import NizamsTab from './views/tabs/NizamsTab.jsx';
-import DiplomacyTab from './views/tabs/DiplomacyTab.jsx';
-import SiegeTab from './views/tabs/SiegeTab.jsx';
-import ArsenalTab from './views/tabs/ArsenalTab.jsx';
-import ChronicleTab from './views/tabs/ChronicleTab.jsx';
-import CrisesTab from './views/tabs/CrisesTab.jsx';
-import VerdictTab from './views/tabs/VerdictTab.jsx';
-import SimEpilogueTab from './views/tabs/SimEpilogueTab.jsx';
-import ArchiveBallisticsTab from './views/tabs/ArchiveBallisticsTab.jsx';
-import Tactical3DTab from './views/tabs/Tactical3DTab.jsx';
+const NizamsTab = lazy(() => import('./views/tabs/NizamsTab.jsx'));
+const DiplomacyTab = lazy(() => import('./views/tabs/DiplomacyTab.jsx'));
+const SiegeTab = lazy(() => import('./views/tabs/SiegeTab.jsx'));
+const ArsenalTab = lazy(() => import('./views/tabs/ArsenalTab.jsx'));
+const ChronicleTab = lazy(() => import('./views/tabs/ChronicleTab.jsx'));
+const CrisesTab = lazy(() => import('./views/tabs/CrisesTab.jsx'));
+const VerdictTab = lazy(() => import('./views/tabs/VerdictTab.jsx'));
+const SimEpilogueTab = lazy(() => import('./views/tabs/SimEpilogueTab.jsx'));
+const ArchiveBallisticsTab = lazy(() => import('./views/tabs/ArchiveBallisticsTab.jsx'));
+const Tactical3DTab = lazy(() => import('./views/tabs/Tactical3DTab.jsx'));
 import { startGorgeFallback2DLoop } from './views/tabs/gorgeFallback2DRenderer.js';
 import {
   buildCommanderSealHtml,
@@ -12695,6 +12695,7 @@ struct FImamatCampaignSnapshot
         </div>
       )}
 
+      <Suspense fallback={null}>
       {/* МОДАЛЬНОЕ ОКНО: ТОЛКОВЫЙ ИСТОРИКО-МАТЕМАТИЧЕСКИЙ СЛОВАРЬ ИМАМАТА (DT_ImamatGlossary) */}
       {showGlossaryModal && <GlossaryModal {...{ glossaryCategory, glossarySearch, setGlossaryCategory, setGlossarySearch, setShowGlossaryModal, t }} />}
 
@@ -12800,6 +12801,7 @@ struct FImamatCampaignSnapshot
           }}
         />
       )}
+      </Suspense>
 
       {/* СПРИНТ 12 (ФАЗА 6 / GATE 6): КОМПАКТНАЯ ПОЛОСА ПУБЛИЧНОГО ДЕМО STEAM NEXT FEST (ТОЛЬКО В ДЕМО-РЕЖИМЕ) */}
       {nextFestDemoMode && !showTitleScreen && (
@@ -12845,6 +12847,13 @@ struct FImamatCampaignSnapshot
         {activeTab === 'map' && <MapTab {...{ activeDivanPacket, activeEnvoys, activeEpisodeId, activeEpisodeModal, activeHeroArcModal, activeRelicIds, activeScenarioId, activeTacticalEncounter, animatedBattleVfx, arsenalItems, attachedPowder, attachedSilver, battleMemorials, capitalLabelEn, capitalLabelRu, capitalNaibateId, commandDockTab, cordonFortresses, crimeanDirective, crises, deepRaidTargets, delayedConsequences, dioramaTimeOfDay, episodesState, eraObjectivesProgress, fieldHospitals, first5TurnsFunnel, floatingCombatPopups, forestClearings, fortBuildMode, fullScreenTableMode, gameCameraTilt, handleActivateKunakSpyNetwork, handleActivateSingleKunakRing, handleArmSapperMine, handleAutoResolveEncounter, handleAwardOrder, handleBlowBridgesAheadOfColumns, handleBoostPowderMill, handleBuildFortificationAheadOfColumn, handleClaimPrologueReward, handleCommandUnitMoveToPoint, handleConcentrateArtilleryFire, handleCraftArsenalItem, handleCycleTimeOfDay, handleDefendForestClearing, handleDeployBatteryToRidge, handleDetonateAllSapperMines, handleDispatchAllUnitsDemo, handleDispatchMuhtasibToNaibate, handleDispatchPrisonerExchange, handleDisruptImperialColumn, handleEnactNizam, handleEnterTacticalDiorama, handleEnterTacticalEncounter, handleEscortDiplomaticMission, handleEscortMuhajirCaravan, handleEscortSupplyCaravan, handleEvacuateWoundedToHospitals, handleExecuteMichikGrandExchange, handleExecuteRadialCommand, handleFocusThreatHotspot, handleIgniteAllSignalBeacons, handleInterceptImperialColumn, handleInterceptImperialCourier, handleLaunchDeepCavalryRaid, handleLaunchGeneralCordonAssault, handleLaunchGeneralForestAmbush, handleLaunchNightSortie, handleMediateNaibRivalry, handleNextTurn, handleOpenBattlePrelude, handleOpenHeroArcModal, handleOrganizeMuhajirRelief, handleOttomanDiplomacy, handleOverdriveAllPowderMills, handleProclaimEraTriumph, handleProtectTranshumanceFlock, handleResolveDivanPacket, handleResolveEpisodePhase, handleResolveHeroArcChoice, handleResolveHistoricalCrisis, handleRetreatFromEncounter, handleSendEnvoy, handleSeverColumnSupplyLine, handleStrategicMapClick, handleStrategicMapMouseMove, handleSummonDivanPacket, handleToggleActiveRelic, handleToggleRiverBridge, handleToggleSignalBeacon, handleTriggerArtillerySmokeVfx, handleUpgradeFieldHospital, hapticsEnabled: audioMixerConfig.hapticsEnabled, heroArcsState, hoveredMapInfo, imperialAi, imperialHeldIds, kunakSpyRings, lastBattleAfterActionReport, leaderStressData, liveCannonSmokePlumes, liveDiplomaticMissions, liveFieldUnits: enrichedLiveFieldUnits, liveImperialColumns: enrichedImperialColumns, liveImperialCouriers, liveMapFortifications, liveMountainBatteries, liveMuhajirCaravans, liveMuhtasibPatrols, livePrisonerConvoys, liveSkirmishBursts, liveSupplyCaravans, liveTranshumanceFlocks, liveWeatherFronts, mapLayer, naibRivalries, naibates, nizams, orderExecutionCalc, ottomanLogistics, powderMills, prologueRewardClaimed, radialWheelTarget, real3DTableMode, reconIntel, reconSources, resources, riverBridges, routeMode, sapperMines, selectedFieldUnit, selectedFortBlueprintId, selectedNaibate, selectedNaibateId, selectedOrderType, selectedUnitId, setActiveDivanPacket, setActiveEpisodeId, setActiveEpisodeModal, setActiveHeroArcModal, setActiveTab, setActiveTacticalEncounter, setAnimatedBattleVfx, setAttachedPowder, setAttachedSilver, setCommandDockTab, setFortBuildMode, setFullScreenTableMode, setGameCameraTilt, setHoveredMapInfo, setImperialAi, setLastBattleAfterActionReport, setMapLayer, setRadialWheelTarget, setReal3DTableMode, setRouteMode, setSelectedFortBlueprintId, setSelectedNaibateId, setSelectedOrderType, setSelectedUnitId, setShowPlaytestFeedbackModal, setShowSchematicLabels, setShowThreatRadarOverlay, setTableQuickDrawer, setTerrainSimSpeed, setWeatherOverlayEnabled, showSchematicLabels, showThreatRadarOverlay, signalBeacons, soundEnabled, t, tableQuickDrawer, tactileFeedback, terrainProbe, terrainSimSpeed, totalBatterySalvos, totalCaravansDelivered, totalCouriersIntercepted, totalDeepRaidsCompleted, totalDiplomaticMissionsArrived, totalFlockMigrations, totalForestAmbushesTriggered, totalFortressesStormed, totalMapInterceptions, totalMillBatchesProduced, totalMinesDetonatedOnMap, totalMuhajirCaravansSaved, totalMuhtasibInspections, totalPrisonerExchangesCompleted, totalWoundedRecoveredOnMap, triggerTactileCue, turn, turnActionQuota, turnFocusEvent, unitMovementLog, unlockedRelicIds, weatherOverlayEnabled }} />}
 
         {/* ---------------- ВКЛАДКА 2: КОДЕКС НИЗАМОВ ИМАМА ШАМИЛЯ ---------------- */}
+        <Suspense
+          fallback={
+            <div className="my-6 p-8 rounded-xl border border-amber-500/30 bg-[#120f0b]/90 text-center text-xs font-serif text-amber-200/85 tracking-wider">
+              ⏳ {t('Открытие раздела Диван-ханы…', 'Loading Divan-Khana Section…')}
+            </div>
+          }
+        >
         {activeTab === 'nizams' && <NizamsTab {...{ courtCases, filteredNizams, handleEnactNizam, handleMediateNaibRivalry, handleResolveCourtCase, naibRivalries, selectedPillar, setSelectedPillar, t, turn, turnActionQuota }} />}
 
         {/* ---------------- ВКЛАДКА 3: ДИПЛОМАТИЯ СО СТАМБУЛОМ И СЕРЕБРЯНЫЕ ОРДЕНА ШАМИЛЯ ---------------- */}
@@ -12921,6 +12930,7 @@ struct FImamatCampaignSnapshot
 
         {/* ---------------- ВКЛАДКА 11: ИНТЕРАКТИВНЫЙ 3D-ПОЛИГОН И РАЗРЕЗ СКАЛЫ МИЛЮТИНА (ЭТАП 2) ---------------- */}
         {activeTab === '3d_tactical' && <Tactical3DTab {...{ active3DTerrain, cam3D, canvas3DRef, deploymentStance, forestStealthPct, handleCanvasPointerDown, handleCanvasPointerMove, handleCanvasPointerUp, handleLaunch3DProjectile, handleTacticalAction, mortarAngle3D, selected3DTerrainId, setActiveTab, setCam3D, setMortarAngle3D, setSelected3DTerrainId, setTacticalPaused, setUnicornAngle3D, siegeState, soundEnabled, stats3D, t, tacticalBattleFeed, tacticalPaused, unicornAngle3D }} />}
+        </Suspense>
       </main>
 
       {/* ===== ИГРОВЫЕ ОВЕРЛЕИ: заставка смены хода, меню паузы (Esc) и титульный экран ===== */}
@@ -13080,6 +13090,7 @@ struct FImamatCampaignSnapshot
       )}
       {/* СПРИНТ 12 (ФАЗА 6 / GATE 6): ФИНАЛЬНЫЙ ЭКРАН STEAM NEXT FEST PLAYABLE DEMO + WISHLIST CTA */}
       {showNextFestOutroModal && (
+        <Suspense fallback={null}>
         <NextFestDemoOutroModal
           {...{
             demoProgress: nextFestDemoProgress,
@@ -13094,6 +13105,7 @@ struct FImamatCampaignSnapshot
             t
           }}
         />
+        </Suspense>
       )}
 
       {showTitleScreen && (

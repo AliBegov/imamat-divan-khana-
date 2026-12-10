@@ -1,7 +1,7 @@
 // Вкладка «Tactical3DTab» — вынесено из App.jsx; все значения состояния и обработчики приходят через props
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { TACTICAL_3D_TERRAINS } from '../../data/campaignData.js';
-import GorgeCutaway3DViewport from './GorgeCutaway3DViewport.jsx';
+const GorgeCutaway3DViewport = lazy(() => import('./GorgeCutaway3DViewport.jsx'));
 import {
   MountainPeakIcon,
   PowderFlaskIcon,
@@ -250,6 +250,13 @@ export default function Tactical3DTab({
                   <span className="hud-brass-corner tr" />
                   <span className="hud-brass-corner bl" />
                   <span className="hud-brass-corner br" />
+                  <Suspense
+                    fallback={
+                      <div className="h-[420px] w-full flex items-center justify-center bg-[#0a1220] text-amber-200/80 text-xs font-serif tracking-wider">
+                        🏔️ {t('Загрузка 3D-ущелья…', 'Loading 3D Gorge…')}
+                      </div>
+                    }
+                  >
                   <GorgeCutaway3DViewport
                     cam3D={cam3D}
                     setCam3D={setCam3D}
@@ -271,6 +278,7 @@ export default function Tactical3DTab({
                     onPointerMoveFallback={handleCanvasPointerMove}
                     onPointerUpFallback={handleCanvasPointerUp}
                   />
+                  </Suspense>
 
                   {/* Наложенный поверх 3D-сцены индикатор сейсмического медного таза Хаджи-Юсуфа */}
                   <div className="absolute top-3 left-3 bg-[#120f0c]/90 border border-amber-500/45 rounded-lg px-3 py-2 text-[11px] max-w-xs pointer-events-none shadow-lg">
