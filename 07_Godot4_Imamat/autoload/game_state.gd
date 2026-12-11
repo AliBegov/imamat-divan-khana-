@@ -49,6 +49,7 @@ var terrain_meta: Dictionary = {}
 var language: String = "ru"
 var season_phase: String = "summer"
 var selected_entity_id: String = ""
+var active_tactical_arena_id: String = "akhulgo"
 
 # Strategic campaign state
 var active_scenario_id: String = "camp_1845"
@@ -680,6 +681,70 @@ func dismiss_climax() -> void:
 	climax_dismissed = true
 	climax_result = null
 	state_changed.emit()
+
+
+func resolve_arena_for_naibate(naibate_id: String) -> String:
+	match naibate_id:
+		"benoy", "shali", "vedeno":
+			return "ichkeria"
+		"gergebil", "teletl", "chokh":
+			return "salty"
+		"gunib":
+			return "gunib"
+		_:
+			return "akhulgo"
+
+
+func apply_tactical_battle_result(
+	arena_id: String,
+	victory: bool,
+	spoils_powder: int,
+	spoils_silver: int,
+	pressure_drop: int
+) -> void:
+	if spoils_powder > 0:
+		resources["gunpowder"] = clampi(int(resources.get("gunpowder", 0)) + spoils_powder, 0, 1500)
+	if spoils_silver > 0:
+		resources["silver"] = clampi(int(resources.get("silver", 0)) + spoils_silver, 0, 9000)
+
+	var target_nid: String = "khunzakh"
+	match arena_id:
+		"salty":
+			target_nid = "gergebil"
+		"ichkeria":
+			target_nid = "benoy"
+		"gunib":
+			target_nid = "gunib"
+
+	for i in range(naibates.size()):
+		if naibates[i] is Dictionary:
+			var nd: Dictionary = naibates[i]
+			if String(nd.get("id", "")) == target_nid:
+				nd["imperialPressure"] = clampi(int(nd.get("imperialPressure", 50)) - pressure_drop, 15, 96)
+				if victory and int(nd["imperialPressure"]) < 80:
+					nd["underSiege"] = false
+				naibates[i] = nd
+				break
+
+	if victory:
+		resources["authority"] = clampi(int(resources.get("authority", 80)) + 2, 5, 100)
+
+	chronicle.push_front({
+		"id": "log-tac-%s-%d" % [arena_id, turn],
+		"turn": turn,
+		"category": "battle",
+		"sender": "Полевое донесение с 3D-позиций",
+		"senderEn": "3D Field Report",
+		"title": "%s — итоги 3D-сражения" % ("Победа мюридов" if victory else "Бой у рубежей (%s)" % arena_id),
+		"titleEn": "Tactical 3D battle outcome",
+		"text": "В казну и арсенал зачислено +%d пуд. пороха и +%d₽ серебра; натиск корпуса РИ в секторе снижен на −%d%%." % [
+			spoils_powder, spoils_silver, pressure_drop
+		],
+		"textEn": "Added %d powder and %d silver; pressure reduced by %d%%." % [spoils_powder, spoils_silver, pressure_drop],
+	})
+	_recompute_metrics()
+	state_changed.emit()
+	chronicle_updated.emit(chronicle)
 
 
 func _recompute_metrics() -> void:

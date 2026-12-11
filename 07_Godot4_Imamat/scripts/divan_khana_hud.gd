@@ -192,6 +192,21 @@ func _build_top_bar() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbox.add_child(spacer)
 
+	var battle3d_btn: Button = Button.new()
+	battle3d_btn.text = "⚔ Бой 3D"
+	battle3d_btn.tooltip_text = "Перейти на тактическую 3D-арену выбранного сектора"
+	battle3d_btn.add_theme_font_size_override("font_size", 11)
+	_style_btn(battle3d_btn, true, COL_BORDER_CRIMSON)
+	battle3d_btn.pressed.connect(func() -> void:
+		var gs: Node = _gs()
+		if gs != null:
+			var aid: String = String(gs.call("resolve_arena_for_naibate", String(gs.get("selected_naibate_id"))))
+			gs.set("active_tactical_arena_id", aid)
+		if get_tree() != null:
+			get_tree().change_scene_to_file("res://scenes/tactical/TacticalArena3D.tscn")
+	)
+	hbox.add_child(battle3d_btn)
+
 	_nizams_toggle_btn = Button.new()
 	_nizams_toggle_btn.text = "Низамы"
 	_nizams_toggle_btn.add_theme_font_size_override("font_size", 11)

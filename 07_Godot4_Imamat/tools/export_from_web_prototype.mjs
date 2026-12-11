@@ -280,7 +280,202 @@ for (const [exportKey, val] of Object.entries(pbrMod)) {
   }
 }
 
-// 7. Export tactical 1:1 DEM metadata summary (for Stage 3 battles)
+// 7. Export tactical 1:1 DEM heightfields, masks & arena metadata (for Stage 3 battles)
+const TACTICAL_DIR = path.join(DATA_DIR, 'tactical');
+fs.mkdirSync(TACTICAL_DIR, { recursive: true });
+
+function exportRealTacticalDem(arenaId, geo, opts = {}) {
+  const g = geo.gridSize || 129;
+  const worldSpan = geo.worldSpan || 34.0;
+  const baseY = typeof geo.baseY === 'number' ? geo.baseY : 0.0;
+  const hScale = geo.heightScale || 12.0;
+
+  const hBytes = Buffer.from(geo.heightU16Base64, 'base64');
+  const hView = new DataView(hBytes.buffer, hBytes.byteOffset, hBytes.byteLength);
+  const hOut = new Float32Array(g * g);
+  let minYVal = Infinity;
+  let maxYVal = -Infinity;
+  for (let i = 0; i < g * g; i++) {
+    const norm = hView.getUint16(i * 2, true) / 65535.0;
+    const wy = baseY + norm * hScale;
+    hOut[i] = wy;
+    if (wy < minYVal) minYVal = wy;
+    if (wy > maxYVal) maxYVal = wy;
+  }
+
+  const maskSrc = Buffer.from(
+    geo.riverDistU8Base64 || geo.mesaMaskU8Base64 || '',
+    'base64'
+  );
+  const satG = geo.satTintGrid || 65;
+  const satSrc = Buffer.from(geo.satTintRgbBase64 || '', 'base64');
+  const mOut = new Uint8Array(g * g * 4);
+
+  for (let gz = 0; gz < g; gz++) {
+    const v = gz / (g - 1);
+    const sz = Math.min(satG - 1, Math.round(v * (satG - 1)));
+    for (let gx = 0; gx < g; gx++) {
+      const u = gx / (g - 1);
+      const sx = Math.min(satG - 1, Math.round(u * (satG - 1)));
+      const idx = gz * g + gx;
+      const sIdx = (sz * satG + sx) * 3;
+      const mIdx = idx * 4;
+      mOut[mIdx] = maskSrc.length > idx ? maskSrc[idx] : 128;
+      mOut[mIdx + 1] = satSrc.length > sIdx + 2 ? satSrc[sIdx] : 112;
+      mOut[mIdx + 2] = satSrc.length > sIdx + 2 ? satSrc[sIdx + 1] : 122;
+      mOut[mIdx + 3] = satSrc.length > sIdx + 2 ? satSrc[sIdx + 2] : 96;
+    }
+  }
+
+  fs.writeFileSync(
+    path.join(TACTICAL_DIR, `${arenaId}_height.bin`),
+    Buffer.from(hOut.buffer, hOut.byteOffset, hOut.byteLength)
+  );
+  fs.writeFileSync(
+    path.join(TACTICAL_DIR, `${arenaId}_mask.bin`),
+    Buffer.from(mOut.buffer, mOut.byteOffset, mOut.byteLength)
+  );
+
+  return {
+    id: arenaId,
+    grid_size: g,
+    world_span: worldSpan,
+    min_y: roundNum(minYVal, 3),
+    max_y: roundNum(maxYVal, 3),
+    water_y: typeof geo.waterNorm === 'number' ? roundNum(baseY + geo.waterNorm * hScale, 3) : null,
+    cloud_sea_y: typeof geo.cloudSeaY === 'number' ? roundNum(geo.cloudSeaY, 3) : null,
+    landmarks: geo.landmarks || {},
+    ...opts
+  };
+}
+
+function exportIchkeriaAmbushDem() {
+  const g = 129;
+  const worldSpan = 38.0;
+  const hOut = new Float32Array(g * g);
+  const mOut = new Uint8Array(g * g * 4);
+  let minYVal = Infinity;
+  let maxYVal = -Infinity;
+
+  for (let gz = 0; gz < g; gz++) {
+    const wz = -worldSpan * 0.5 + (gz / (g - 1)) * worldSpan;
+    for (let gx = 0; gx < g; gx++) {
+      const wx = -worldSpan * 0.5 + (gx / (g - 1)) * worldSpan;
+      // S-curved forest road canyon along Z axis & recessed forest stream
+      const roadCenterX = Math.sin(wz * 0.14) * 3.8 + Math.cos(wz * 0.07) * 1.4;
+      const distRoad = Math.abs(wx - roadCenterX);
+      const roadMask = Math.max(0, Math.min(1, 1.0 - Math.max(0, distRoad - 1.45) / 1.8));
+      const streamCenterX = roadCenterX - 6.8 + Math.sin(wz * 0.19) * 1.1;
+      const distStream = Math.abs(wx - streamCenterX);
+      const streamMask = Math.max(0, Math.min(1, 1.0 - Math.max(0, distStream - 0.9) / 1.3));
+
+      // Steep flanking beech ridges rising away from the convoy floor
+      const valleyFloor = 0.88 + Math.sin(wz * 0.12) * 0.12;
+      const ridgeRise =
+        Math.pow(Math.min(1.0, Math.max(0, distRoad - 2.6) / 12.5), 1.32) * 6.2;
+      const microUndulation =
+        Math.sin(wx * 0.42 + wz * 0.31) * 0.24 + Math.cos(wx * 0.85 - wz * 0.55) * 0.12;
+      const y = Math.max(0.18, valleyFloor + ridgeRise + microUndulation - roadMask * 0.12 - streamMask * 0.85);
+
+      const idx = gz * g + gx;
+      hOut[idx] = y;
+      if (y < minYVal) minYVal = y;
+      if (y > maxYVal) maxYVal = y;
+
+      const mIdx = idx * 4;
+      mOut[mIdx] = Math.round(roadMask * 255);
+      mOut[mIdx + 1] = Math.round(streamMask * 255);
+      mOut[mIdx + 2] = Math.round(Math.min(1.0, ridgeRise / 6.0) * 255);
+      mOut[mIdx + 3] = Math.round(Math.min(1.0, y / 7.5) * 255);
+    }
+  }
+
+  fs.writeFileSync(
+    path.join(TACTICAL_DIR, 'ichkeria_height.bin'),
+    Buffer.from(hOut.buffer, hOut.byteOffset, hOut.byteLength)
+  );
+  fs.writeFileSync(
+    path.join(TACTICAL_DIR, 'ichkeria_mask.bin'),
+    Buffer.from(mOut.buffer, mOut.byteOffset, mOut.byteLength)
+  );
+
+  return {
+    id: 'ichkeria',
+    grid_size: g,
+    world_span: worldSpan,
+    min_y: roundNum(minYVal, 3),
+    max_y: roundNum(maxYVal, 3),
+    water_y: 0.26,
+    cloud_sea_y: null,
+    arena_mode: 1,
+    has_river: true,
+    has_cloud_sea: false,
+    canyon_echo: true,
+    ambience_key: 'amb_stream',
+    titleRu: 'Лес Ичкерии (1845): Сухарный поход в Дарго',
+    subtitleRu: 'Буковая чаща, завалы и обозная колонна кн. Воронцова',
+    defenderPos: [-10.5, 4.2, -3.5],
+    defenderFlankPos: [10.2, 4.0, 2.5],
+    attackerPos: [0.4, 0.72, -1.5],
+    camera: { yaw: 0.52, pitch: 0.44, radius: 22.5, target: [0.0, 1.8, -0.5] },
+    landmarks: {
+      convoy_trap: { wx: 0.4, wz: -1.5 },
+      west_ridge: { wx: -10.5, wz: -3.5 },
+      east_ridge: { wx: 10.2, wz: 2.5 }
+    }
+  };
+}
+
+const tacticalMeta = {
+  akhulgo: exportRealTacticalDem('akhulgo', AKHULGO_REAL_GEODATA, {
+    arena_mode: 0,
+    has_river: true,
+    has_cloud_sea: false,
+    canyon_echo: true,
+    ambience_key: 'amb_river',
+    titleRu: 'Штурм Ахульго (1839): Скала над Койсу',
+    subtitleRu: 'Старое и Новое Ахульго, Сурхаева башня и осадные батареи ген. Граббе',
+    defenderPos: [2.3, 6.2, 1.2],
+    defenderFlankPos: [-1.5, 5.8, -1.6],
+    attackerPos: [-4.2, 4.5, 5.2],
+    camera: { yaw: -0.78, pitch: 0.56, radius: 19.5, target: [1.5, 4.2, 0.4] }
+  }),
+  salty: exportRealTacticalDem('salty', SALTY_REAL_GEODATA, {
+    arena_mode: 0,
+    has_river: true,
+    has_cloud_sea: false,
+    canyon_echo: true,
+    ambience_key: 'amb_river',
+    titleRu: 'Осада Салты (1847): Минная и артиллерийская дуэль',
+    subtitleRu: 'Медный таз Салтинского каньона, блиндажи мюридов и батареи Воронцова',
+    defenderPos: [-1.1, 5.4, -0.6],
+    defenderFlankPos: [1.3, 5.2, -0.4],
+    attackerPos: [8.2, 5.0, -1.7],
+    camera: { yaw: 0.85, pitch: 0.44, radius: 20.5, target: [2.2, 3.8, -0.5] }
+  }),
+  ichkeria: exportIchkeriaAmbushDem(),
+  gunib: exportRealTacticalDem('gunib', GUNIB_REAL_GEODATA, {
+    arena_mode: 2,
+    has_river: false,
+    has_cloud_sea: true,
+    canyon_echo: false,
+    ambience_key: 'amb_wind',
+    titleRu: 'Верхний Гуниб (1859): Последний оплот над облаками',
+    subtitleRu: 'Плато-крепость 2350 м, Гунибские ворота, Кегерский обрыв и кольцо Барятинского',
+    defenderPos: [2.6, 5.2, -0.2],
+    defenderFlankPos: [-0.2, 7.8, -10.3],
+    attackerPos: [13.9, 3.3, 6.5],
+    camera: { yaw: 0.72, pitch: 0.40, radius: 26.0, target: [3.5, 4.6, 0.2] }
+  })
+};
+
+fs.writeFileSync(
+  path.join(TACTICAL_DIR, 'tactical_arenas_meta.json'),
+  JSON.stringify(tacticalMeta, null, 2),
+  'utf8'
+);
+
+// Summary meta file kept for Stage 1 reference
 fs.writeFileSync(
   path.join(DATA_DIR, 'tactical_dems_meta.json'),
   JSON.stringify(

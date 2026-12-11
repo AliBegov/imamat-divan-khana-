@@ -1,0 +1,355 @@
+{
+  "akhulgo": {
+    "id": "akhulgo",
+    "grid_size": 129,
+    "world_span": 34,
+    "min_y": 0,
+    "max_y": 13.8,
+    "water_y": 1.203,
+    "cloud_sea_y": null,
+    "landmarks": {
+      "old_akhulgo": {
+        "u": 0.455,
+        "v": 0.452,
+        "wx": -1.53,
+        "wz": -1.63,
+        "elevM": 598.1
+      },
+      "new_akhulgo": {
+        "u": 0.595,
+        "v": 0.47,
+        "wx": 3.23,
+        "wz": -1.02,
+        "elevM": 611.1
+      },
+      "bridge_chasm": {
+        "u": 0.525,
+        "v": 0.472,
+        "wx": 0.85,
+        "wz": -0.95,
+        "elevM": 374.8
+      },
+      "surkhaev_peak": {
+        "u": 0.568,
+        "v": 0.582,
+        "wx": 2.31,
+        "wz": 2.79,
+        "elevM": 614.1
+      },
+      "water_gallery": {
+        "u": 0.642,
+        "v": 0.45,
+        "wx": 4.83,
+        "wz": -1.7,
+        "elevM": 551.9
+      },
+      "grabbe_south": {
+        "u": 0.375,
+        "v": 0.652,
+        "wx": -4.25,
+        "wz": 5.17,
+        "elevM": 542
+      },
+      "grabbe_east": {
+        "u": 0.785,
+        "v": 0.612,
+        "wx": 9.69,
+        "wz": 3.81,
+        "elevM": 420.7
+      },
+      "ashilta_edge": {
+        "u": 0.205,
+        "v": 0.725,
+        "wx": -10.03,
+        "wz": 7.65,
+        "elevM": 603.5
+      }
+    },
+    "arena_mode": 0,
+    "has_river": true,
+    "has_cloud_sea": false,
+    "canyon_echo": true,
+    "ambience_key": "amb_river",
+    "titleRu": "Штурм Ахульго (1839): Скала над Койсу",
+    "subtitleRu": "Старое и Новое Ахульго, Сурхаева башня и осадные батареи ген. Граббе",
+    "defenderPos": [
+      2.3,
+      6.2,
+      1.2
+    ],
+    "defenderFlankPos": [
+      -1.5,
+      5.8,
+      -1.6
+    ],
+    "attackerPos": [
+      -4.2,
+      4.5,
+      5.2
+    ],
+    "camera": {
+      "yaw": -0.78,
+      "pitch": 0.56,
+      "radius": 19.5,
+      "target": [
+        1.5,
+        4.2,
+        0.4
+      ]
+    }
+  },
+  "salty": {
+    "id": "salty",
+    "grid_size": 129,
+    "world_span": 34,
+    "min_y": 0,
+    "max_y": 11.6,
+    "water_y": 0.635,
+    "cloud_sea_y": null,
+    "landmarks": {
+      "salty_aul": {
+        "u": 0.468,
+        "v": 0.482,
+        "wx": -1.09,
+        "wz": -0.61,
+        "elevM": 1179.3
+      },
+      "blindage_bastion": {
+        "u": 0.538,
+        "v": 0.488,
+        "wx": 1.29,
+        "wz": -0.41,
+        "elevM": 1182.3
+      },
+      "salty_bridge": {
+        "u": 0.582,
+        "v": 0.502,
+        "wx": 2.79,
+        "wz": 0.07,
+        "elevM": 962
+      },
+      "vorontsov_battery": {
+        "u": 0.742,
+        "v": 0.448,
+        "wx": 8.23,
+        "wz": -1.77,
+        "elevM": 1191.5
+      },
+      "vorontsov_south": {
+        "u": 0.765,
+        "v": 0.615,
+        "wx": 9.01,
+        "wz": 3.91,
+        "elevM": 1197.5
+      },
+      "north_escarpment": {
+        "u": 0.735,
+        "v": 0.235,
+        "wx": 7.99,
+        "wz": -9.01,
+        "elevM": 1109.6
+      },
+      "andalal_terraces": {
+        "u": 0.245,
+        "v": 0.455,
+        "wx": -8.67,
+        "wz": -1.53,
+        "elevM": 1165.1
+      }
+    },
+    "arena_mode": 0,
+    "has_river": true,
+    "has_cloud_sea": false,
+    "canyon_echo": true,
+    "ambience_key": "amb_river",
+    "titleRu": "Осада Салты (1847): Минная и артиллерийская дуэль",
+    "subtitleRu": "Медный таз Салтинского каньона, блиндажи мюридов и батареи Воронцова",
+    "defenderPos": [
+      -1.1,
+      5.4,
+      -0.6
+    ],
+    "defenderFlankPos": [
+      1.3,
+      5.2,
+      -0.4
+    ],
+    "attackerPos": [
+      8.2,
+      5,
+      -1.7
+    ],
+    "camera": {
+      "yaw": 0.85,
+      "pitch": 0.44,
+      "radius": 20.5,
+      "target": [
+        2.2,
+        3.8,
+        -0.5
+      ]
+    }
+  },
+  "ichkeria": {
+    "id": "ichkeria",
+    "grid_size": 129,
+    "world_span": 38,
+    "min_y": 0.329,
+    "max_y": 7.537,
+    "water_y": 0.26,
+    "cloud_sea_y": null,
+    "arena_mode": 1,
+    "has_river": true,
+    "has_cloud_sea": false,
+    "canyon_echo": true,
+    "ambience_key": "amb_stream",
+    "titleRu": "Лес Ичкерии (1845): Сухарный поход в Дарго",
+    "subtitleRu": "Буковая чаща, завалы и обозная колонна кн. Воронцова",
+    "defenderPos": [
+      -10.5,
+      4.2,
+      -3.5
+    ],
+    "defenderFlankPos": [
+      10.2,
+      4,
+      2.5
+    ],
+    "attackerPos": [
+      0.4,
+      0.72,
+      -1.5
+    ],
+    "camera": {
+      "yaw": 0.52,
+      "pitch": 0.44,
+      "radius": 22.5,
+      "target": [
+        0,
+        1.8,
+        -0.5
+      ]
+    },
+    "landmarks": {
+      "convoy_trap": {
+        "wx": 0.4,
+        "wz": -1.5
+      },
+      "west_ridge": {
+        "wx": -10.5,
+        "wz": -3.5
+      },
+      "east_ridge": {
+        "wx": 10.2,
+        "wz": 2.5
+      }
+    }
+  },
+  "gunib": {
+    "id": "gunib",
+    "grid_size": 129,
+    "world_span": 48,
+    "min_y": -0.65,
+    "max_y": 10.75,
+    "water_y": null,
+    "cloud_sea_y": 2.35,
+    "landmarks": {
+      "mayak_peak": {
+        "u": 0.068,
+        "v": 0.485,
+        "wx": -20.74,
+        "wz": -0.72,
+        "elevM": 2347.5,
+        "worldY": 10.56
+      },
+      "birch_grove": {
+        "u": 0.365,
+        "v": 0.415,
+        "wx": -6.48,
+        "wz": -4.08,
+        "elevM": 1834.9,
+        "worldY": 6.64
+      },
+      "besedka_shamil": {
+        "u": 0.455,
+        "v": 0.455,
+        "wx": -2.16,
+        "wz": -2.16,
+        "elevM": 1743.5,
+        "worldY": 5.95
+      },
+      "upper_aul": {
+        "u": 0.555,
+        "v": 0.495,
+        "wx": 2.64,
+        "wz": -0.24,
+        "elevM": 1645.4,
+        "worldY": 5.2
+      },
+      "cliff_trail": {
+        "u": 0.495,
+        "v": 0.285,
+        "wx": -0.24,
+        "wz": -10.32,
+        "elevM": 1992.7,
+        "worldY": 7.85
+      },
+      "gates": {
+        "u": 0.79,
+        "v": 0.635,
+        "wx": 13.92,
+        "wz": 6.48,
+        "elevM": 1395,
+        "worldY": 3.29
+      },
+      "south_cliff": {
+        "u": 0.455,
+        "v": 0.585,
+        "wx": -2.16,
+        "wz": 4.08,
+        "elevM": 1617.8,
+        "worldY": 4.99
+      },
+      "lower_gunib": {
+        "u": 0.885,
+        "v": 0.685,
+        "wx": 18.48,
+        "wz": 8.88,
+        "elevM": 1220.6,
+        "worldY": 1.96
+      }
+    },
+    "arena_mode": 2,
+    "has_river": false,
+    "has_cloud_sea": true,
+    "canyon_echo": false,
+    "ambience_key": "amb_wind",
+    "titleRu": "Верхний Гуниб (1859): Последний оплот над облаками",
+    "subtitleRu": "Плато-крепость 2350 м, Гунибские ворота, Кегерский обрыв и кольцо Барятинского",
+    "defenderPos": [
+      2.6,
+      5.2,
+      -0.2
+    ],
+    "defenderFlankPos": [
+      -0.2,
+      7.8,
+      -10.3
+    ],
+    "attackerPos": [
+      13.9,
+      3.3,
+      6.5
+    ],
+    "camera": {
+      "yaw": 0.72,
+      "pitch": 0.4,
+      "radius": 26,
+      "target": [
+        3.5,
+        4.6,
+        0.2
+      ]
+    }
+  }
+}
