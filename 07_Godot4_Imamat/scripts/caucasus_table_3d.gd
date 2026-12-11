@@ -5,6 +5,7 @@ extends Node3D
 ## 14 studio Blender GLB models, and MultiMesh Caucasus forests.
 
 const StudioTuner := preload("res://scripts/model_tuner.gd")
+const DivanHudScript := preload("res://scripts/divan_khana_hud.gd")
 
 const MODEL_PATHS := {
 	"hero_shamil": "res://assets/models/Hero_Shamil_Studio_v2.glb",
@@ -92,6 +93,11 @@ var floating_markers: Array[Dictionary] = []
 var label_layer: Control
 var fps_label: Label
 var season_buttons: Dictionary = {}
+var divan_hud: DivanKhanaHud
+var siege_rings_by_id: Dictionary = {}
+var column_nodes_by_id: Dictionary = {}
+var column_markers_by_id: Dictionary = {}
+var naibate_markers_by_id: Dictionary = {}
 
 var _dynamic_presets: Dictionary = {}
 var _elapsed: float = 0.0
@@ -114,11 +120,17 @@ func _ready() -> void:
 
 	if GameState != null:
 		GameState.season_changed.connect(_on_season_changed)
+		GameState.state_changed.connect(_sync_3d_campaign_state)
+		GameState.turn_resolved.connect(_on_turn_resolved_sync)
+		_sync_3d_campaign_state()
 
 	var user_args := OS.get_cmdline_user_args()
 	for arg in user_args:
 		if arg == "--capture-qa":
 			call_deferred("_run_qa_screenshot_sequence")
+			break
+		elif arg == "--capture-qa-stage2":
+			call_deferred("_run_qa_stage2_sequence")
 			break
 
 func _process(delta: float) -> void:
@@ -129,6 +141,11 @@ func _process(delta: float) -> void:
 		river_mat.set_shader_parameter("u_time", _elapsed)
 	if fps_label != null:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+	for r_id in siege_rings_by_id.keys():
+		var ring: MeshInstance3D = siege_rings_by_id[r_id]
+		if ring != null and ring.visible:
+			var pulse: float = 1.0 + sin(_elapsed * 3.8) * 0.08
+			ring.scale = Vector3(pulse, 1.0, pulse)
 	_update_floating_labels()
 
 func get_scene_metrics() -> Dictionary:
@@ -452,10 +469,28 @@ func _build_bridges_and_structures() -> void:
 			structures_group.add_child(inst)
 			forts_ok += 1
 			floating_markers.append({
+				"kind": "naibate",
+				"naibate_id": nb_id,
 				"pos": Vector3(wx, wy + (3.2 if is_cap else 2.65), wz),
 				"text": String(nb.get("name", nb_id)).split(" ")[0],
 				"color": Color(0.98, 0.80, 0.35) if is_cap else Color(0.75, 0.93, 0.72),
 			})
+			var siege_ring: MeshInstance3D = MeshInstance3D.new()
+			siege_ring.name = "SiegeHalo_%s" % nb_id
+			var torus: TorusMesh = TorusMesh.new()
+			torus.inner_radius = 1.42
+			torus.outer_radius = 1.68
+			torus.rings = 24
+			torus.ring_segments = 12
+			siege_ring.mesh = torus
+			var s_mat: StandardMaterial3D = StandardMaterial3D.new()
+			s_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			s_mat.albedo_color = Color(0.96, 0.18, 0.14, 0.95)
+			siege_ring.material_override = s_mat
+			siege_ring.position = Vector3(wx, wy + 0.16, wz)
+			siege_ring.visible = bool(nb.get("underSiege", false))
+			structures_group.add_child(siege_ring)
+			siege_rings_by_id[nb_id] = siege_ring
 
 	# 3. Imperial Russian Cordon Star Fortresses (Vnezapnaya, Groznaya, Temir-Khan-Shura) with historic St. Andrew's cross flag
 	var cordons: Array = entities.get("cordon_fortresses", [])
@@ -578,43 +613,46 @@ func _build_heroes_and_troops() -> void:
 			wz += 1.2
 		var wy := sample_terrain_y(wx, wz)
 
+		var cluster: Node3D = Node3D.new()
+		cluster.name = "ColCluster_%s" % col_id
+		cluster.position = Vector3(wx, wy - 0.02, wz)
+		units_group.add_child(cluster)
+		column_nodes_by_id[col_id] = cluster
+
 		var jaeger := StudioTuner.load_and_tune(MODEL_PATHS["infantry_imperial"], 0.84, "Idle")
 		if jaeger != null:
 			jaeger.name = "ImpInf_%s" % col_id
-			jaeger.position = Vector3(wx, wy - 0.02, wz)
+			jaeger.position = Vector3.ZERO
 			jaeger.rotation.y = 0.1
-			units_group.add_child(jaeger)
+			cluster.add_child(jaeger)
 			placed += 1
 
 		if c_idx < 2:
-			var gun_wx := wx - 0.95
-			var gun_wz := wz + 0.55
 			var gun := StudioTuner.load_and_tune(MODEL_PATHS["artillery_imperial"], 0.82, "Idle")
 			if gun != null:
 				gun.name = "ImpGun_%s" % col_id
-				gun.position = Vector3(gun_wx, sample_terrain_y(gun_wx, gun_wz) - 0.02, gun_wz)
+				gun.position = Vector3(-0.95, sample_terrain_y(wx - 0.95, wz + 0.55) - wy, 0.55)
 				gun.rotation.y = 0.2
-				units_group.add_child(gun)
+				cluster.add_child(gun)
 				placed += 1
 
-			var wag_wx := wx + 0.95
-			var wag_wz := wz + 0.75
-			if sample_mask_rgba(wag_wx, wag_wz).r > 0.25:
-				wag_wx = wx - 1.55
-				wag_wz = wz - 0.45
 			var wag := StudioTuner.load_and_tune(MODEL_PATHS["convoy_imperial"], 0.50, "Idle")
 			if wag != null:
 				wag.name = "ImpWagon_%s" % col_id
-				wag.position = Vector3(wag_wx, sample_terrain_y(wag_wx, wag_wz) - 0.02, wag_wz)
+				wag.position = Vector3(0.95, sample_terrain_y(wx + 0.95, wz + 0.75) - wy, 0.75)
 				wag.rotation.y = -0.3
-				units_group.add_child(wag)
+				cluster.add_child(wag)
 				placed += 1
 
-		floating_markers.append({
+		var col_marker: Dictionary = {
+			"kind": "column",
+			"col_id": col_id,
 			"pos": Vector3(wx, wy + 2.25, wz),
 			"text": String(col.get("nameRu", "Колонна РИ")),
 			"color": Color(0.98, 0.58, 0.50),
-		})
+		}
+		floating_markers.append(col_marker)
+		column_markers_by_id[col_id] = col_marker
 
 	# Ensure Murids infantry + artillery are also clearly visible by Dargo-Vedeno
 	var murid_wx := vedeno_wx - 1.25
@@ -798,90 +836,175 @@ func _create_walnut_mesh() -> ArrayMesh:
 	return mesh
 
 func _setup_hud() -> void:
-	var canvas := CanvasLayer.new()
-	canvas.name = "HudLayer"
-	add_child(canvas)
+	var marker_canvas: CanvasLayer = CanvasLayer.new()
+	marker_canvas.name = "MarkerLayer"
+	marker_canvas.layer = 1
+	add_child(marker_canvas)
 
 	label_layer = Control.new()
 	label_layer.name = "FloatingMarkers"
 	label_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	label_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas.add_child(label_layer)
+	marker_canvas.add_child(label_layer)
 
 	for m in floating_markers:
-		var lbl := Label.new()
-		lbl.text = m["text"]
-		lbl.add_theme_font_size_override("font_size", 11)
-		lbl.add_theme_color_override("font_color", m["color"])
-		lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02, 0.95))
-		lbl.add_theme_constant_override("outline_size", 4)
-		m["label"] = lbl
-		label_layer.add_child(lbl)
+		if String(m.get("kind", "")) == "naibate":
+			var nb_id: String = String(m.get("naibate_id", ""))
+			var btn: Button = Button.new()
+			btn.text = String(m["text"])
+			btn.add_theme_font_size_override("font_size", 11)
+			btn.pressed.connect(_on_naibate_marker_clicked.bind(nb_id))
+			m["control"] = btn
+			naibate_markers_by_id[nb_id] = m
+			label_layer.add_child(btn)
+		else:
+			var lbl: Label = Label.new()
+			lbl.text = String(m["text"])
+			lbl.add_theme_font_size_override("font_size", 10)
+			lbl.add_theme_color_override("font_color", m["color"])
+			lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02, 0.95))
+			lbl.add_theme_constant_override("outline_size", 4)
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			m["control"] = lbl
+			label_layer.add_child(lbl)
 
-	var top_bar := PanelContainer.new()
-	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_bar.offset_left = 12.0
-	top_bar.offset_top = 10.0
-	top_bar.offset_right = -12.0
-	top_bar.offset_bottom = 54.0
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.05, 0.04, 0.86)
-	sb.border_color = Color(0.76, 0.56, 0.24, 0.72)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(6)
-	top_bar.add_theme_stylebox_override("panel", sb)
-	canvas.add_child(top_bar)
+	var preset_list: Array = []
+	for pk in ["overview", "cordon_sulak", "sulak_bridge", "shamil_vedeno", "groznaya_troops", "avaria_salty"]:
+		if _dynamic_presets.has(pk):
+			var d: Dictionary = _dynamic_presets[pk]
+			preset_list.append({"key": pk, "label": String(d.get("label", pk)).split(" ")[0]})
 
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 5)
-	top_bar.add_child(hbox)
+	divan_hud = DivanHudScript.new(preset_list)
+	divan_hud.name = "HudLayer"
+	add_child(divan_hud)
+	divan_hud.camera_preset_requested.connect(_on_preset_clicked)
+	fps_label = divan_hud.fps_label
 
-	var title := Label.new()
-	title.text = "⚔ ИМАМАТ • GODOT 4"
-	title.add_theme_color_override("font_color", Color(0.96, 0.80, 0.42))
-	title.add_theme_font_size_override("font_size", 12)
-	hbox.add_child(title)
+func _on_naibate_marker_clicked(nb_id: String) -> void:
+	if GameState != null:
+		GameState.select_naibate(nb_id)
+		var n: Dictionary = GameState.get_naibate_by_id(nb_id)
+		if not n.is_empty() and camera_rig != null:
+			var wx: float = float(n.get("wx", 0.0))
+			var wz: float = float(n.get("wz", 0.0))
+			var wy: float = sample_terrain_y(wx, wz)
+			camera_rig.glide_to(0.15, 0.52, 13.5, Vector3(wx, wy + 0.8, wz))
 
-	for preset_key in ["overview", "cordon_sulak", "sulak_bridge", "shamil_vedeno", "groznaya_troops", "avaria_salty"]:
-		var btn := Button.new()
-		btn.text = _dynamic_presets[preset_key]["label"]
-		btn.add_theme_font_size_override("font_size", 11)
-		btn.pressed.connect(_on_preset_clicked.bind(preset_key))
-		hbox.add_child(btn)
+func _sync_3d_campaign_state() -> void:
+	if GameState == null:
+		return
+	for n_var in GameState.naibates:
+		if not (n_var is Dictionary):
+			continue
+		var n: Dictionary = n_var
+		var nid: String = String(n.get("id", ""))
+		var under_siege: bool = bool(n.get("underSiege", false))
+		var is_selected: bool = (nid == GameState.selected_naibate_id)
 
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_child(spacer)
+		if siege_rings_by_id.has(nid):
+			var ring: MeshInstance3D = siege_rings_by_id[nid]
+			if ring != null:
+				ring.visible = under_siege
 
-	for s_pair in [["spring", "Весна"], ["summer", "Лето"], ["autumn", "Осень"], ["winter", "Зима"]]:
-		var s_btn := Button.new()
-		s_btn.text = s_pair[1]
-		s_btn.add_theme_font_size_override("font_size", 11)
-		s_btn.pressed.connect(func(): if GameState != null: GameState.set_season_phase(s_pair[0]))
-		season_buttons[s_pair[0]] = s_btn
-		hbox.add_child(s_btn)
+		if naibate_markers_by_id.has(nid):
+			var m: Dictionary = naibate_markers_by_id[nid]
+			var btn_var: Variant = m.get("control")
+			if btn_var is Button:
+				var btn: Button = btn_var
+				var base_name: String = String(n.get("name", nid)).split(" ")[0]
+				btn.text = "🔥 %s" % base_name if under_siege else base_name
+				var sb: StyleBoxFlat = StyleBoxFlat.new()
+				sb.bg_color = Color(0.26, 0.07, 0.06, 0.88) if under_siege else (Color(0.24, 0.17, 0.07, 0.90) if is_selected else Color(0.06, 0.05, 0.04, 0.80))
+				sb.border_color = Color(0.98, 0.30, 0.25, 0.95) if under_siege else (Color(0.98, 0.82, 0.42, 0.98) if is_selected else Color(0.55, 0.44, 0.24, 0.72))
+				sb.set_border_width_all(2 if (is_selected or under_siege) else 1)
+				sb.set_corner_radius_all(5)
+				sb.set_content_margin_all(4)
+				btn.add_theme_stylebox_override("normal", sb)
+				btn.add_theme_stylebox_override("hover", sb)
+				btn.add_theme_color_override("font_color", Color(1.0, 0.86, 0.52) if is_selected else (Color(1.0, 0.70, 0.65) if under_siege else Color(0.88, 0.92, 0.84)))
 
-	fps_label = Label.new()
-	fps_label.text = "60 FPS"
-	fps_label.add_theme_font_size_override("font_size", 11)
-	fps_label.add_theme_color_override("font_color", Color(0.65, 0.92, 0.70))
-	hbox.add_child(fps_label)
+	for col_var in GameState.imperial_columns:
+		if not (col_var is Dictionary):
+			continue
+		var col: Dictionary = col_var
+		var cid: String = String(col.get("id", ""))
+		if column_nodes_by_id.has(cid):
+			var cluster: Node3D = column_nodes_by_id[cid]
+			var wx: float = float(col.get("wx", cluster.position.x))
+			var wz: float = float(col.get("wz", cluster.position.z))
+			var wy: float = sample_terrain_y(wx, wz)
+			cluster.position = Vector3(wx, wy - 0.02, wz)
+			if column_markers_by_id.has(cid):
+				var cm: Dictionary = column_markers_by_id[cid]
+				cm["pos"] = Vector3(wx, wy + 2.25, wz)
+
+func _on_turn_resolved_sync(_turn_num: int, _summary: Dictionary) -> void:
+	_sync_3d_campaign_state()
 
 func _update_floating_labels() -> void:
 	if camera_rig == null:
 		return
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	var right_limit: float = vp_size.x - 360.0
+	var left_limit: float = 518.0 if (divan_hud != null and divan_hud.is_drawer_open()) else 12.0
 	for m in floating_markers:
-		var lbl: Label = m.get("label")
-		if lbl == null:
+		var ctrl: Control = m.get("control")
+		if ctrl == null:
 			continue
 		var wp: Vector3 = m["pos"]
 		if camera_rig.is_position_behind(wp):
-			lbl.visible = false
+			ctrl.visible = false
 			continue
-		var sp := camera_rig.unproject_position(wp)
-		lbl.visible = true
-		lbl.position = sp - Vector2(lbl.size.x * 0.5, 16.0)
+		var sp: Vector2 = camera_rig.unproject_position(wp)
+		if sp.x < left_limit or sp.y < 68.0 or sp.x > right_limit or sp.y > vp_size.y - 56.0:
+			ctrl.visible = false
+			continue
+		ctrl.visible = true
+		ctrl.position = sp - Vector2(ctrl.size.x * 0.5, 16.0)
+
+func _run_qa_stage2_sequence() -> void:
+	var out_dir: String = "/Users/alibegov/.gemini/antigravity/brain/3d42cc95-faca-463f-8896-c788dca88d3f"
+	var ov: Dictionary = _dynamic_presets["overview"]
+	if camera_rig != null:
+		camera_rig.snap_to(ov["yaw"], ov["pitch"], ov["radius"], ov["target"])
+	if GameState != null:
+		GameState.set_rng_seed(18450706)
+		GameState.select_naibate("khunzakh")
+	for _f in range(14):
+		await get_tree().process_frame
+	var img1: Image = get_viewport().get_texture().get_image()
+	if img1 != null:
+		var err1: int = img1.save_png(out_dir.path_join("godot4_stage2_hud_turn1.png"))
+		print("QA_STAGE2_SHOT godot4_stage2_hud_turn1.png err=", err1)
+
+	if GameState != null:
+		GameState.dispatch_envoy("khunzakh", "raid", 15, 30, "fast_road")
+		GameState.end_turn()
+	if divan_hud != null:
+		divan_hud.open_drawer("chronicle")
+	for _f2 in range(14):
+		await get_tree().process_frame
+	var img2: Image = get_viewport().get_texture().get_image()
+	if img2 != null:
+		var err2: int = img2.save_png(out_dir.path_join("godot4_stage2_turn2_chronicle.png"))
+		print("QA_STAGE2_SHOT godot4_stage2_turn2_chronicle.png err=", err2)
+
+	if GameState != null:
+		for n_var in GameState.nizams:
+			if n_var is Dictionary and not bool((n_var as Dictionary).get("enacted", false)) and int((n_var as Dictionary).get("unlockTurn", 1)) <= GameState.turn:
+				GameState.enact_nizam(String((n_var as Dictionary).get("id", "")))
+				break
+	if divan_hud != null:
+		divan_hud.open_drawer("nizams")
+	for _f3 in range(14):
+		await get_tree().process_frame
+	var img3: Image = get_viewport().get_texture().get_image()
+	if img3 != null:
+		var err3: int = img3.save_png(out_dir.path_join("godot4_stage2_nizams_drawer.png"))
+		print("QA_STAGE2_SHOT godot4_stage2_nizams_drawer.png err=", err3)
+
+	print("QA_STAGE2_DONE")
+	get_tree().quit(0)
 
 func _on_preset_clicked(preset_key: String) -> void:
 	if camera_rig == null or not _dynamic_presets.has(preset_key):
