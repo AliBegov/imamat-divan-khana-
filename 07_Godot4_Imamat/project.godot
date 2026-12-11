@@ -1,0 +1,31 @@
+; Engine configuration file.
+; Generated for Imamat — Divan-Khana (1845) native Godot 4 port.
+
+config_version=5
+
+[application]
+
+config/name="Имамат — Диван-Хана (1845)"
+config/description="Военно-историческая 3D-стратегия и тактика Кавказской войны (1839–1859) на Godot 4 Forward+."
+run/main_scene="res://scenes/map/CaucasusTable3D.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[autoload]
+
+GameState="*res://autoload/game_state.gd"
+AudioDirector="*res://autoload/audio_director.gd"
+
+[display]
+
+window/size/viewport_width=1440
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+textures/vram_compression/import_s3tc_bptc=true
+environment/defaults/default_clear_color=Color(0.06, 0.08, 0.11, 1)

@@ -1,0 +1,1578 @@
+{
+  "naibates": [
+    {
+      "id": "khunzakh",
+      "name": "Авария и Хунзах",
+      "nameEn": "Avaria & Khunzakh",
+      "region": "Нагорный Дагестан (Хунзахское плато)",
+      "regionEn": "Highland Dagestan (Khunzakh Plateau)",
+      "naibName": "Хаджи-Мурат Хунзахский",
+      "naibNameEn": "Hadji Murad of Khunzakh",
+      "naibTitle": "Наиб Аварский, предводитель конных рейдов",
+      "naibTitleEn": "Naib of Avaria, Commander of Cavalry Raids",
+      "coords": {
+        "x": 410,
+        "y": 245
+      },
+      "travelTurns": 2,
+      "slope": 72,
+      "terraceYield": 65,
+      "pastureAccess": true,
+      "garrison": 1450,
+      "murtazeks": 480,
+      "gunpowder": 42,
+      "provisions": 380,
+      "imperialPressure": 58,
+      "underSiege": false,
+      "ordersAwarded": [
+        "Лев Газавата"
+      ],
+      "bio": "Отчаянный кавалерийский вождь из Хунзаха. Способен за одну ночь пройти сквозь кордоны до Дженгутая и Шуры, но крайне самолюбив и враждует с Даниял-беком.",
+      "bioEn": "Audacious cavalry leader of Khunzakh. Capable of piercing Imperial cordons to Dzhengutay and Temir-Khan-Shura in a single night, yet fiercely proud and rival to Daniyal-Bek.",
+      "traits": {
+        "iman": 74,
+        "courage": 99,
+        "greed": 46,
+        "pride": 94
+      },
+      "wx": 6,
+      "wy": 2.4145,
+      "wz": 1.5
+    },
+    {
+      "id": "benoy",
+      "name": "Ичкерия и Беной",
+      "nameEn": "Ichkeria & Benoy",
+      "region": "Горная лесистая Чечня (Даргинский округ)",
+      "regionEn": "Forested Highland Chechnya (Dargo District)",
+      "naibName": "Байсунгур Беноевский",
+      "naibNameEn": "Baysungur of Benoy",
+      "naibTitle": "Наиб Беноя, железный страж Ичкерии",
+      "naibTitleEn": "Naib of Benoy, Iron Guardian of Ichkeria",
+      "coords": {
+        "x": 255,
+        "y": 155
+      },
+      "travelTurns": 1,
+      "slope": 58,
+      "terraceYield": 78,
+      "pastureAccess": true,
+      "garrison": 1200,
+      "murtazeks": 390,
+      "gunpowder": 36,
+      "provisions": 440,
+      "imperialPressure": 67,
+      "underSiege": false,
+      "ordersAwarded": [
+        "Звезда Шамиля I ст."
+      ],
+      "bio": "Несгибаемый воин из Беноя, потерявший в боях глаз, руку и ногу, но привязываемый мюридами к седлу. Никогда не отступает без приказа Имама.",
+      "bioEn": "Unyielding warrior of Benoy who lost an eye, an arm, and a leg in battle, strapped to his saddle by murids to lead charges. Never retreats without the Imam’s command.",
+      "traits": {
+        "iman": 97,
+        "courage": 100,
+        "greed": 8,
+        "pride": 45
+      },
+      "wx": -9.5,
+      "wy": 1.8191,
+      "wz": -7.5
+    },
+    {
+      "id": "shali",
+      "name": "Большая Чечня (Шали)",
+      "nameEn": "Greater Chechnya (Shali)",
+      "region": "Предгорная Чеченская равнина и лесные засеки",
+      "regionEn": "Chechen Foothill Plains & Forest Abatis",
+      "naibName": "Талгик Шалинский",
+      "naibNameEn": "Talkhig of Shali",
+      "naibTitle": "Наиб Шали и начальник конной артиллерии",
+      "naibTitleEn": "Naib of Shali & Chief of Horse Artillery",
+      "coords": {
+        "x": 145,
+        "y": 125
+      },
+      "travelTurns": 1,
+      "slope": 34,
+      "terraceYield": 95,
+      "pastureAccess": false,
+      "garrison": 1650,
+      "murtazeks": 520,
+      "gunpowder": 30,
+      "provisions": 590,
+      "imperialPressure": 79,
+      "underSiege": true,
+      "ordersAwarded": [],
+      "bio": "Держит житницу Имамата под ударами отрядов генерала Фрейтага. Отрезан кордонной линией от зимних пастбищ и остро нуждается в порохе.",
+      "bioEn": "Defends the granary of the Imamate against General Freytag’s columns. Cut off from winter pastures by the Sunzha cordon line and in urgent need of black powder.",
+      "traits": {
+        "iman": 80,
+        "courage": 86,
+        "greed": 38,
+        "pride": 52
+      },
+      "wx": -20.5,
+      "wy": 0.4848,
+      "wz": -10.5
+    },
+    {
+      "id": "karata",
+      "name": "Карата и Андия",
+      "nameEn": "Karata & Andia",
+      "region": "Западный Дагестан (Андийский хребет)",
+      "regionEn": "Western Dagestan (Andi Ridge)",
+      "naibName": "Гази-Мухаммад (сын Шамиля)",
+      "naibNameEn": "Ghazi-Muhammad (Shamil’s Son)",
+      "naibTitle": "Наиб Карата и наследник Имамата",
+      "naibTitleEn": "Naib of Karata & Designated Heir of the Imamate",
+      "coords": {
+        "x": 325,
+        "y": 225
+      },
+      "travelTurns": 1,
+      "slope": 76,
+      "terraceYield": 55,
+      "pastureAccess": true,
+      "garrison": 1550,
+      "murtazeks": 510,
+      "gunpowder": 54,
+      "provisions": 410,
+      "imperialPressure": 52,
+      "underSiege": false,
+      "ordersAwarded": [
+        "Шашка Чести"
+      ],
+      "bio": "Старший действующий сын Имама, прикрывающий перевалы Буцрах и Речель на пути из Чечни в долину Андийского Койсу.",
+      "bioEn": "Eldest active son of the Imam, guarding the high mountain passes of Butsrakh and Rechel linking Chechnya to the Andi Koysu valley.",
+      "traits": {
+        "iman": 94,
+        "courage": 90,
+        "greed": 12,
+        "pride": 64
+      },
+      "wx": -2.5,
+      "wy": 1.011,
+      "wz": -0.5
+    },
+    {
+      "id": "gergebil",
+      "name": "Гергебиль и Салты",
+      "nameEn": "Gergebil & Salty",
+      "region": "Андалал и долина Кара-Койсу",
+      "regionEn": "Andalal & Kara-Koysu Valley",
+      "naibName": "Идрис Гергебильский и Хаджи-Юсуф",
+      "naibNameEn": "Idris of Gergebil & Hajji Yusuf",
+      "naibTitle": "Наиб-фортификатор и главный инженер",
+      "naibTitleEn": "Fortification Naib & Chief Military Engineer",
+      "coords": {
+        "x": 495,
+        "y": 215
+      },
+      "travelTurns": 2,
+      "slope": 81,
+      "terraceYield": 72,
+      "pastureAccess": true,
+      "garrison": 1380,
+      "murtazeks": 410,
+      "gunpowder": 48,
+      "provisions": 360,
+      "imperialPressure": 74,
+      "underSiege": true,
+      "ordersAwarded": [
+        "Печать Мудира"
+      ],
+      "bio": "Ключевой бастион садов и подземных блиндажей, запирающий вход в Нагорный Дагестан со стороны Темир-Хан-Шуры и Дженгутая.",
+      "bioEn": "Key bastion of terraced orchards and 3-layer timber blindages locking the southern gates to Highland Dagestan from Temir-Khan-Shura.",
+      "traits": {
+        "iman": 91,
+        "courage": 93,
+        "greed": 18,
+        "pride": 40
+      },
+      "wx": 14.5,
+      "wy": 1.2878,
+      "wz": -1.5
+    },
+    {
+      "id": "teletl",
+      "name": "Гидатль и Телетль",
+      "nameEn": "Gidatl & Teletl",
+      "region": "Средний Дагестан (хребет Турчидаг)",
+      "regionEn": "Central Dagestan (Turchidag Ridge)",
+      "naibName": "Кибит-Магома Телетлинский",
+      "naibNameEn": "Kibit-Magoma of Teletl",
+      "naibTitle": "Мудир Телетля, хранитель пороховых мельниц",
+      "naibTitleEn": "Mudir of Teletl, Keeper of Powder Mills",
+      "coords": {
+        "x": 425,
+        "y": 330
+      },
+      "travelTurns": 2,
+      "slope": 79,
+      "terraceYield": 60,
+      "pastureAccess": true,
+      "garrison": 1700,
+      "murtazeks": 560,
+      "gunpowder": 68,
+      "provisions": 470,
+      "imperialPressure": 44,
+      "underSiege": false,
+      "ordersAwarded": [
+        "Печать Мудира"
+      ],
+      "bio": "Авторитетный алим и расчетливый правитель Телетля. Располагает лучшими селитренными варницами и собственным арсеналом.",
+      "bioEn": "Influential scholar and calculating ruler of Teletl. Commands rich saltpeter caves and an autonomous artillery arsenal.",
+      "traits": {
+        "iman": 88,
+        "courage": 82,
+        "greed": 55,
+        "pride": 78
+      },
+      "wx": 7.5,
+      "wy": 4.1966,
+      "wz": 10
+    },
+    {
+      "id": "irib",
+      "name": "Южный Дагестан (Ириб)",
+      "nameEn": "Southern Dagestan (Irib)",
+      "region": "Тленсерух, Казикумух и Самурский рубеж",
+      "regionEn": "Tlenserukh, Gazikumukh & Samur Frontier",
+      "naibName": "Султан Даниял-бек Илисуйский",
+      "naibNameEn": "Sultan Daniyal-Bek of Elisu",
+      "naibTitle": "Мудир Южного Дагестана (бывш. ген.-майор)",
+      "naibTitleEn": "Mudir of Southern Dagestan (Ex-Major General)",
+      "coords": {
+        "x": 545,
+        "y": 355
+      },
+      "travelTurns": 3,
+      "slope": 84,
+      "terraceYield": 58,
+      "pastureAccess": false,
+      "garrison": 1850,
+      "murtazeks": 600,
+      "gunpowder": 45,
+      "provisions": 430,
+      "imperialPressure": 63,
+      "underSiege": false,
+      "ordersAwarded": [
+        "Знамя Мудира"
+      ],
+      "bio": "Владетельный султан Илису и сват Шамиля. Опытный стратег европейской школы, но привык к ханскому почету и субсидиям из казны.",
+      "bioEn": "Hereditary Sultan of Elisu and father-in-law to Shamil’s son. Seasoned European-style strategist, yet accustomed to princely honors and silver subsidies.",
+      "traits": {
+        "iman": 68,
+        "courage": 79,
+        "greed": 64,
+        "pride": 92
+      },
+      "wx": 19.5,
+      "wy": 4.5317,
+      "wz": 12.5
+    },
+    {
+      "id": "vedeno",
+      "name": "Дарго-Ведено (Столица)",
+      "nameEn": "Dargo-Vedeno (Capital)",
+      "region": "Столичный округ Имамата и Арсенал (Малая Чечня)",
+      "regionEn": "Capital District & Cannon Foundry (Ichkeria)",
+      "naibName": "Дуба Вашендароевский и устаз Джабраил",
+      "naibNameEn": "Duba of Vashendaroy & Master Jabrail",
+      "naibTitle": "Наиб Малой Чечни и начальник пушечного двора Ведено",
+      "naibTitleEn": "Naib of Lesser Chechnya & Master of the Vedeno Foundry",
+      "coords": {
+        "x": 215,
+        "y": 245
+      },
+      "travelTurns": 1,
+      "slope": 62,
+      "terraceYield": 74,
+      "pastureAccess": true,
+      "garrison": 1600,
+      "murtazeks": 540,
+      "gunpowder": 62,
+      "provisions": 510,
+      "imperialPressure": 64,
+      "underSiege": false,
+      "ordersAwarded": [
+        "Звезда Шамиля I ст.",
+        "Лев Газавата"
+      ],
+      "bio": "Сердце государственного управления, пороховых мельниц и литейного двора Имамата. Наиб Дуба Вашендароевский прикрывает Аргунское ущелье и подступы к резиденции Диван-ханы.",
+      "bioEn": "Heart of state governance, water-powered powder mills, and the cannon foundry. Naib Duba guards the Argun gorge approaches to the Divan-Khana.",
+      "traits": {
+        "iman": 93,
+        "courage": 92,
+        "greed": 16,
+        "pride": 48
+      },
+      "wx": -13.5,
+      "wy": 3.0589,
+      "wz": 1.5
+    },
+    {
+      "id": "gunib",
+      "name": "Гуниб и Койсубу",
+      "nameEn": "Gunib & Koysubu",
+      "region": "Андалалское плато и природная цитадель Верхний Гуниб",
+      "regionEn": "Andalal Plateau & Natural Citadel of Upper Gunib",
+      "naibName": "Абдурахман Каратинский и Хаджияв",
+      "naibNameEn": "Abdurahman of Karata & Hajjiyav",
+      "naibTitle": "Комендант Верхнего Гуниба и хранитель казны Имамата",
+      "naibTitleEn": "Commandant of Upper Gunib & Keeper of the State Treasury",
+      "coords": {
+        "x": 495,
+        "y": 285
+      },
+      "travelTurns": 2,
+      "slope": 88,
+      "terraceYield": 64,
+      "pastureAccess": true,
+      "garrison": 1350,
+      "murtazeks": 420,
+      "gunpowder": 60,
+      "provisions": 490,
+      "imperialPressure": 48,
+      "underSiege": false,
+      "ordersAwarded": [
+        "Печать Мудира"
+      ],
+      "bio": "Неприступная горная крепость с отвесными известняковыми обрывами (до 88°), альпийскими лугами на плато, берёзовой рощей и главными селитренными пещерами Дагестана.",
+      "bioEn": "Impregnable mountain plateau bordered by sheer 88° limestone cliffs, alpine meadows, birch groves, and the richest saltpeter caves in Dagestan.",
+      "traits": {
+        "iman": 95,
+        "courage": 91,
+        "greed": 10,
+        "pride": 36
+      },
+      "wx": 14.5,
+      "wy": 2.751,
+      "wz": 5.5
+    },
+    {
+      "id": "chokh",
+      "name": "Чох и Согратль",
+      "nameEn": "Chokh & Sogratl",
+      "region": "Верхний Андалал и ущелье Кара-Койсу",
+      "regionEn": "Upper Andalal & Kara-Koysu Gorge",
+      "naibName": "Инквачилав Чохский и Мухаммад-Амин",
+      "naibNameEn": "Inkvachilav of Chokh & Muhammad-Amin",
+      "naibTitle": "Наиб Чоха и защитник многоярусных каменных бастионов",
+      "naibTitleEn": "Naib of Chokh & Defender of Multi-Tiered Stone Bastions",
+      "coords": {
+        "x": 585,
+        "y": 255
+      },
+      "travelTurns": 3,
+      "slope": 83,
+      "terraceYield": 68,
+      "pastureAccess": true,
+      "garrison": 1520,
+      "murtazeks": 460,
+      "gunpowder": 50,
+      "provisions": 420,
+      "imperialPressure": 69,
+      "underSiege": false,
+      "ordersAwarded": [
+        "Шашка Чести"
+      ],
+      "bio": "Духовный оплот учёных-алимов Согратля и неприступная многоярусная крепость Чох, выдержавшая многодневную бомбардировку осадных батарей князя Аргутинского-Долгорукова.",
+      "bioEn": "Spiritual stronghold of Sogratl scholars and the multi-tiered stone fortress of Chokh that withstood Prince Argutinsky-Dolgorukov’s heavy siege batteries.",
+      "traits": {
+        "iman": 92,
+        "courage": 94,
+        "greed": 22,
+        "pride": 58
+      },
+      "wx": 23.5,
+      "wy": 4.0096,
+      "wz": 2.5
+    }
+  ],
+  "cordon_fortresses": [
+    {
+      "id": "fortress_groznaya",
+      "badgeRu": "КР. ГРОЗНАЯ",
+      "badgeEn": "FORT GROZNAYA",
+      "nameRu": "Крепость Грозная (Штаб Левого фланга ген. Фрейтага)",
+      "nameEn": "Fort Groznaya (Gen. Freytag’s Left Flank HQ)",
+      "x": 102,
+      "y": 34,
+      "linkedColumnId": "imp_col_freytag",
+      "integrity": 100,
+      "garrisonBayonets": 1800,
+      "lootPowder": 45,
+      "lootSilver": 180,
+      "lootProvisions": 150,
+      "pressureDrop": 18,
+      "breachedCount": 0,
+      "wx": -24.8,
+      "wy": 0.3138,
+      "wz": -19.6
+    },
+    {
+      "id": "fortress_vnezapnaya",
+      "badgeRu": "КР. ВНЕЗАПНАЯ",
+      "badgeEn": "FORT VNEZAPNAYA",
+      "nameRu": "Крепость Внезапная (Главная база кн. М. С. Воронцова)",
+      "nameEn": "Fort Vnezapnaya (Prince Vorontsov’s Main Base)",
+      "x": 285,
+      "y": 38,
+      "linkedColumnId": "imp_col_vorontsov",
+      "integrity": 100,
+      "garrisonBayonets": 2200,
+      "lootPowder": 60,
+      "lootSilver": 240,
+      "lootProvisions": 190,
+      "pressureDrop": 22,
+      "breachedCount": 0,
+      "wx": -6.5,
+      "wy": 0.7205,
+      "wz": -19.2
+    },
+    {
+      "id": "fortress_shura",
+      "badgeRu": "ТЕМИР-ХАН-ШУРА",
+      "badgeEn": "TEMIR-KHAN-SHURA",
+      "nameRu": "Крепость Темир-Хан-Шура (Штаб кн. Аргутинского-Долгорукова)",
+      "nameEn": "Fort Temir-Khan-Shura (Prince Argutinsky’s Siege HQ)",
+      "x": 555,
+      "y": 58,
+      "linkedColumnId": "imp_col_argutinsky",
+      "integrity": 100,
+      "garrisonBayonets": 2500,
+      "lootPowder": 75,
+      "lootSilver": 310,
+      "lootProvisions": 220,
+      "pressureDrop": 24,
+      "breachedCount": 0,
+      "wx": 20.5,
+      "wy": 0.7533,
+      "wz": -17.2
+    }
+  ],
+  "river_bridges": [
+    {
+      "id": "bridge_sunzha_goyta",
+      "riverId": "sunzha",
+      "badgeRu": "МОСТ ГОЙТА — СУНЖА",
+      "badgeEn": "GOYTA-SUNZHA BRIDGE",
+      "nameRu": "Бревенчатый мост через р. Гойту и Сунжу (Малая Чечня)",
+      "nameEn": "Timber Bridge across Goyta & Sunzha Rivers (Lesser Chechnya)",
+      "riverNameRu": "р. Гойта — Сунжа",
+      "riverNameEn": "Goyta-Sunzha River",
+      "x": 68,
+      "y": 99,
+      "radius": 30,
+      "status": "intact",
+      "detourX": 38,
+      "detourY": 148,
+      "wx": -28.4113,
+      "wy": 0.3737,
+      "water_y": 0.4137,
+      "wz": -13.2697,
+      "snapped_mx": 65.89,
+      "snapped_my": 97.3,
+      "bridge_yaw": 0.93443,
+      "arch_span_scale": 1.08
+    },
+    {
+      "id": "bridge_chanty_argun",
+      "riverId": "argun",
+      "badgeRu": "АРГУНСКИЙ МОСТ",
+      "badgeEn": "ARGUN GORGE BRIDGE",
+      "nameRu": "Чанты-Аргунский консольный мост у входа в Ичкерию",
+      "nameEn": "Chanty-Argun Cantilever Bridge at Ichkeria Gorge Entrance",
+      "riverNameRu": "р. Чанты-Аргун",
+      "riverNameEn": "Chanty-Argun River",
+      "x": 84,
+      "y": 162,
+      "radius": 30,
+      "status": "intact",
+      "detourX": 138,
+      "detourY": 176,
+      "wx": -26.8361,
+      "wy": 0.2887,
+      "water_y": 0.3287,
+      "wz": -6.6964,
+      "snapped_mx": 81.64,
+      "snapped_my": 163.04,
+      "bridge_yaw": 1.9295,
+      "arch_span_scale": 1.08
+    },
+    {
+      "id": "bridge_salatau_sulak",
+      "riverId": "andi_koisu",
+      "badgeRu": "ЧИРКЕЙСКИЙ МОСТ (Сулак)",
+      "badgeEn": "CHIRKEY BRIDGE (Sulak)",
+      "nameRu": "Висячий мост через каньон Сулака и Андийское Койсу (у Чиркея)",
+      "nameEn": "Suspension Bridge across Sulak & Andi Koysu Canyon (Chirkey)",
+      "riverNameRu": "р. Сулак — Андийское Койсу",
+      "riverNameEn": "Sulak — Andi Koysu",
+      "x": 395,
+      "y": 87,
+      "radius": 32,
+      "status": "intact",
+      "detourX": 342,
+      "detourY": 122,
+      "wx": 4.5616,
+      "wy": 0.3082,
+      "water_y": 0.3482,
+      "wz": -14.3004,
+      "snapped_mx": 395.62,
+      "snapped_my": 87,
+      "bridge_yaw": 2.90511,
+      "arch_span_scale": 1.3215
+    },
+    {
+      "id": "bridge_salty_karakoysu",
+      "riverId": "kara_koisu",
+      "badgeRu": "САЛТИНСКИЙ МОСТ (Койсу)",
+      "badgeEn": "SALTY BRIDGE (Kara-Koysu)",
+      "nameRu": "Каменный арочный мост через Кара-Койсу у Салтинской теснины",
+      "nameEn": "Stone Arch Bridge across Kara-Koysu at Salty Gorge",
+      "riverNameRu": "р. Кара-Койсу",
+      "riverNameEn": "Kara-Koysu River",
+      "x": 512,
+      "y": 240,
+      "radius": 32,
+      "status": "intact",
+      "detourX": 558,
+      "detourY": 256,
+      "wx": 16.229,
+      "wy": 1.413,
+      "water_y": 1.453,
+      "wz": 1.0085,
+      "snapped_mx": 512.29,
+      "snapped_my": 240.09,
+      "bridge_yaw": 1.33578,
+      "arch_span_scale": 1.08
+    }
+  ],
+  "signal_beacons": [
+    {
+      "id": "beacon_kachkalyk",
+      "badgeRu": "МАЯК КАЧКАЛЫК",
+      "badgeEn": "KACHKALYK BEACON",
+      "nameRu": "Сигнальная башня Качкалыковского хребта (Ичкерия — Мичик)",
+      "nameEn": "Kachkalyk Ridge Signal Tower (Ichkeria — Michik)",
+      "x": 192,
+      "y": 118,
+      "radius": 145,
+      "isLit": true,
+      "mobilizationBonusPct": 30,
+      "wx": -15.8,
+      "wy": 1.1237,
+      "wz": -11.2
+    },
+    {
+      "id": "beacon_andi_gates",
+      "badgeRu": "КОСТЁР АНДИ",
+      "badgeEn": "ANDI GATES FIRE",
+      "nameRu": "Сторожевой костёр Андийских ворот (Хунзах — Ботлих)",
+      "nameEn": "Andi Gates Watchfire (Khunzakh — Botlikh)",
+      "x": 315,
+      "y": 212,
+      "radius": 150,
+      "isLit": true,
+      "mobilizationBonusPct": 30,
+      "wx": -3.5,
+      "wy": 2.0385,
+      "wz": -1.8
+    },
+    {
+      "id": "beacon_salatau",
+      "badgeRu": "ВЕЖА САЛАТАУ",
+      "badgeEn": "SALATAU BEACON",
+      "nameRu": "Сигнальная вежа Салатавского перевала (Буртунай — Чиркей)",
+      "nameEn": "Salatau Pass Signal Watchtower (Burtunay — Chirkey)",
+      "x": 388,
+      "y": 124,
+      "radius": 145,
+      "isLit": false,
+      "mobilizationBonusPct": 30,
+      "wx": 3.8,
+      "wy": 2.3851,
+      "wz": -10.6
+    },
+    {
+      "id": "beacon_turchidag",
+      "badgeRu": "МАЯК ТУРЧИДАГ",
+      "badgeEn": "TURCHIDAG BEACON",
+      "nameRu": "Высокогорный сигнальный маяк Турчидаг — Верхний Гуниб",
+      "nameEn": "Turchidag High-Mountain Beacon — Upper Gunib",
+      "x": 492,
+      "y": 272,
+      "radius": 155,
+      "isLit": false,
+      "mobilizationBonusPct": 30,
+      "wx": 14.2,
+      "wy": 3.2437,
+      "wz": 4.2
+    }
+  ],
+  "field_units": [
+    {
+      "id": "unit_chapar_vedeno",
+      "nameRu": "Конный чапар Диван-ханы (Ведено)",
+      "nameEn": "Divan-Khana Mounted Chapar (Vedeno)",
+      "commanderRu": "Сотник муртазеков Исмаил",
+      "commanderEn": "Murtazek Centurion Ismail",
+      "badgeRu": "ЧАПАР",
+      "badgeEn": "CHAPAR",
+      "color": "#fbbf24",
+      "baseSpeed": 64,
+      "sabers": 180,
+      "maxSabers": 180,
+      "vetXp": 1,
+      "capturedGuns": 0,
+      "gear": [
+        "silver_gazyrs"
+      ],
+      "medals": [],
+      "mp": 195,
+      "maxMp": 195,
+      "homeNaibateId": "vedeno",
+      "x": 272,
+      "y": 204,
+      "targetX": 392,
+      "targetY": 222,
+      "targetLabelRu": "Хунзахское наибство (Авария)",
+      "targetLabelEn": "Khunzakh Naibate (Avaria)",
+      "orderTitleRu": "Готов к выезду с указом Шамиля через Андийский перевал",
+      "orderTitleEn": "Ready to Deliver Shamil’s Firman via Andi Pass",
+      "status": "idle",
+      "headingDeg": 15,
+      "waypoints": [],
+      "waypointIdx": 0,
+      "trail": [
+        {
+          "x": 225,
+          "y": 195
+        },
+        {
+          "x": 272,
+          "y": 204
+        }
+      ],
+      "wx": -7.8,
+      "wy": 4.2428,
+      "wz": -2.6
+    },
+    {
+      "id": "unit_hadji_murat",
+      "nameRu": "Аварская конная сотня Хаджи-Мурата",
+      "nameEn": "Hadji Murad’s Avar Cavalry Hundred",
+      "commanderRu": "Наиб Хаджи-Мурат Хунзахский",
+      "commanderEn": "Naib Hadji Murad of Khunzakh",
+      "badgeRu": "ХАДЖИ-МУРАТ",
+      "badgeEn": "HADJI MURAD",
+      "color": "#ef4444",
+      "baseSpeed": 54,
+      "sabers": 680,
+      "maxSabers": 680,
+      "vetXp": 2,
+      "capturedGuns": 0,
+      "gear": [
+        "bazalai_daggers"
+      ],
+      "medals": [
+        "Знак «Храбрецам»"
+      ],
+      "mp": 185,
+      "maxMp": 185,
+      "homeNaibateId": "khunzakh",
+      "x": 422,
+      "y": 208,
+      "targetX": 465,
+      "targetY": 152,
+      "targetLabelRu": "Гимринский хребет и сады Койсу",
+      "targetLabelEn": "Gimry Ridge & Koysu Orchards",
+      "orderTitleRu": "В седле на бровке Хунзахского плато (ожидает приказа)",
+      "orderTitleEn": "Mounted on Khunzakh Plateau Rim (Awaiting Command)",
+      "status": "idle",
+      "headingDeg": -25,
+      "waypoints": [],
+      "waypointIdx": 0,
+      "trail": [
+        {
+          "x": 410,
+          "y": 245
+        },
+        {
+          "x": 422,
+          "y": 208
+        }
+      ],
+      "wx": 7.2,
+      "wy": 3.5414,
+      "wz": -2.2
+    },
+    {
+      "id": "unit_baysungur",
+      "nameRu": "Ичкерийский отряд Байсунгура (Беной)",
+      "nameEn": "Baysungur’s Ichkeria Rifles (Benoy)",
+      "commanderRu": "Наиб Байсунгур Беноевский",
+      "commanderEn": "Naib Baysungur of Benoy",
+      "badgeRu": "БАЙСУНГУР",
+      "badgeEn": "BAYSUNGUR",
+      "color": "#10b981",
+      "baseSpeed": 44,
+      "sabers": 840,
+      "maxSabers": 840,
+      "vetXp": 2,
+      "capturedGuns": 0,
+      "gear": [
+        "salpeter_barns"
+      ],
+      "medals": [],
+      "mp": 145,
+      "maxMp": 145,
+      "homeNaibateId": "benoy",
+      "x": 205,
+      "y": 105,
+      "targetX": 205,
+      "targetY": 105,
+      "targetLabelRu": "Беной (Ичкерия)",
+      "targetLabelEn": "Benoy (Ichkeria)",
+      "orderTitleRu": "Ожидает приказа к выдвижению в буковых засеках",
+      "orderTitleEn": "Awaiting Movement Command in Beech Abatis",
+      "status": "idle",
+      "headingDeg": 0,
+      "waypoints": [],
+      "waypointIdx": 0,
+      "trail": [
+        {
+          "x": 205,
+          "y": 105
+        }
+      ],
+      "wx": -14.5,
+      "wy": 0.7714,
+      "wz": -12.5
+    },
+    {
+      "id": "unit_talkhig_artillery",
+      "nameRu": "Конно-горная батарея Талгика (Шали)",
+      "nameEn": "Talkhig’s Horse-Mountain Battery (Shali)",
+      "commanderRu": "Мудир Талгик Шалинский",
+      "commanderEn": "Mudir Talkhig of Shali",
+      "badgeRu": "АРТИЛЛЕРИЯ",
+      "badgeEn": "ARTILLERY",
+      "color": "#38bdf8",
+      "baseSpeed": 36,
+      "sabers": 420,
+      "maxSabers": 420,
+      "vetXp": 1,
+      "capturedGuns": 2,
+      "gear": [
+        "vedeno_foundry"
+      ],
+      "medals": [],
+      "mp": 115,
+      "maxMp": 115,
+      "homeNaibateId": "shali",
+      "x": 106,
+      "y": 152,
+      "targetX": 106,
+      "targetY": 152,
+      "targetLabelRu": "Большая Чечня (Шали)",
+      "targetLabelEn": "Greater Chechnya (Shali)",
+      "orderTitleRu": "На позиции на восточном берегу Аргуна у моста",
+      "orderTitleEn": "In Position on East Bank of Argun Near Bridge",
+      "status": "idle",
+      "headingDeg": 0,
+      "waypoints": [],
+      "waypointIdx": 0,
+      "trail": [
+        {
+          "x": 106,
+          "y": 152
+        }
+      ],
+      "wx": -24.4,
+      "wy": 0.4429,
+      "wz": -7.8
+    },
+    {
+      "id": "unit_powder_caravan",
+      "nameRu": "Вьючный пороховой караван (30 пуд.)",
+      "nameEn": "Pack Gunpowder Caravan (30 poods)",
+      "commanderRu": "Инженер Хаджи-Юсуф Сафаров",
+      "commanderEn": "Chief Engineer Hajji Yusuf Safarov",
+      "badgeRu": "КАРАВАН 30п",
+      "badgeEn": "CONVOY 30p",
+      "color": "#a855f7",
+      "baseSpeed": 40,
+      "sabers": 140,
+      "maxSabers": 140,
+      "vetXp": 0,
+      "capturedGuns": 0,
+      "gear": [],
+      "medals": [],
+      "mp": 130,
+      "maxMp": 130,
+      "homeNaibateId": "gergebil",
+      "x": 342,
+      "y": 282,
+      "targetX": 342,
+      "targetY": 282,
+      "targetLabelRu": "Карата и Технуцал",
+      "targetLabelEn": "Karata & Tekhnutsal",
+      "orderTitleRu": "Готов к доставке селитры и пороха по приказу",
+      "orderTitleEn": "Ready to Deliver Saltpeter & Powder on Command",
+      "status": "idle",
+      "headingDeg": 0,
+      "waypoints": [],
+      "waypointIdx": 0,
+      "trail": [
+        {
+          "x": 342,
+          "y": 282
+        }
+      ],
+      "wx": -0.8,
+      "wy": 4.609,
+      "wz": 5.2
+    }
+  ],
+  "imperial_columns": [
+    {
+      "id": "col_freitag_groznaya",
+      "nameRu": "Летучая колонна ген. Р. К. Фрейтага (Кр. Грозная)",
+      "nameEn": "Gen. R. K. Freytag’s Flying Column (Fort Groznaya)",
+      "badgeRu": "КОЛОННА ФРЕЙТАГА",
+      "badgeEn": "FREYTAG COLUMN",
+      "originNameRu": "Кр. Грозная",
+      "originNameEn": "Fort Groznaya",
+      "originX": 115,
+      "originY": 42,
+      "x": 124,
+      "y": 68,
+      "targetX": 145,
+      "targetY": 125,
+      "targetNaibateId": "shali",
+      "targetLabelRu": "Большая Чечня (Шали)",
+      "targetLabelEn": "Greater Chechnya (Shali)",
+      "bayonets": 2400,
+      "maxBayonets": 2400,
+      "baseSpeed": 28,
+      "turnMarchBudget": 0,
+      "supplyCut": false,
+      "convoyProgress": 0.44,
+      "status": "advancing",
+      "headingDeg": 70,
+      "waypoints": [
+        {
+          "x": 124,
+          "y": 68,
+          "elevationMeters": 146,
+          "slopeDeg": 1,
+          "biomeRu": "Притеречно-Сунженская равнина (степь)",
+          "biomeEn": "Terek-Sunzha Lowland Steppe",
+          "speedMult": 1.32
+        },
+        {
+          "x": 134.5,
+          "y": 96.5,
+          "elevationMeters": 177,
+          "slopeDeg": 1,
+          "biomeRu": "Притеречно-Сунженская равнина (степь)",
+          "biomeEn": "Terek-Sunzha Lowland Steppe",
+          "speedMult": 1.32
+        },
+        {
+          "x": 145,
+          "y": 125,
+          "elevationMeters": 214,
+          "slopeDeg": 1,
+          "biomeRu": "Притеречно-Сунженская равнина (степь)",
+          "biomeEn": "Terek-Sunzha Lowland Steppe",
+          "speedMult": 1.32
+        }
+      ],
+      "waypointIdx": 1,
+      "trail": [
+        {
+          "x": 115,
+          "y": 42
+        },
+        {
+          "x": 124,
+          "y": 68
+        }
+      ],
+      "wx": -22.6,
+      "wy": 0.2423,
+      "wz": -16.2
+    },
+    {
+      "id": "col_vorontsov_vnezapnaya",
+      "nameRu": "Экспедиционная колонна кн. Воронцова (Кр. Внезапная)",
+      "nameEn": "Prince Vorontsov’s Expeditionary Column (Fort Vnezapnaya)",
+      "badgeRu": "КОЛОННА ВОРОНЦОВА",
+      "badgeEn": "VORONTSOV COLUMN",
+      "originNameRu": "Кр. Внезапная",
+      "originNameEn": "Fort Vnezapnaya",
+      "originX": 365,
+      "originY": 46,
+      "x": 356,
+      "y": 96,
+      "targetX": 335,
+      "targetY": 225,
+      "targetNaibateId": "karata",
+      "targetLabelRu": "Карата и Технуцал (Анди)",
+      "targetLabelEn": "Karata & Tekhnutsal (Andi)",
+      "bayonets": 3400,
+      "maxBayonets": 3400,
+      "baseSpeed": 26,
+      "turnMarchBudget": 0,
+      "supplyCut": false,
+      "convoyProgress": 0.56,
+      "status": "advancing",
+      "headingDeg": 98,
+      "waypoints": [
+        {
+          "x": 356,
+          "y": 96,
+          "elevationMeters": 1181,
+          "slopeDeg": 6,
+          "biomeRu": "Известняковое столовое плато Нагорного Дагестана",
+          "biomeEn": "Mountain Dagestan Limestone Table Plateau",
+          "speedMult": 0.86
+        },
+        {
+          "x": 315.4,
+          "y": 133.5,
+          "elevationMeters": 1239,
+          "slopeDeg": 19,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        },
+        {
+          "x": 352.9,
+          "y": 183.8,
+          "elevationMeters": 727,
+          "slopeDeg": 23,
+          "biomeRu": "Теснина каньона Койсу / Аргуна",
+          "biomeEn": "Koisu / Argun River Canyon Gorge",
+          "speedMult": 0.78
+        },
+        {
+          "x": 335,
+          "y": 225,
+          "elevationMeters": 1658,
+          "slopeDeg": 46,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        }
+      ],
+      "waypointIdx": 1,
+      "trail": [
+        {
+          "x": 365,
+          "y": 46
+        },
+        {
+          "x": 356,
+          "y": 96
+        }
+      ],
+      "wx": 0.6,
+      "wy": 2.3019,
+      "wz": -13.4
+    },
+    {
+      "id": "col_argutinsky_shura",
+      "nameRu": "Осадный отряд кн. Аргутинского (Темир-Хан-Шура)",
+      "nameEn": "Prince Argutinsky’s Siege Force (Temir-Khan-Shura)",
+      "badgeRu": "ОТРЯД АРГУТИНСКОГО",
+      "badgeEn": "ARGUTINSKY FORCE",
+      "originNameRu": "Темир-Хан-Шура",
+      "originNameEn": "Temir-Khan-Shura",
+      "originX": 555,
+      "originY": 58,
+      "x": 532,
+      "y": 108,
+      "targetX": 485,
+      "targetY": 210,
+      "targetNaibateId": "gergebil",
+      "targetLabelRu": "Гергебиль (Сады Койсу)",
+      "targetLabelEn": "Gergebil (Koysu Orchards)",
+      "bayonets": 2900,
+      "maxBayonets": 2900,
+      "baseSpeed": 27,
+      "turnMarchBudget": 0,
+      "supplyCut": false,
+      "convoyProgress": 0.38,
+      "status": "advancing",
+      "headingDeg": 115,
+      "waypoints": [
+        {
+          "x": 532,
+          "y": 108,
+          "elevationMeters": 735,
+          "slopeDeg": 5,
+          "biomeRu": "Альпийские луга Джайляу и горные тропы",
+          "biomeEn": "Alpine Jailau Pastures & Mountain Trails",
+          "speedMult": 0.92
+        },
+        {
+          "x": 516.3,
+          "y": 142,
+          "elevationMeters": 1618,
+          "slopeDeg": 1,
+          "biomeRu": "Известняковое столовое плато Нагорного Дагестана",
+          "biomeEn": "Mountain Dagestan Limestone Table Plateau",
+          "speedMult": 0.86
+        },
+        {
+          "x": 510.7,
+          "y": 180.6,
+          "elevationMeters": 1247,
+          "slopeDeg": 12,
+          "biomeRu": "Известняковое столовое плато Нагорного Дагестана",
+          "biomeEn": "Mountain Dagestan Limestone Table Plateau",
+          "speedMult": 0.86
+        },
+        {
+          "x": 485,
+          "y": 210,
+          "elevationMeters": 1118,
+          "slopeDeg": 37,
+          "biomeRu": "Теснина каньона Койсу / Аргуна",
+          "biomeEn": "Koisu / Argun River Canyon Gorge",
+          "speedMult": 0.78
+        }
+      ],
+      "waypointIdx": 1,
+      "trail": [
+        {
+          "x": 555,
+          "y": 58
+        },
+        {
+          "x": 532,
+          "y": 108
+        }
+      ],
+      "wx": 18.2,
+      "wy": 1.4655,
+      "wz": -12.2
+    }
+  ],
+  "map_fortifications": [
+    {
+      "id": "fort_rechel_abatis",
+      "type": "abatis",
+      "x": 184,
+      "y": 112,
+      "passNameRu": "Хребет Речель (Ичкерия)",
+      "passNameEn": "Rechel Ridge (Ichkeria)",
+      "integrity": 100,
+      "totalInflicted": 0,
+      "wx": -16.6,
+      "wy": 0.9203,
+      "wz": -11.8
+    },
+    {
+      "id": "fort_shali_tower",
+      "type": "watchtower_gun",
+      "x": 142,
+      "y": 92,
+      "passNameRu": "Шалинская просека и р. Аргун",
+      "passNameEn": "Shali Defile & Argun River",
+      "integrity": 100,
+      "totalInflicted": 0,
+      "wx": -20.8,
+      "wy": 0.4019,
+      "wz": -13.8
+    },
+    {
+      "id": "fort_koisu_stone",
+      "type": "stone_barricade",
+      "x": 512,
+      "y": 148,
+      "passNameRu": "Теснина Аварского Койсу",
+      "passNameEn": "Avar Koisu Gorge",
+      "integrity": 100,
+      "totalInflicted": 0,
+      "wx": 16.2,
+      "wy": 4.0036,
+      "wz": -8.2
+    }
+  ],
+  "supply_caravans": [
+    {
+      "id": "caravan_gunib_saltpeter",
+      "icon": "🐪",
+      "badgeRu": "КАРАВАН СЕЛИТРЫ (Гуниб)",
+      "badgeEn": "SALTPETER TRAIN (Gunib)",
+      "nameRu": "Селитренный вьючный караван из пещер Верхнего Гуниба",
+      "nameEn": "Saltpeter Pack-Train from Upper Gunib Caves",
+      "originNaibateId": "gunib",
+      "originNameRu": "Верхний Гуниб",
+      "originNameEn": "Upper Gunib",
+      "originX": 460,
+      "originY": 290,
+      "x": 418,
+      "y": 256,
+      "destX": 225,
+      "destY": 195,
+      "cargoPowder": 24,
+      "cargoProvisions": 40,
+      "cargoSilver": 45,
+      "baseSpeed": 19,
+      "status": "delivering",
+      "escorted": false,
+      "headingDeg": -145,
+      "waypoints": [
+        {
+          "x": 460,
+          "y": 290,
+          "elevationMeters": 1572,
+          "slopeDeg": 29,
+          "biomeRu": "Куэстовые обрывы и террасы Внутригорного Дагестана",
+          "biomeEn": "Inner Dagestan Limestone Cuestas & Terraces",
+          "speedMult": 0.72
+        },
+        {
+          "x": 413,
+          "y": 271,
+          "elevationMeters": 918,
+          "slopeDeg": 19,
+          "biomeRu": "Альпийские луга Джайляу и горные тропы",
+          "biomeEn": "Alpine Jailau Pastures & Mountain Trails",
+          "speedMult": 0.92
+        },
+        {
+          "x": 374.2,
+          "y": 231.6,
+          "elevationMeters": 1946,
+          "slopeDeg": 7,
+          "biomeRu": "Известняковое столовое плато Нагорного Дагестана",
+          "biomeEn": "Mountain Dagestan Limestone Table Plateau",
+          "speedMult": 0.86
+        },
+        {
+          "x": 331.7,
+          "y": 201.5,
+          "elevationMeters": 1187,
+          "slopeDeg": 17,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        },
+        {
+          "x": 272,
+          "y": 214,
+          "elevationMeters": 1902,
+          "slopeDeg": 28,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        },
+        {
+          "x": 225,
+          "y": 195,
+          "elevationMeters": 804,
+          "slopeDeg": 11,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        }
+      ],
+      "waypointIdx": 1,
+      "trail": [
+        {
+          "x": 460,
+          "y": 290
+        },
+        {
+          "x": 418,
+          "y": 256
+        }
+      ]
+    },
+    {
+      "id": "caravan_shali_grain",
+      "icon": "🌾",
+      "badgeRu": "ОБОЗ ЗЕРНА (Шали)",
+      "badgeEn": "GRAIN CONVOY (Shali)",
+      "nameRu": "Хлебный обоз и отары с кутанов Большой Чечни",
+      "nameEn": "Grain Convoy & Lowland Flocks from Greater Chechnya (Shali)",
+      "originNaibateId": "shali",
+      "originNameRu": "Большая Чечня (Шали)",
+      "originNameEn": "Greater Chechnya (Shali)",
+      "originX": 145,
+      "originY": 125,
+      "x": 168,
+      "y": 148,
+      "destX": 225,
+      "destY": 195,
+      "cargoPowder": 8,
+      "cargoProvisions": 145,
+      "cargoSilver": 30,
+      "baseSpeed": 21,
+      "status": "delivering",
+      "escorted": false,
+      "headingDeg": 42,
+      "waypoints": [
+        {
+          "x": 145,
+          "y": 125,
+          "elevationMeters": 214,
+          "slopeDeg": 1,
+          "biomeRu": "Притеречно-Сунженская равнина (степь)",
+          "biomeEn": "Terek-Sunzha Lowland Steppe",
+          "speedMult": 1.32
+        },
+        {
+          "x": 171.7,
+          "y": 148.3,
+          "elevationMeters": 438,
+          "slopeDeg": 10,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        },
+        {
+          "x": 198.3,
+          "y": 171.7,
+          "elevationMeters": 713,
+          "slopeDeg": 10,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        },
+        {
+          "x": 225,
+          "y": 195,
+          "elevationMeters": 804,
+          "slopeDeg": 11,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        }
+      ],
+      "waypointIdx": 1,
+      "trail": [
+        {
+          "x": 145,
+          "y": 125
+        },
+        {
+          "x": 168,
+          "y": 148
+        }
+      ]
+    },
+    {
+      "id": "caravan_chokh_lead",
+      "icon": "⚒️",
+      "badgeRu": "КАРАВАН СВИНЦА (Чох)",
+      "badgeEn": "LEAD & STEEL TRAIN (Chokh)",
+      "nameRu": "Вьючный обоз свинца, газырей и клинков из Чоха и Согратля",
+      "nameEn": "Lead, Gazyr & Bladesmith Pack-Train from Chokh & Sogratl",
+      "originNaibateId": "chokh",
+      "originNameRu": "Чох и Согратль",
+      "originNameEn": "Chokh & Sogratl",
+      "originX": 585,
+      "originY": 255,
+      "x": 525,
+      "y": 235,
+      "destX": 225,
+      "destY": 195,
+      "cargoPowder": 18,
+      "cargoProvisions": 55,
+      "cargoSilver": 65,
+      "baseSpeed": 18,
+      "status": "delivering",
+      "escorted": false,
+      "headingDeg": -162,
+      "waypoints": [
+        {
+          "x": 585,
+          "y": 255,
+          "elevationMeters": 2086,
+          "slopeDeg": 10,
+          "biomeRu": "Известняковое столовое плато Нагорного Дагестана",
+          "biomeEn": "Mountain Dagestan Limestone Table Plateau",
+          "speedMult": 0.86
+        },
+        {
+          "x": 538.2,
+          "y": 258.4,
+          "elevationMeters": 1466,
+          "slopeDeg": 13,
+          "biomeRu": "Известняковое столовое плато Нагорного Дагестана",
+          "biomeEn": "Mountain Dagestan Limestone Table Plateau",
+          "speedMult": 0.86
+        },
+        {
+          "x": 500.6,
+          "y": 206.5,
+          "elevationMeters": 728,
+          "slopeDeg": 12,
+          "biomeRu": "Альпийские луга Джайляу и горные тропы",
+          "biomeEn": "Alpine Jailau Pastures & Mountain Trails",
+          "speedMult": 0.92
+        },
+        {
+          "x": 446.4,
+          "y": 254.2,
+          "elevationMeters": 932,
+          "slopeDeg": 4,
+          "biomeRu": "Альпийские луга Джайляу и горные тропы",
+          "biomeEn": "Alpine Jailau Pastures & Mountain Trails",
+          "speedMult": 0.92
+        },
+        {
+          "x": 403.2,
+          "y": 235.9,
+          "elevationMeters": 1720,
+          "slopeDeg": 10,
+          "biomeRu": "Известняковое столовое плато Нагорного Дагестана",
+          "biomeEn": "Mountain Dagestan Limestone Table Plateau",
+          "speedMult": 0.86
+        },
+        {
+          "x": 361.8,
+          "y": 206.6,
+          "elevationMeters": 1033,
+          "slopeDeg": 1,
+          "biomeRu": "Куэстовые обрывы и террасы Внутригорного Дагестана",
+          "biomeEn": "Inner Dagestan Limestone Cuestas & Terraces",
+          "speedMult": 0.72
+        },
+        {
+          "x": 315,
+          "y": 210,
+          "elevationMeters": 1667,
+          "slopeDeg": 20,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        },
+        {
+          "x": 273.6,
+          "y": 180.8,
+          "elevationMeters": 1812,
+          "slopeDeg": 10,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        },
+        {
+          "x": 225,
+          "y": 195,
+          "elevationMeters": 804,
+          "slopeDeg": 11,
+          "biomeRu": "Вековой буковый лес Ичкерии и предгорий",
+          "biomeEn": "Ancient Beech Forest of Ichkeria & Foothills",
+          "speedMult": 0.84
+        }
+      ],
+      "waypointIdx": 1,
+      "trail": [
+        {
+          "x": 585,
+          "y": 255
+        },
+        {
+          "x": 525,
+          "y": 235
+        }
+      ]
+    }
+  ],
+  "roads": [
+    [
+      [
+        28,
+        48
+      ],
+      [
+        155,
+        45
+      ],
+      [
+        280,
+        44
+      ],
+      [
+        415,
+        46
+      ],
+      [
+        555,
+        40
+      ],
+      [
+        665,
+        34
+      ]
+    ],
+    [
+      [
+        75,
+        78
+      ],
+      [
+        145,
+        92
+      ],
+      [
+        205,
+        80
+      ],
+      [
+        295,
+        68
+      ],
+      [
+        345,
+        122
+      ]
+    ],
+    [
+      [
+        285,
+        68
+      ],
+      [
+        268,
+        114
+      ],
+      [
+        255,
+        155
+      ],
+      [
+        236,
+        202
+      ],
+      [
+        215,
+        245
+      ]
+    ],
+    [
+      [
+        145,
+        92
+      ],
+      [
+        145,
+        125
+      ],
+      [
+        178,
+        184
+      ],
+      [
+        215,
+        245
+      ],
+      [
+        272,
+        236
+      ],
+      [
+        325,
+        225
+      ]
+    ],
+    [
+      [
+        325,
+        225
+      ],
+      [
+        368,
+        236
+      ],
+      [
+        410,
+        245
+      ],
+      [
+        452,
+        266
+      ],
+      [
+        495,
+        285
+      ],
+      [
+        542,
+        270
+      ],
+      [
+        585,
+        255
+      ]
+    ],
+    [
+      [
+        410,
+        245
+      ],
+      [
+        455,
+        228
+      ],
+      [
+        495,
+        215
+      ],
+      [
+        548,
+        180
+      ],
+      [
+        605,
+        145
+      ]
+    ],
+    [
+      [
+        345,
+        122
+      ],
+      [
+        384,
+        178
+      ],
+      [
+        410,
+        245
+      ]
+    ],
+    [
+      [
+        410,
+        245
+      ],
+      [
+        425,
+        330
+      ],
+      [
+        486,
+        344
+      ],
+      [
+        545,
+        355
+      ],
+      [
+        585,
+        255
+      ]
+    ]
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "akhulgo_1839": {
+    "name": "Mount Akhulgo (1839)",
+    "grid_size": 129,
+    "world_size_m": 1840
+  },
+  "salty_1847": {
+    "name": "Salty Gorge (1847)",
+    "grid_size": 129,
+    "world_size_m": 2460
+  },
+  "gunib_1859": {
+    "name": "Upper Gunib Plateau (1859)",
+    "grid_size": 129,
+    "world_size_m": 8090
+  }
+}
