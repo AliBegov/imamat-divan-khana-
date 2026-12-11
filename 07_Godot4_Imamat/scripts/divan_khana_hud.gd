@@ -228,6 +228,20 @@ func _build_top_bar() -> void:
 	_saves_toggle_btn.pressed.connect(func() -> void: toggle_drawer("save"))
 	hbox.add_child(_saves_toggle_btn)
 
+	var menu_btn: Button = Button.new()
+	menu_btn.text = "☰ Меню"
+	menu_btn.tooltip_text = "Сохранить автосейв и выйти в главное меню"
+	menu_btn.add_theme_font_size_override("font_size", 11)
+	_style_btn(menu_btn, false)
+	menu_btn.pressed.connect(func() -> void:
+		var gs: Node = _gs()
+		if gs != null:
+			gs.call("save_game", "autosave")
+		if get_tree() != null:
+			get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")
+	)
+	hbox.add_child(menu_btn)
+
 	_end_turn_btn = Button.new()
 	_end_turn_btn.text = "ЗАВЕРШИТЬ ХОД ▸"
 	_end_turn_btn.add_theme_font_size_override("font_size", 12)

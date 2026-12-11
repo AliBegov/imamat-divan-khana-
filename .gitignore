@@ -26,4 +26,5 @@
 04_UE5_ImamatWargame/Content/Heightmaps/*.png
 04_UE5_ImamatWargame/Tools/web_qa/node_modules/
 07_Godot4_Imamat/.godot/
+07_Godot4_Imamat/build/
 *.log

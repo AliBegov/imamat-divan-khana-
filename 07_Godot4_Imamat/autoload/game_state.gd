@@ -91,10 +91,20 @@ var last_audit: Dictionary = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _portrait_cache: Dictionary = {}
 
+const SETTINGS_PATH: String = "user://settings.json"
+var settings: Dictionary = {
+	"graphics_quality": "high",
+	"master_volume_pct": 85,
+	"music_enabled": true,
+	"fullscreen": false,
+}
+
 
 func _ready() -> void:
 	_rng.seed = campaign_seed
 	load_all_data()
+	load_settings()
+	apply_settings()
 	start_new_campaign("camp_1845", "normal")
 
 
@@ -837,3 +847,64 @@ func load_game(slot_id: String = "1") -> Dictionary:
 	if bool(applied.get("ok", false)) and AudioDirector != null:
 		AudioDirector.play_sfx("paper_1", -6.0)
 	return applied
+
+
+func load_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var txt: String = FileAccess.get_file_as_string(SETTINGS_PATH)
+	var jp: JSON = JSON.new()
+	if jp.parse(txt) != OK or not (jp.data is Dictionary):
+		return
+	var d: Dictionary = jp.data
+	for k in ["graphics_quality", "master_volume_pct", "music_enabled", "fullscreen"]:
+		if d.has(k):
+			settings[k] = d[k]
+
+
+func save_settings() -> bool:
+	var f: FileAccess = FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(settings, "  "))
+	f.close()
+	return true
+
+
+func update_settings(patch: Dictionary) -> Dictionary:
+	for k in patch.keys():
+		settings[k] = patch[k]
+	apply_settings()
+	var saved: bool = save_settings()
+	state_changed.emit()
+	return {"ok": saved, "settings": settings.duplicate(true)}
+
+
+func apply_settings() -> void:
+	var vol_pct: float = clampf(float(settings.get("master_volume_pct", 85)), 0.0, 100.0)
+	var bus_idx: int = AudioServer.get_bus_index("Master")
+	if bus_idx >= 0:
+		AudioServer.set_bus_mute(bus_idx, vol_pct <= 0.5)
+		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(maxf(0.001, vol_pct / 100.0)))
+
+	if AudioDirector != null and not bool(settings.get("music_enabled", true)):
+		AudioDirector.stop_music()
+
+	var is_headless: bool = DisplayServer.get_name() == "headless"
+	var vp: Viewport = get_viewport()
+	if vp != null and not is_headless:
+		var qual: String = String(settings.get("graphics_quality", "high"))
+		match qual:
+			"low":
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+			"medium":
+				vp.msaa_3d = Viewport.MSAA_2X
+			_:
+				vp.msaa_3d = Viewport.MSAA_4X
+
+	if not is_headless and get_tree() != null:
+		var want_fs: bool = bool(settings.get("fullscreen", false))
+		var cur_mode: int = DisplayServer.window_get_mode()
+		var target_mode: int = DisplayServer.WINDOW_MODE_FULLSCREEN if want_fs else DisplayServer.WINDOW_MODE_WINDOWED
+		if cur_mode != target_mode:
+			DisplayServer.window_set_mode(target_mode)
